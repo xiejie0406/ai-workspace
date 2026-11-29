@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 对话测试 · 智能选品</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#162741;font:14px/1.55 'Microsoft YaHei',system-ui,sans-serif}button,select,textarea{font:inherit}button,select{cursor:pointer}button:disabled{cursor:wait;opacity:.65}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #82b5ff;outline-offset:2px}button,select{border:1px solid #dbe4ef;background:#fff;border-radius:8px;padding:8px 13px;color:#213855;min-height:40px}.primary{background:#225ed8;border-color:#225ed8;color:white;font-weight:650}.shell{display:grid;grid-template-columns:192px minmax(0,1fr);min-height:100vh}aside.menu{background:#17243a;color:#bac8dc;padding:26px 14px}.brand{color:white;font-size:18px;font-weight:750;padding:0 12px 22px}.menu p{color:#9aafd0;margin:8px 12px}.menu span{display:block;padding:9px 12px;margin:2px 0}.menu [aria-current]{color:white;background:#244474;border-radius:8px;font-weight:700;border-left:3px solid #79b0ff}main{padding:24px 30px;min-width:0}.crumb,.muted,small{color:#52647b}.heading,.bar,.composer-actions,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{margin:8px 0 1px;font-size:28px;letter-spacing:-.7px}h2,h3,p{margin:0}h2{font-size:17px}.badge{background:#e8f0ff;color:#244e99;border-radius:20px;padding:4px 10px;font-weight:650;white-space:nowrap}.grid{margin-top:21px;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px;align-items:start}.panel{background:white;border:1px solid #dce5f0;border-radius:13px;box-shadow:0 3px 12px #15365e09;min-width:0}.bar,.section{padding:16px}.bar{border-bottom:1px solid #e8eef5}.chat{height:clamp(245px,39vh,460px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}.bubble{max-width:90%;background:#eef3fa;border-radius:12px 12px 12px 4px;padding:10px 13px;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.user{align-self:flex-end;background:#e0ecff;border-radius:12px 12px 4px 12px}.bubble.error{background:#fff0ee;color:#942e25}.composer{padding:14px 16px;border-top:1px solid #e8eef5}.samples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.samples button{background:#f4f8ff;min-height:38px}.composer textarea{display:block;resize:vertical;width:100%;min-height:74px;padding:9px 11px;border:1px solid #c9d7e9;border-radius:8px;color:inherit}.composer-actions{margin-top:9px}.section+.section{border-top:1px solid #e8eef5}.section h2{margin-bottom:9px}.line{padding:7px 0}.status{font-weight:650;color:#4d6482}.status.ok{color:#08694f}.status.error{color:#a93026}.result{margin-top:8px;background:#f3f7fd;border-radius:8px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}.scenario{display:grid;gap:5px;margin-top:12px}.scenario select{width:100%}[hidden]{display:none!important}@media(max-width:900px){.shell{grid-template-columns:140px minmax(0,1fr)}main{padding:18px}.grid{grid-template-columns:1fr}.chat{height:260px}}@media(max-width:540px){.shell{display:block}.menu{padding:10px!important}.menu .brand,.menu p,.menu span:not([aria-current]){display:none}main{padding:14px}.grid{margin-top:12px}}
+</style></head><body><div class="shell">
+<aside class="menu" aria-label="智能选品菜单位置示意"><div class="brand">若依管理后台</div><p>智能选品</p><span>商品资料</span><span>资料导入</span><span>仓库管理</span><span>库存中心</span><span>客户需求</span><span>选品方案</span><span>AI 任务</span><span>提案交付</span><span aria-current="page">AI 对话测试</span><span>系统设置</span></aside>
+<main><div class="crumb">智能选品 / AI 对话测试</div><div class="heading"><div><h1>AI 对话测试</h1><p class="muted">输入团购需求，查看 AI 返回的草案和联动过程。</p></div><span class="badge">交互原型 · 模拟数据</span></div>
+<div class="grid"><section class="panel" aria-labelledby="chat-title"><div class="bar"><h2 id="chat-title">测试对话</h2><button id="reset" type="button">新建对话</button></div>
+<div id="chat" class="chat" role="log" aria-label="对话记录" aria-live="polite"></div>
+<form id="form" class="composer"><div class="samples"><button type="button" data-mode="requirement">试团购需求</button><button type="button" data-mode="product">试商品属性</button><button type="button" data-mode="styling">试选品搭配</button></div><label for="input">测试消息</label><textarea id="input" required placeholder="例如：100 套冬季工装，每套预算 300 元"></textarea><div class="composer-actions"><small id="mode-label"></small><div><button id="retry" type="button" hidden>重试上一条</button> <button id="send" class="primary" type="submit">发送测试</button></div></div></form></section>
+<section class="panel" aria-label="联动结果"><div class="section"><h2>联动状态</h2><div class="line"><span>Java 接收任务</span><span id="java" class="status">待发送</span></div><div class="line"><span>Python 处理任务</span><span id="python" class="status">待发送</span></div><div class="line"><span>网页收到结果</span><span id="web" class="status">待发送</span></div><label class="scenario" for="scenario">下次发送的模拟场景<select id="scenario"><option value="success">正常返回</option><option value="failure">Python 连接失败</option></select></label></div><div class="section"><h2>最近一次结果</h2><p class="muted" id="description">发送测试消息后显示结果。</p><div id="result" class="result" hidden></div></div></section></div></main></div>
+<script>
+const ui = Object.fromEntries(['chat','form','input','reset','send','retry','scenario','java','python','web','result','description','mode-label'].map(id => [id, document.getElementById(id)]));
+const modes = {
+  requirement: { label:'团购需求分析', sample:'客户要 100 套冬季工装，每套预算 300 元。', draft:'团购套数：100 套\n预算：300 元 / 套\n季节：冬季\n待确认：需要上衣和裤子，还是也需要鞋？' },
+  product: { label:'商品属性建议', sample:'给示例商品 DEMO-JACKET 的冬季加绒工装外套补充属性。', draft:'示例商品：DEMO-JACKET\n建议品类：工装外套\n建议季节：冬季\n待确认：面料和保暖等级' },
+  styling: { label:'选品搭配建议', sample:'从示例候选里给 100 套冬季工装搭配外套和长裤。', draft:'候选方案：加绒工装外套 + 深灰工装裤\n模拟参考价：278 元 / 套\n待确认：尺码配比与现货数量' }
+};
+let mode = 'requirement';
+let previous = null;
+let timer;
+function message(text, type = '') {
+  const bubble = document.createElement('div');
+  bubble.className = `bubble ${type}`;
+  bubble.textContent = text;
+  ui.chat.append(bubble);
+  ui.chat.scrollTop = ui.chat.scrollHeight;
+}
+function status(element, text, state = '') {
+  element.textContent = text;
+  element.className = `status ${state}`;
+}
+function setMode(value) { mode = value; ui['mode-label'].textContent = `测试能力：${modes[mode].label}`; }
+function reset() {
+  clearTimeout(timer);
+  previous = null;
+  ui.chat.replaceChildren();
+  message('选一个业务样例，或输入你的团购需求开始测试。回复使用原型中的示例数据。');
+  ui.form.reset();
+  setMode('requirement');
+  ui.send.disabled = false;
+  ui.retry.hidden = true;
+  ui.result.hidden = true;
+  ui.description.textContent = '发送测试消息后显示结果。';
+  [ui.java,ui.python,ui.web].forEach(item => status(item,'待发送'));
+}
+function run(text, selectedMode, retry = false) {
+  previous = {text, selectedMode};
+  const fail = ui.scenario.value === 'failure';
+  ui.send.disabled = true;
+  ui.retry.hidden = true;
+  ui.result.hidden = true;
+  message(retry ? `重试上一条：${text}` : text, 'user');
+  status(ui.java,'已接收','ok');
+  status(ui.python,'处理中');
+  status(ui.web,'等待返回');
+  ui.description.textContent = '正在模拟处理这条消息。';
+  timer = setTimeout(() => {
+    ui.send.disabled = false;
+    ui.result.hidden = false;
+    if (fail) {
+      status(ui.python,'连接失败','error');
+      status(ui.web,'已显示错误','error');
+      ui.description.textContent = '模拟失败';
+      ui.result.textContent = 'Python 服务连接失败。将场景切回「正常返回」后可重试。';
+      message(ui.result.textContent,'error');
+      ui.retry.hidden = false;
+      return;
+    }
+    status(ui.python,'处理完成','ok');
+    status(ui.web,'已返回','ok');
+    ui.description.textContent = `${modes[selectedMode].label} · 示例草案`;
+    ui.result.textContent = modes[selectedMode].draft;
+    message('这次测试已返回示例草案。也可以继续输入补充条件，预览下一轮对话。');
+  }, 650);
+}
+for (const button of document.querySelectorAll('[data-mode]')) {
+  button.addEventListener('click', () => {
+    setMode(button.dataset.mode);
+    ui.input.value = modes[mode].sample;
+    ui.input.focus();
+  });
+}
+ui.form.addEventListener('submit', event => {
+  event.preventDefault();
+  const text = ui.input.value.trim();
+  if (!text || ui.send.disabled) return;
+  ui.input.value = '';
+  run(text, mode);
+});
+ui.retry.addEventListener('click', () => { if (previous) run(previous.text, previous.selectedMode, true); });
+ui.reset.addEventListener('click', reset);
+reset();
+</script></body></html>

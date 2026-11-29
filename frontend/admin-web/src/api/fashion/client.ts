@@ -16,12 +16,14 @@ export interface FashionRequestOptions<TBody = unknown> {
   idempotencyKey?: string
   ifMatch?: string
   responseType?: 'json' | 'blob' | 'arraybuffer'
+  repeatSubmit?: false
 }
 
 export interface FashionApiErrorDetails {
   status: number
   code: string
   correlationId?: string
+  businessData?: Record<string, unknown>
   retryable: boolean
 }
 
@@ -31,6 +33,7 @@ export class FashionApiError extends Error implements FashionApiErrorDetails {
   readonly status: number
   readonly code: string
   readonly correlationId?: string
+  readonly businessData?: Record<string, unknown>
   readonly retryable: boolean
 
   constructor(message: string, details: FashionApiErrorDetails) {
@@ -39,6 +42,7 @@ export class FashionApiError extends Error implements FashionApiErrorDetails {
     this.status = details.status
     this.code = details.code
     this.correlationId = details.correlationId
+    this.businessData = details.businessData
     this.retryable = details.retryable
   }
 }
@@ -137,7 +141,7 @@ export function normalizeFashionApiError(error: unknown): FashionApiError {
     ?? (error instanceof Error ? error.message : undefined)
     ?? '智能选品业务接口请求失败'
 
-  return new FashionApiError(message, { status, code, correlationId, retryable })
+  return new FashionApiError(message, { status, code, correlationId, retryable, businessData: asRecord(payload.data) })
 }
 
 export async function fashionRequest<TResponse, TBody = unknown>(
@@ -147,10 +151,11 @@ export async function fashionRequest<TResponse, TBody = unknown>(
   const idempotencyKey = normalizeOptionalHeader(options.idempotencyKey, 'Idempotency-Key')
   const ifMatch = normalizeOptionalHeader(options.ifMatch, 'If-Match')
   const timeout = normalizeTimeout(options.timeoutMs)
-  const headers: Record<string, string> = {
+  const headers: Record<string, string | boolean> = {
     Accept: 'application/json',
     'X-Correlation-ID': correlationId
   }
+  if (options.repeatSubmit === false) headers.repeatSubmit = false
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   if (ifMatch) headers['If-Match'] = ifMatch
   // 覆盖若依全局 JSON 默认值，由 Axios 为文件上传生成 multipart boundary。

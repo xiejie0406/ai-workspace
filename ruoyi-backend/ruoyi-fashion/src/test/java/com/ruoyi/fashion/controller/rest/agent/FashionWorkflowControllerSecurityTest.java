@@ -3,6 +3,8 @@ package com.ruoyi.fashion.controller.rest.agent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +15,7 @@ import java.lang.reflect.Method;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.fashion.application.agent.FashionAgentService;
 import com.ruoyi.fashion.application.agent.run.FashionRequirementRunService;
+import com.ruoyi.fashion.application.agent.run.FashionDialoguePreviewService;
 import com.ruoyi.fashion.application.customer.FashionCustomerService;
 import com.ruoyi.fashion.application.quote.FashionQuoteDraftService;
 import com.ruoyi.fashion.controller.rest.customer.FashionCustomerController;
@@ -70,10 +73,18 @@ class FashionWorkflowControllerSecurityTest {
     void workflowPagesRejectAnonymousAndUsersWithoutPermission() throws Exception {
         try (AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext()) {
             context.setServletContext(new MockServletContext());
+            context.getEnvironment().setActiveProfiles("local");
+            context.getEnvironment().getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource(
+                    "dialogue-test", java.util.Map.of("fashion.ai-dialogue.enabled", "true", "fashion.enabled", "true")));
             context.register(DenyAllWebSecurity.class);
             context.refresh();
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 
+            mvc.perform(post("/fashion/ai-dialogue/test").with(user("operator"))
+                    .contentType("application/json")
+                    .content("{\"capability\":\"requirement\",\"message\":\"100 套\"}"))
+                    .andExpect(status().isForbidden());
+            verifyNoInteractions(context.getBean(FashionDialoguePreviewService.class));
             mvc.perform(get("/fashion/customers")).andExpect(status().isUnauthorized());
             mvc.perform(get("/fashion/customers").with(user("operator"))).andExpect(status().isForbidden());
             mvc.perform(get("/fashion/quotes").with(user("operator"))).andExpect(status().isForbidden());
@@ -103,9 +114,10 @@ class FashionWorkflowControllerSecurityTest {
     @EnableWebSecurity
     @EnableMethodSecurity
     @Import({FashionCustomerController.class, FashionQuoteDraftController.class,
-            FashionSelectionController.class, FashionAgentController.class, FashionRequirementRunController.class})
+            FashionSelectionController.class, FashionAgentController.class, FashionRequirementRunController.class, FashionDialoguePreviewController.class})
     static class DenyAllWebSecurity {
         @Bean(name = "ss") DenyPermissionService denyPermissionService() { return new DenyPermissionService(); }
+        @Bean FashionDialoguePreviewService dialoguePreviewService() { return mock(FashionDialoguePreviewService.class); }
         @Bean FashionCustomerService customerService() { return mock(FashionCustomerService.class); }
         @Bean FashionQuoteDraftService quoteService() { return mock(FashionQuoteDraftService.class); }
         @Bean FashionAgentService agentService() { return mock(FashionAgentService.class); }

@@ -1,6 +1,6 @@
 -- FEAT-FASHION-001 权限与设置菜单增量。
 -- 只写 sys_menu；不创建账号、角色，也不写 sys_role_menu。
--- 920000～920038 是当前 Fashion 保留段；ID 冲突时跳过并由管理员先处理冲突。
+-- 920000～920039 是当前 Fashion 保留段；ID 冲突时跳过并由管理员先处理冲突。
 
 insert into sys_menu
     (menu_id, menu_name, parent_id, order_num, path, component, query, route_name,
@@ -177,6 +177,7 @@ from (
  select 920036 id,'仓库管理' title,30 ord,'warehouse' path,'fashion/warehouse/index' component,'FashionWarehouse' route_name,'fashion:stock:list' perms,'storage' icon
  union all select 920037,'选品方案',60,'pool','fashion/pool/index','FashionSelectionWorkspace','fashion:quote:list','list'
  union all select 920038,'AI任务',70,'tasks','fashion/tasks/index','FashionTasks','fashion:ai:run:list','guide'
+ union all select 920039,'AI 对话测试',85,'ai-dialogue','fashion/ai-dialogue/index','FashionAiDialogue','fashion:dialogue:test','message'
 ) v
 where exists(select 1 from sys_menu where menu_id=920000 and path='fashion')
  and not exists(select 1 from sys_menu where menu_id=v.id)
