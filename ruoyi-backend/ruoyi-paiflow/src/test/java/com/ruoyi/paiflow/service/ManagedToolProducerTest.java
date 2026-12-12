@@ -44,7 +44,7 @@ public class ManagedToolProducerTest {
   try(var statement=connection.createStatement()){
    statement.execute("CREATE ALIAS UTC_TIMESTAMP FOR 'com.ruoyi.paiflow.service.ManagedToolProducerTest.utcNow'");
    String ddl=java.nio.file.Files.readString(java.nio.file.Path.of("sql","030-paiflow-tool.sql"));ddl=ddl.substring(ddl.indexOf("CREATE TABLE paiflow_tool_operation ("));
-   ddl=ddl.replace(" CHARACTER SET ascii COLLATE ascii_bin","").replace(" CHARACTER SET ascii","").replace(" COLLATE ascii_bin","").replace("resource_id(191)","resource_id").replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4","");statement.execute(ddl);
+   ddl=ddl.replace(" CHARACTER SET ascii COLLATE ascii_bin","").replace(" CHARACTER SET ascii","").replace(" COLLATE ascii_bin","").replace("resource_id(191)","resource_id").replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4","");statement.execute(ddl);statement.execute(java.nio.file.Files.readString(java.nio.file.Path.of("sql","079-paiflow-tool-receipt-origin.sql")).replaceAll("(?m)^--.*$",""));
   }
   var configuration=new org.apache.ibatis.session.Configuration(new org.apache.ibatis.mapping.Environment("private-echo",new org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory(),db));
   try(var xml=getClass().getResourceAsStream("/mapper/paiflow/ToolMapper.xml")){new org.apache.ibatis.builder.xml.XMLMapperBuilder(xml,configuration,"ToolMapper.xml",configuration.getSqlFragments()).parse();}

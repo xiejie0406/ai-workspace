@@ -219,6 +219,13 @@ public class RunLeaseService {
             }
             // 只校实际存在的原帧绑定，不强迫辅助事件带frame，也不从frame推导节点或迭代归属。
             var payload=event.getJSONObject("payload");
+            var fixedGraph=JSON.parseObject(run.getAssignmentJson()).getJSONObject("dsl");var fixedNode=node==null?null:DataWorkerOperationService.find(fixedGraph,node);
+            if(payload.containsKey("nodeAttempt")||fixedNode!=null&&fixedNode.getJSONObject("data").get("retryConfig")!=null){
+                var source=completedSources==null?null:completedSources.getIfAvailable();if(source==null)throw new ServiceException("节点尝试事件校核未装配",503);
+                var prior=runs.eventsThrough(id,0,run.getLastEventSeq(),32769);if(prior.size()>32768)throw new ServiceException("节点尝试事件超过预算",413);
+                var accepted=new com.alibaba.fastjson2.JSONArray();for(var row:prior){var packet=JSON.parseObject(row.eventJson());if(packet==null||packet.getLongValue("seq")!=row.seq())throw new ServiceException("节点尝试事件行不一致",409);accepted.add(packet);}
+                source.requireNodeAttemptEvent(run,fixedGraph,accepted,event);
+            }
             if(payload.containsKey("legacyFrame")) {
                 if(node==null || !(payload.get("legacyFrame") instanceof JSONObject frame)
                         || !matchesLegacyFrameId(run,frame.get("id"))

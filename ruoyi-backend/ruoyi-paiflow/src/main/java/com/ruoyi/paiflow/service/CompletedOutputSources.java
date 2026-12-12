@@ -54,6 +54,29 @@ public class CompletedOutputSources {
         context.ready(target,upper);
         return context.inputs(target,upper,0);
     }
+    /** 事件标签只引用已核节点尝试，不以Worker失败帧替代物理操作证明。 */
+    public void requireNodeAttemptEvent(RunRecord run,JSONObject graph,JSONArray accepted,JSONObject event){
+        var payload=event.getJSONObject("payload");if(payload==null)throw error("节点事件缺少payload",400);
+        String id=event.getString("nodeId");int ordinal=NodeRetryPolicy.ordinal(payload.get("nodeAttempt"));
+        if(payload.containsKey("nodeAttempt")&&ordinal==0)throw error("首次节点事件不应增加尝试字段",400);
+        if(id==null){if(payload.containsKey("nodeAttempt"))throw error("运行级事件不能声明节点尝试",403);return;}
+        var node=DataWorkerOperationService.find(graph,id);if(node==null)throw error("节点尝试不属于固定图",403);
+        String type=ModelNodeSemantics.type(node),iteration=IterationOperationScope.read(event.get("iterationId"));
+        var config="java".equals(run.getEngineProfile())?JavaRetrySemantics.config(node):NodeRetryPolicy.python(node);
+        if(ordinal==0&&!config.enabled())return;
+        List<NodeAttemptLedger.Fact> facts;
+        if(ModelNodeSemantics.isModelNode(node)&&!"question-answer".equals(type))facts=ModelNodeAttempts.facts(models,run,node,ModelNodeAttempts.rows(models,run,node,iteration));
+        else if("plugin".equals(type))facts=ToolNodeAttempts.facts(run,node,ToolNodeAttempts.rows(tools,run,node,iteration));
+        else if("agent".equals(type)){var port=agentSources==null?null:agentSources.getIfAvailable();if(port==null)throw error("Agent尝试来源未装配",503);facts=port.attemptFacts(run,node,iteration);}
+        else if("knowledge-pro-base".equals(type)){var port=professionalSources==null?null:professionalSources.getIfAvailable();if(port==null)throw error("专业知识尝试来源未装配",503);facts=port.attemptFacts(run,node,iteration);}
+        else if("ifly-code".equals(type)){if(sandboxSources==null)throw error("沙箱尝试来源未装配",503);facts=SandboxCompletedSources.attemptFacts(run,node,values(run,graph,node,accepted,iteration),sandboxSources,iteration);}
+        else {if(ordinal>0)throw error("该节点的重试事实来源尚未装配",503);return;}
+        var prefix=facts.stream().filter(fact->fact.ordinal()<=ordinal).toList();NodeAttemptLedger.requireNext(config,ordinal,prefix);
+        String kind=event.getString("eventType");var current=prefix.stream().filter(fact->fact.ordinal()==ordinal).toList();
+        if("node.started".equals(kind)||"node.failed".equals(kind))return;
+        if(current.size()!=1)throw error("节点事件没有唯一实际操作尝试",403);
+        if("node.completed".equals(kind)&&!"COMPLETED".equals(current.getFirst().state()))NodeAttemptLedger.finalFailure(config,prefix);
+    }
     private enum Route { ACTIVE, INACTIVE, UNPROVEN }
     /** 在当前Run锁内检查下一条进入事件；不把尚未落库候选当作已完成输出。 */
     public void requireIterationEvent(RunRecord run,JSONObject execution,JSONArray accepted,JSONObject candidate) {
@@ -129,7 +152,7 @@ public class CompletedOutputSources {
                 else if(ModelNodeSemantics.isModelNode(node))expected="question-answer".equals(type)?qa(run,execution,node,events,values):model(run,node,values,iteration);
                 else if("question-answer".equals(type))expected=staticQa(run,execution,node,events,values);
                 else if("node-variable".equals(type)){if(variableSources==null)throw error("会话变量来源快照未装配",503);expected=variableSources.completed(run,node,values);}
-                else if("ifly-code".equals(type)){if(sandboxSources==null)throw error("代码沙箱来源账本尚未装配",503);expected=SandboxCompletedSources.completed(run,node,values,sandboxSources);}
+                else if("ifly-code".equals(type)){if(sandboxSources==null)throw error("代码沙箱来源账本尚未装配",503);expected=SandboxCompletedSources.completed(run,node,values,sandboxSources,iteration);}
                 else if("knowledge-pro-base".equals(type)){var service=professionalSources==null?null:professionalSources.getIfAvailable();if(service==null)throw error("专业知识中心来源账本尚未装配",503);expected=service.completed(run,node,iteration);}
                 else if("agent".equals(type)){var service=agentSources==null?null:agentSources.getIfAvailable();if(service==null)throw error("Agent中心来源账本尚未装配",503);expected=service.completed(run,node,iteration);}
                 else if("rpa".equals(type)){var service=rpaSources==null?null:rpaSources.getIfAvailable();if(service==null)throw error("RPA执行来源账本尚未装配",503);expected=service.completed(run,node,iteration);}
@@ -139,7 +162,7 @@ public class CompletedOutputSources {
                 else expected=CompletedPureOutputs.project(node,values);
                 if(!ToolSchema.same(eventOutput(event),expected))throw error("上游完成输出偏离真实中心来源或原节点算法",409);
                 var pool=ModelMessageSources.sourceObject(expected.toJSONString(JSONWriter.Feature.WriteMapNullValue));JSONObject errors=JSONObject.of("errorCode",0,"errorMessage","");
-                if("python".equals(run.getEngineProfile())){if(ModelNodeSemantics.isModelNode(node)&&!"question-answer".equals(type))errors=finalModel(run,node,iteration).errors();else if("agent".equals(type))errors=agentSources.getIfAvailable().nodeErrors(run,node,iteration);else if("knowledge-pro-base".equals(type))errors=professionalSources.getIfAvailable().nodeErrors(run,node,iteration);}
+                if("python".equals(run.getEngineProfile())){if(ModelNodeSemantics.isModelNode(node)&&!"question-answer".equals(type))errors=finalModel(run,node,iteration).errors();else if("plugin".equals(type))errors=ToolCompletedSources.nodeErrors(run,node,tools,iteration);else if("agent".equals(type))errors=agentSources.getIfAvailable().nodeErrors(run,node,iteration);else if("knowledge-pro-base".equals(type))errors=professionalSources.getIfAvailable().nodeErrors(run,node,iteration);}
                 pool.putAll(errors);outputs.put(source,pool);completionSeq.put(source,seq);return pool;
             } finally {resolving.remove(source);}
         }

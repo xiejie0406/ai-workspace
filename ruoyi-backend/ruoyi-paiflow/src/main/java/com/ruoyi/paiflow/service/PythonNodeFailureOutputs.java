@@ -54,6 +54,11 @@ public final class PythonNodeFailureOutputs {
     public static JSONObject tool(){return inner("PLUGIN_NODE_EXECUTION_ERROR",null,null);}
     public static JSONObject flow(JSONObject frame){return inner("WORKFLOW_EXECUTION_ERROR",frame.getString("message",""),ModelMessageSources.pythonJson(frame));}
     public static JSONObject flowTimeout(double seconds){String detail="Flow node response timeout ("+ModelMessageSources.pythonJson(seconds)+"s)";return inner("WORKFLOW_EXECUTION_ERROR",detail,detail);}
+    public static JSONObject variablePool(JSONObject node,JSONObject outputs,AgentStepReplayProcess compiler,java.time.Instant deadline){
+        if(compiler==null)throw error("原变量池错误纯编译端口未装配",503);
+        var result=compiler.compileNodeFailure(JSONObject.of("protocol","paiflow.node-failure-semantics.v1","node",node,"outputs",outputs),deadline);var failure=result.getJSONObject("failure");
+        if(failure==null||failure.getIntValue("code")!=20601||!(failure.get("message") instanceof String message)||message.length()>262144)throw error("原变量池未证实同一固定输出失败",403);return failure;
+    }
     /** 节点本地格式化/校验失败也来自已结束原帧；类型错误消息由原Python纯校验生成。 */
     public static JSONObject model(JSONObject node,String provider,List<JSONObject> frames,String failureKind,AgentStepReplayProcess compiler,java.time.Instant deadline){
         JSONObject projected;

@@ -33,7 +33,7 @@ class LegacyPluginDebugPersistenceTest extends WorkflowDebugTestFixture {
     }
     @BeforeEach void toolSetup() throws Exception {
         try(var statement=schema.createStatement()) {
-            for(String file:List.of("027-paiflow-dynamic-model-codec.sql","030-paiflow-tool.sql")) {
+            for(String file:List.of("027-paiflow-dynamic-model-codec.sql","030-paiflow-tool.sql","079-paiflow-tool-receipt-origin.sql")) {
                 String ddl=Files.readString(Path.of("sql",file)).replaceAll("(?m)^--.*$","")
                     .replace(" CHARACTER SET ascii COLLATE ascii_bin","").replace(" CHARACTER SET ascii","")
                     .replace(" COLLATE ascii_bin","").replace("resource_id(191)","resource_id")
