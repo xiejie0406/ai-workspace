@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>1688 / 淘宝比价 Agent</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="toolbar">
+        <div>
+          <h1>1688 / 淘宝比价 Agent</h1>
+          <p>用本机浏览器 CDP 搜索商品、采集结果、计算差价</p>
+        </div>
+        <button id="openBrowserBtn" class="secondary">启动浏览器</button>
+      </header>
+
+      <section class="search-panel">
+        <label>
+          关键词
+          <input id="keywordInput" type="text" placeholder="例如：安踏 白色运动鞋" />
+        </label>
+        <label>
+          每站数量
+          <input id="limitInput" type="number" min="1" max="30" value="12" />
+        </label>
+        <button id="compareBtn">开始比价</button>
+        <button id="exportBtn" class="secondary" disabled>导出 CSV</button>
+      </section>
+
+      <section class="status-line" id="statusLine">等待任务</section>
+
+      <section class="result-grid">
+        <div class="table-card">
+          <div class="card-title">匹配结果</div>
+          <table>
+            <thead>
+              <tr>
+                <th>1688 商品</th>
+                <th>1688 价</th>
+                <th>淘宝商品</th>
+                <th>淘宝价</th>
+                <th>差价</th>
+                <th>相似度</th>
+              </tr>
+            </thead>
+            <tbody id="matchBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>

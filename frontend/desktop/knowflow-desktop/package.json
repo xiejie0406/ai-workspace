@@ -1,0 +1,41 @@
+{
+  "name": "knowflow-erp-ai-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KnowFlow ERP AI Assistant desktop shell",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "electron .",
+    "build:frontend": "npm --prefix ../../admin-web run build:prod",
+    "sync:frontend": "node scripts/sync-frontend.mjs",
+    "sync:backend": "node scripts/sync-backend.mjs",
+    "build:backend": "mvn -f ../../../ruoyi-backend/pom.xml -pl ruoyi-admin -am -DskipTests package",
+    "prepare:dist": "node -e \"console.log('Desktop uses the configured RuoYi web deployment')\"",
+    "build:local-shell": "electron-builder --dir",
+    "dist:local-shell": "electron-builder --win portable",
+    "build": "electron-builder --dir",
+    "dist": "electron-builder --win portable",
+    "test:integration": "node --test tests/*.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.knowflow.erp.ai.assistant",
+    "productName": "KnowFlow ERP AI Assistant",
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ]
+    }
+  }
+}
