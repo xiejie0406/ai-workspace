@@ -265,6 +265,13 @@
     </dependencyManagement>
 
     <modules>
+        <!-- 密询业务统一装配；原平台与生成目录不参与构建。 -->
+        <module>ruoyi-mixun</module>
+        <!-- KnowFlow AI 1.0 私有兼容包先构建，保留相邻项目依赖。 -->
+        <module>ruoyi-knowflow/ai-compat</module>
+        <module>ruoyi-knowflow</module>
+        <module>ruoyi-medical</module>
+        <module>ruoyi-paiagent</module>
         <module>ruoyi-admin</module>
         <module>ruoyi-paiflow</module>
         <module>ruoyi-interview</module>
@@ -303,6 +310,19 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- 迁移检查直接编译当前真实源码；独立产物避免并行作业覆盖共享target。 -->
+        <profile>
+            <id>paiflow-isolated-check</id>
+            <properties>
+                <paiflow.check.output-root>${maven.multiModuleProjectDirectory}/.runtime/paiflow/isolated-center</paiflow.check.output-root>
+            </properties>
+            <build>
+                <directory>${paiflow.check.output-root}/${project.groupId}/${project.artifactId}</directory>
+            </build>
+        </profile>
+    </profiles>
 
     <repositories>
         <repository>

@@ -1,0 +1,18 @@
+# PaiFlow 使用共享若依身份、DataSource 和 Redis，不创建第二套平台配置。
+# 启用前须应用所属模块 SQL 增量；启动应用不执行数据库迁移。
+paiflow:
+  enabled: ${PAIFLOW_ENABLED:false}
+  runtime-state:
+    enabled: ${PAIFLOW_RUNTIME_STATE_ENABLED:false}
+  prompt-library:
+    enabled: ${PAIFLOW_PROMPT_LIBRARY_ENABLED:false}
+  data:
+    enabled: ${PAIFLOW_DATA_ENABLED:false}
+  tools:
+    enabled: ${PAIFLOW_TOOLS_ENABLED:false}
+  knowledge:
+    enabled: ${PAIFLOW_KNOWLEDGE_ENABLED:false}
+    index:
+      enabled: ${PAIFLOW_KNOWLEDGE_INDEX_ENABLED:false}
+  # Worker 身份、模型和工具运行 Profile 从已批准的外部配置提供。
+  # 不内置有效 token、供应商凭据、允许调用的账号或出口地址。

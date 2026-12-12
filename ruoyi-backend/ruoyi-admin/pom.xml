@@ -16,6 +16,41 @@
     </description>
 
     <dependencies>
+        <!-- 密询完整业务模块；默认关闭，真实支付不装配。 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-mixun</artifactId>
+            <version>${ruoyi.version}</version>
+            <exclusions>
+                <!-- JPush传递的BC 1.60与平台既有jdk18on 1.85同包；admin复用统一Provider。 -->
+                <exclusion>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcprov-jdk15on</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcpkix-jdk15on</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- KnowFlow 企业智能体；复用若依身份和共享设施，业务默认关闭。 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-knowflow</artifactId>
+            <version>${ruoyi.version}</version>
+        </dependency>
+        <!-- 智慧医疗：独立业务数据源，默认关闭，身份与权限复用若依。 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-medical</artifactId>
+            <version>${ruoyi.version}</version>
+        </dependency>
+        <!-- PaiAgent 完整编排业务；复用若依身份，业务装配默认关闭。 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-paiagent</artifactId>
+            <version>${ruoyi.version}</version>
+        </dependency>
 
         <!-- PaiFlow 正式业务中心；原 React 前端及计算 Worker 保持独立 -->
         <dependency>
@@ -137,6 +172,12 @@
 
     <build>
         <plugins>
+            <!-- 离线装配兼容测试使用JUnit5；不以旧默认测试引擎漏跑断言。 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

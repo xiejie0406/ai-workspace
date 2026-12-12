@@ -2,6 +2,7 @@ import { createWebHistory, createRouter } from 'vue-router'
 /* Layout */
 import Layout from '@/layout'
 import { aiPictureDetailRoutes } from './aipicture'
+import { knowflowBusinessRoutes } from '@/views/knowflow/routes'
 
 /**
  * Note: 路由配置项
@@ -122,6 +123,7 @@ export const constantRoutes = [
 
 // 动态路由，基于用户权限动态去加载
 export const dynamicRoutes = [
+  ...knowflowBusinessRoutes,
   ...aiPictureDetailRoutes,
   // 旧库存导入深链沿用若依动态权限过滤；实际页面只由后台菜单树注册。
   {
