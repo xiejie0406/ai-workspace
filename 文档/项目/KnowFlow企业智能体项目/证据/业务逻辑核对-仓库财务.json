@@ -1,0 +1,928 @@
+{
+  "日期": "2026-12-06",
+  "方法": "code-review-expert；只读沿页面/API/Controller/Service/SQL及原规格追踪；不执行源码/DB/网络/模型/服务/Maven。",
+  "结果性质": "代码业务逻辑核对，不是业务运行验收或用户接受；部分并发结论为明确交错推演。",
+  "模块": {
+    "仓库库存单据盘点": {
+      "核对状态": "核心数量写入、状态、幂等和权限只读核对完成；发现待修问题",
+      "流程覆盖": [
+        "台账/可用量→读取余额与数量公式",
+        "入库→收货→质检冻结→上架推荐→草稿确认→任务开始/完成→余额/流水",
+        "出库→可发检查→分配/预留→拣货→发货→余额/流水",
+        "库存调整→审批→盘点差异联动",
+        "盘点计划→发布/快照→开始/实盘/复盘→调整审批→完成",
+        "调拨页面本地状态及两次出入库API，非原子调拨闭环",
+        "权限/操作人/审计字段来源及请求body/headers边界"
+      ],
+      "缺陷": [
+        {
+          "编号": "仓库1",
+          "级别": "P1",
+          "问题": "同一出库分配并发发货可被重复扣账",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 439
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 445
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 458
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 483
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/controller/WarehouseAssistantController.java",
+              "行": 255
+            }
+          ],
+          "具体触发样本": "余额onHand=100/reserved=10，单据一条active allocation=10；两个已登录且有knowflow:access的请求同时POST该单ship，均先读到active和未shipped状态。",
+          "预期": "同allocation只过账一次，最终现存90、发货10。",
+          "源码推导实际": "没有锁住单据/分配记录或CAS领取状态；库存UPDATE只检查on_hand>=qty，两个更新可分别100→90→80；reservation用greatest截零，shipment号带nowNo可各自唯一，整单shipped_qty累加至20。",
+          "业务影响": "重复发货及台账/流水重复扣减，且余额未必负数，不能靠防负库存条件识别。",
+          "最小建议": "先在事务内锁单据及allocation，原子领取active→processing/扣减后校验affectedRows；以allocation唯一过账键兜底。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md:240-248",
+            "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md:484-504",
+            "erp-warehouse-assistant-schema.sql:514-551仅allocation_no/shipment_no唯一"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        },
+        {
+          "编号": "仓库2",
+          "级别": "P1",
+          "问题": "全拒收入库仍回退到收货量生成可用上架任务",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 145
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 158
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 205
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 213
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 748
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseAssistantService.java",
+              "行": 982
+            }
+          ],
+          "具体触发样本": "IN-A收货10、质检acceptedQty=0/rejectedQty=10，状态quality_hold；POST putaway-recommend后确认/开始/完成生成的任务。",
+          "预期": "不合格10只在QC-HOLD冻结，不生成可用入库数量。",
+          "源码推导实际": "acceptedQty<=0便回退receivedQty=10；QC-HOLD已有冻结10，新普通库位任务仍上架10，可用+10。",
+          "业务影响": "实物10可被记为冻结10加可用10，拒收品进入发货可用库存。",
+          "最小建议": "区分未质检与已质检合格零，qualityRequired未完成或accepted=0时拒绝上架；按每行合格且未上架剩余量建任务。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md:199-213",
+            "工作区补充/AI仓库助手PRD.md:2.2"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        },
+        {
+          "编号": "仓库3",
+          "级别": "P1",
+          "问题": "多明细入库只给第一行创建上架任务",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 208
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 212
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 218
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 234
+            }
+          ],
+          "具体触发样本": "一张IN-B包含A=10和B=20两行，全部收货/质检通过，调用上架推荐并完成唯一生成任务。",
+          "预期": "A10/B20均有独立可执行上架明细，或明确让用户逐行选择。",
+          "源码推导实际": "服务固定lines.get(0)，payload.lines为单元素List，没有后续其他行推荐入口。",
+          "业务影响": "第二及后续SKU库存无法通过该入库流程入账，单据总量与库存不一致。",
+          "最小建议": "遍历所有可上架明细生成任务行，或接口明确行标识并跟踪剩余数量；完成后按全部行汇总单据状态。",
+          "预期依据": [
+            "工作区补充/AI仓库助手PRD.md:4.4商品明细/2.2入库流程",
+            "docs/接口文档/AI仓库助手接口文档.md:4.2"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        },
+        {
+          "编号": "仓库4",
+          "级别": "P1",
+          "问题": "上架来源缺唯一过账约束，同一入库可多次生成任务重复入库",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 205
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 235
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 993
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseAssistantService.java",
+              "行": 532
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseAssistantService.java",
+              "行": 559
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseAssistantService.java",
+              "行": 982
+            }
+          ],
+          "具体触发样本": "同IN-C合格10连续两次请求putaway-recommend（第二次可在第一次完成后直接API调用）；得到两个不同WT草稿，逐一确认/开始/完成。另并发确认同一草稿也可创建两WHT任务。",
+          "预期": "同一来源行合格10只能累计上架10，同一草稿仅一个正式任务。",
+          "源码推导实际": "推荐不检查来源已上架量/状态/已有草稿，createTaskDraft每次新号；任务完成仅按自身状态和line状态防重复；task.source_draft_no仅普通索引，不唯一。",
+          "业务影响": "重复入库20；同一任务本身的顺序重复完成保护不能保护跨任务重复过账。",
+          "最小建议": "来源行累计已上架量+CAS/锁，唯一来源行/分次过账键；source_draft_no加业务唯一并处理冲突。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md:168-177",
+            "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md:490-504",
+            "erp-warehouse-assistant-schema.sql:296-339"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        },
+        {
+          "编号": "仓库5",
+          "级别": "P1",
+          "问题": "仓库授权仍由请求参数决定，缺省可绕过且审批/权限编辑仅有模块访问权",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 1148
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 575
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 687
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+              "行": 699
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/controller/WarehouseAssistantController.java",
+              "行": 425
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/controller/WarehouseAssistantController.java",
+              "行": 434
+            }
+          ],
+          "具体触发样本": "登录用户仅获knowflow:access、无目标仓库写权限；收货/发货请求不带userId，或盘点带X-User-Id=有授权的warehouse-supervisor；可直接访问审批decide/用户权限update。",
+          "预期": "从已登录主体核对目标仓库与操作角色，不可自报身份、自批调整或编辑他人权限。",
+          "源码推导实际": "Production校验userId为空立即return；盘点withUser信任外部头且默认warehouse-supervisor；decideApproval/updateUserPermissions无角色或仓库校验。Controller只有统一knowflow:access，未见覆盖这些路径的身份Advice。",
+          "业务影响": "可越仓操作/伪造操作人或审批人，未经专属授权修改库存及仓库权限。",
+          "最小建议": "以SecurityUtils统一构造不可由请求覆盖的身份上下文；各读写/审批/权限管理分别校验真实角色和仓库范围。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md:57-67",
+            "docs/05-仓库助手/第4阶段任务.md:2.1权限需真实用户上下文"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        },
+        {
+          "编号": "仓库6",
+          "级别": "P1",
+          "问题": "独立盘点页面的盘亏按钮与后端字段不一致，盘亏被登记为一致",
+          "位置": [
+            {
+              "文件": "frontend/admin-web/src/views/knowflow/pages/InventoryCounts.vue",
+              "行": 241
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+              "行": 496
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+              "行": 513
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+              "行": 430
+            }
+          ],
+          "具体触发样本": "库存bookQty=100；从InventoryCounts页面点盘亏（mode=loss），该页发送resultMode/varianceType=loss，无lines/varianceMode。",
+          "预期": "提交用户输入的实际盘点数并进入差异/复盘；不得将盘亏变为一致。",
+          "源码推导实际": "后端只读varianceMode，缺省none，submittedLineMap给全部行回填bookQty=100；variance=0、task可completed。主ErpWarehouseAssistant页面发送varianceMode/varianceQty则不同。",
+          "业务影响": "用户看到盘点提交成功，但盘亏未生成调整/复盘，账实错误被掩盖。",
+          "最小建议": "统一请求DTO字段；无真实盘点明细不允许正式完成，不以样例模式回填账面量。",
+          "预期依据": [
+            "工作区补充/AI仓库助手PRD.md:2.5/8.6",
+            "docs/接口文档/AI仓库助手接口文档.md:4.5"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        },
+        {
+          "编号": "仓库7",
+          "级别": "P1",
+          "问题": "盘点审批按旧绝对数量覆盖当前库存，期间正常出库会被冲回",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+              "行": 109
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+              "行": 565
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+              "行": 311
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 832
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 846
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 852
+            }
+          ],
+          "具体触发样本": "发布盘点快照book100，实盘98差异-2；审批前正常发货10使当前90；批准盘点调整afterQty=98。",
+          "预期": "冻结盘点范围或在可验证版本上修正差额；发货10仍保留，合理最终88。",
+          "源码推导实际": "发布/开始未创建或施加盘点冻结；调整单after=旧book+variance=98；审批直接UPDATE on_hand_qty=98，无旧版本/余额条件，覆盖当前90。",
+          "业务影响": "期间真实出入库被抵消，台账凭空回增8；流水可能显示+8而不是盘亏-2。",
+          "最小建议": "盘点冻结与出入库互斥，或记录版本/序列并拒绝陈旧审批后重新核对；不得无条件覆盖当前数量。",
+          "预期依据": [
+            "工作区补充/AI仓库助手PRD.md:2.5冻结范围/6.6",
+            "docs/05-仓库助手/第4阶段任务.md:库存一致性防线"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        },
+        {
+          "编号": "仓库8",
+          "级别": "P1",
+          "问题": "部分分配不能补齐，部分发货后整单被终结",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 351
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 384
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 489
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+              "行": 490
+            },
+            {
+              "文件": "frontend/admin-web/src/views/knowflow/pages/OutboundOrders.vue",
+              "行": 84
+            }
+          ],
+          "具体触发样本": "需求80，可用30先分配30=partial_allocated；补入50后再次allocate，或先发30再尝试发剩余50。",
+          "预期": "允许部分发货并保留剩余需求/待补货状态，可后续继续分配和发货。",
+          "源码推导实际": "任一active/completed allocation存在就直接返回，不再计算差额；ship把所有行设shipped并整单status=shipped，即使只发30。前端shipped不再提供分配/发货。",
+          "业务影响": "剩余50无法沿原单据继续履约，错误显示终态且可能误导销售交付。",
+          "最小建议": "以demand-累计已发-当前预留计算剩余；分配和发货维持partial_*状态，只有全部满足时终态。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md:258-285"
+          ],
+          "来源判定": "原版遗留；核心Service/Controller类正文与保全原版去空白后相同，未观察到本次迁移新增该业务分支",
+          "置信度": "高（已跟踪完整可达调用及SQL，未运行真实数据库）",
+          "未运行限制": "本次只读；无真实HTTP/数据库并发复现，所列实际为源码确定分支或明确SQL交错推演",
+          "补充": []
+        }
+      ],
+      "未完成差距": [
+        "调拨页面本地rows与分两次API生成出入库单，未见持久调拨主单/原子事务/转出成功后入库约束；按原型保留，不认定业务完整。",
+        "新建/质检页面仍以样例SKU/固定质检通过数据发正式接口；需真实录入和样本流程。",
+        "库存盘点最多取200余额；扫码/批次/有效期/全部规则和AI关键词诊断未逐条完整验收。",
+        "上架完成仅更新任务/余额，没有把来源入库单汇总为completed的显式逻辑；需补对应状态闭环。"
+      ],
+      "待确认决定": [
+        "原主PRD12.3已收窄v0.1-lite：不展示盘点/审批/任务中心等；本次保留全部源码/入口，需用户决定启用完整WMS还是lite范围。不能直接按旧全WMS承诺缺功能。",
+        "最小库存调整直接confirmed入账与高级审批调整并存；需明确权限、允许数量范围及是否允许降至reserved+frozen以下。",
+        "仓库地域/角色权限与若依permission映射由业务决定，当前统一knowflow:access不足以表达原仓库权限要求。"
+      ],
+      "来源对比": {
+        "WarehouseAssistantService类正文": "归一化一致",
+        "WarehouseProductionService类正文": "归一化一致",
+        "WarehouseCountService类正文": "归一化一致",
+        "WarehouseAssistantController类正文": "归一化一致"
+      },
+      "实际审读文件": [
+        {
+          "路径": "参考项目/KnowFlow-用户改版/工作区补充/AI仓库助手PRD.md",
+          "SHA256": "7e0ab05724c777248d6d2eb3f2014f7b5ddc91b3182788a59dd0199f37f689e0",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "参考项目/KnowFlow-用户改版/docs/05-仓库助手/PRD（主）.md",
+          "SHA256": "2616049e63589964e71ee205fb2ba4abf30f785bed6d3abc4806b551668120c8",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第3阶段生产级验收案例.md",
+          "SHA256": "6ff09ada2f7d8ef1d72a7c90c4c03faa6a3c5543e398ac59e1c652015784901a",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "参考项目/KnowFlow-用户改版/docs/05-仓库助手/第4阶段任务.md",
+          "SHA256": "31d826145ab471fa035a6ab909b61b6e09989578454c637ee3e99b5823258c76",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "参考项目/KnowFlow-用户改版/docs/接口文档/AI仓库助手接口文档.md",
+          "SHA256": "2ae54738e6706ed56b5b7f2857375ba87df531adb18701f07f330d826555d7e7",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseProductionService.java",
+          "SHA256": "7834a4d01b789a1fe01e720de239e229cd2ea75081ecd0c031ccb4c2e42ba8c7",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseAssistantService.java",
+          "SHA256": "32793a9a48b7183374f9dfc7913b052adb0ba39b44a896d23ae8d803bf4783f5",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/service/WarehouseCountService.java",
+          "SHA256": "db1455a1d92b34c3d5218f1e2421f6513a1bdd566ca07496ac04d48b9ba9c0da",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/controller/WarehouseAssistantController.java",
+          "SHA256": "56a4fb9549dc2669466f5c8579c455bb3ac47337c76f49996dde5d7f2dafda18",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/entity/ErpInventoryBalance.java",
+          "SHA256": "e142cffd19b8386905da15ba37ff7f417d7e75510f7d7338dce876be23752367",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/warehouse/mapper/ErpInventoryBalanceMapper.java",
+          "SHA256": "d164783d677fdc54426d03bb6858190445ca5a7a2cb01a903da2b3acb64754cd",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-warehouse-assistant-schema.sql",
+          "SHA256": "ac0a775febc8b9c20f73a8535be69841ef1f95fbd3f36ceed52208b5365f09ac",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "frontend/admin-web/src/api/knowflow/erpWarehouseAssistant.js",
+          "SHA256": "6e33a15fad4c285a76d08c59e23c4f3d95f6e4e9b73e1666183b0d569d3d7b38",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "frontend/admin-web/src/views/knowflow/pages/ErpWarehouseAssistant.vue",
+          "SHA256": "5c34cc1997ce784bd7a2e00251ef6ec96110a2c03cab452ac3429ec41aeb23ac",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "frontend/admin-web/src/views/knowflow/pages/InboundOrders.vue",
+          "SHA256": "0d97e7719afc168b8b192c596eeec4f6a787b6392f9490224d3865533bb8764e",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "frontend/admin-web/src/views/knowflow/pages/OutboundOrders.vue",
+          "SHA256": "4776674a5c6e06713da5159adeb1d5c23fe98b4e71c3409c6d4fcb3ac01b51b4",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "frontend/admin-web/src/views/knowflow/pages/InventoryCounts.vue",
+          "SHA256": "314cbc74184a8336e59e740ba64ddc2ecb6ff58e8ff612b35841af09114e9276",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "frontend/admin-web/src/views/knowflow/pages/InventoryAdjustments.vue",
+          "SHA256": "6195d50680f1d2890df634e202ef38e6f6dd2cf6574cb1d9e2675124ff0c215f",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        },
+        {
+          "路径": "frontend/admin-web/src/views/knowflow/pages/TransferOrders.vue",
+          "SHA256": "36cbe791edcbdfe066ccd40c35122efaf9a20c6617b1439e76c9b379bea293c7",
+          "审读范围": "关键业务规则/写入分支与相关页面调用；非所有源码逐行穷尽"
+        }
+      ]
+    },
+    "财务": {
+      "核对状态": "核心核销金额、状态、审批、幂等、身份及主要前端调用链只读核对完成；未做真实业务运行",
+      "范围采用说明": "当前迁移按用户全量保留代码授权保留完整财务；2026-05-17 MVP减法设计与现代码/旧PRD有明确范围冲突。以下评价当前可调用流程，不擅自裁剪，也不宣称旧完整PRD均为最终产品要求。",
+      "流程覆盖": [
+        "应收/应付/现金/发票页面→API→控制器→只读SQL及权限",
+        "匹配评分/重复付款识别→建议→草稿创建/明细编辑→提交→驳回/作废→人工确认→现金与应收应付过账",
+        "审批创建/通过→确认门禁及修改后失效边界",
+        "CSV/Excel解析→暂存/人工复核→导入；文件哈希/业务单号去重与异常回滚边界",
+        "规则配置/预览、风险生命周期、报表导出和AI问答主要实现/演示边界",
+        "若依认证→FinanceUserContextInterceptor双路径→Service业务角色→审计/事务"
+      ],
+      "缺陷": [
+        {
+          "编号": "财务1",
+          "级别": "P1",
+          "问题": "核销无金额/余额/往来单位硬校验，可用100元流水冲销1000元应收",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 421
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 452
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 477
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 503
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 575
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 600
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2041
+            }
+          ],
+          "具体触发样本": "已认证AR会计在Reconciliations.vue明细编辑现有草稿：现金行100、应收行改1000且differenceAmount=0；应收未收1000。同一草稿提交后由主管确认。另原始匹配收款120→未收100、差异20，也可直接生成并确认。",
+          "预期": "每笔核销金额必须为正，不超过对应流水可用金额及应收/应付余额，关联同一往来单位或有明确授权；不平衡分配/剩余款须明确处理。",
+          "源码推导实际": "update对来源类型、单号、金额任意保存；recalculate只汇总现金行，不比对目标行或真实流水；submit只验状态/占用/风险，confirm直接apply目标amount并将来源现金整笔已核销。100→1000可结清1000，120→100则截断目标至100而把120现金全部消耗；不存在跨客户硬拒绝。负目标金额还能减少已收并增加未收。",
+          "业务影响": "应收应付与真实资金不符、未分配资金丢失，可发生错误跨客户核销。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/工作区补充/AI财务助手PRD.md:713-720（核销边界）",
+            "参考项目/KnowFlow-用户改版/docs/接口文档/AI财务助手接口文档.md:428-459（人工确认结算）",
+            "frontend/admin-web/src/views/knowflow/pages/Reconciliations.vue:117-144、339-368（界面允许编辑并发送）"
+          ],
+          "最小建议": "在同一事务内锁定真实来源余额、校验正数/方向/往来单位授权及双边分配平衡，拒绝超额；按实际分配更新现金未核销额，保留剩余款。",
+          "来源": "原改版既有；相关业务方法与保全源码去空白比较一致，非迁移新增",
+          "置信度及限制": "高；静态完整调用链与SQL推演，未连接真实数据库/浏览器，非运行复现"
+        },
+        {
+          "编号": "财务2",
+          "级别": "P1",
+          "问题": "同一核销单并发确认能够重复结算",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 575
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 578
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 585
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 591
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 600
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 607
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2047
+            }
+          ],
+          "具体触发样本": "待复核REC含现金100、应收分配100，应收原未收1000/已收0；两个主管请求同时POST同一REC/confirm，均先读pending_review及现金未核销。",
+          "预期": "仅一次确认入账，已收100/未收900，后续重复确认幂等返回。",
+          "源码推导实际": "两请求先读后写；父单UPDATE仅where id，无状态/version比较及行锁；已核销检查是普通SELECT。第一个提交后第二个仍以先前快照继续无条件更新父单/现金并再次累加目标，成为已收200/未收800。version只有自增，无CAS。相同父单与现金的锁顺序可串行通过，不必发生死锁。",
+          "业务影响": "同一100元资金重复冲抵200元应收或应付，金额账实不符。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/工作区补充/AI财务助手PRD.md:717-718（金额上限）",
+            "参考项目/KnowFlow-用户改版/docs/接口文档/AI财务助手接口文档.md:428-459",
+            "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/model/enums/FinanceReconciliationStatus.java:46-48（confirmed幂等语义）"
+          ],
+          "最小建议": "原子领取确认状态并检查受影响行或锁住单据/现金，配合唯一结算过账记录；重入仅返回已有结果。",
+          "来源": "原改版既有；相关业务方法与保全源码去空白比较一致，非迁移新增",
+          "置信度及限制": "高；静态完整调用链与SQL推演，未连接真实数据库/浏览器，非运行复现"
+        },
+        {
+          "编号": "财务3",
+          "级别": "P1",
+          "问题": "MySQL部分核销状态表达式重复减款导致未收余额仍正却标已核销",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2047
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2049
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2050
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2057
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2059
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2060
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 1631
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 1650
+            }
+          ],
+          "具体触发样本": "MySQL/InnoDB：应收amount100、received0、unpaid100；部分核销60。应付同理。",
+          "预期": "已收60/未收40，状态部分核销；仍可匹配并继续处理剩余40。",
+          "源码推导实际": "单表UPDATE按顺序赋值：unpaid先变40，随后status再计算greatest(0,unpaid_amount-60)得到0而标已核销。匹配目标查询又要求status<>已核销，因此正余额40被排除。",
+          "业务影响": "部分收付款被提前结清、尾款不可再经匹配核销，列表状态与余额矛盾。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/docs/接口文档/AI财务助手接口文档.md:443-452（仅unpaid=0应已核销）",
+            "参考项目/KnowFlow-用户改版/docs/04-财务助手/验收样例数据/finance-acceptance-expected-results.md:7（部分核销）",
+            "MySQL 8.4 UPDATE官方手册：https://dev.mysql.com/doc/refman/8.4/en/update.html；主线本轮独立浏览确认single-table赋值从左到右、后项读取已更新列，本子任务未联网。"
+          ],
+          "最小建议": "status基于已更新unpaid_amount本身判断是否0，或统一用旧值表达式而不重复减款。",
+          "来源": "原改版既有；相关业务方法与保全源码去空白比较一致，非迁移新增",
+          "置信度及限制": "高（以项目既定MySQL单表UPDATE赋值顺序为前提）；SQL已读，未启动MySQL执行，需后续真实方言定向验证",
+          "独立复读": "主线已复读421、575-608、1918-1947、2029-2063并确认调用链与MySQL单表赋值规则；不代替业务运行验证。"
+        },
+        {
+          "编号": "财务4",
+          "级别": "P1",
+          "问题": "匹配风险标记未传入提交判断，重复付款及混合大额单绕过审批",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 322
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 326
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 339
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 354
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 368
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 505
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 1919
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 1926
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 1938
+            }
+          ],
+          "具体触发样本": "两笔同供应商付款1000触发scoreWithRule疑似重复付款，选择一笔金额一致生成草稿；来源名称与匹配原因均不含风险关键词。另一张草稿合并付款100000和收款1，均匹配无差异。",
+          "预期": "疑似重复付款、大额付款必须保留标记并走人工审批，混合收付款不应抹去单笔付款风险。",
+          "源码推导实际": "create提取风险只写父单auditNote；两类明细note只有来源名称/匹配理由，不含riskFlags。getDetail的riskFlags仅collect明细note。submit重新判断时遗失重复风险；1000低于阈值故进pending_review。混合单type=mixed，needsApproval大额分支还要求type=payment，故100000付款也进pending_review，confirm不检查审批。",
+          "业务影响": "界面原先看到的重复/大额风险未成为确认门禁，未经审批可完成高风险核销。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/工作区补充/AI财务助手PRD.md:731-738（大额/疑似重复需审批）",
+            "参考项目/KnowFlow-用户改版/docs/04-财务助手/验收样例数据/finance-acceptance-expected-results.md:10-11"
+          ],
+          "最小建议": "持久化结构化风险或在提交时按真实流水重算；大额按各付款明细方向判断，不依赖整单类型或自由文本。",
+          "来源": "原改版既有；相关业务方法与保全源码去空白比较一致，非迁移新增",
+          "置信度及限制": "高；静态完整调用链与SQL推演，未连接真实数据库/浏览器，非运行复现"
+        },
+        {
+          "编号": "财务5",
+          "级别": "P1",
+          "问题": "已批准审批不绑定本次核销金额/版本，驳回改额后仍能复用",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 669
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 682
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 699
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 586
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 2029
+            }
+          ],
+          "具体触发样本": "付款核销REC金额100000已获审批；主管驳回草稿，AR会计添加另一笔合法付款及对应应付100000，重新提交总额200000。旧100000审批仍approved。",
+          "预期": "审批应针对本次核销单/金额及修改版本；金额或来源变化后重新审批。",
+          "源码推导实际": "hasApprovedApproval只查任意approved且source_no=REC或某明细source_no；不核对amount、来源快照、审批后修改时间/版本，也不消费或作废旧审批。修改重提后200000可凭旧100000批准确认。通用sourceNo审批甚至可复用于以后同业务单的其他REC。",
+          "业务影响": "批准范围小于实际核销范围，审批链不能证明本次资金核销经过审批。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/工作区补充/AI财务助手PRD.md:688-700（确认展示金额及影响）",
+            "参考项目/KnowFlow-用户改版/工作区补充/AI财务助手PRD.md:731-738（审批规则）",
+            "参考项目/KnowFlow-用户改版/docs/接口文档/AI财务助手接口文档.md:439-441（本次pending_approval必须已有批准）"
+          ],
+          "最小建议": "审批绑定reconciliationId及版本/来源金额快照，变更使审批失效；确认时核对同一已批准版本，避免通用来源历史记录替代本次批准。",
+          "来源": "原改版既有；相关业务方法与保全源码去空白比较一致，非迁移新增",
+          "置信度及限制": "高；静态完整调用链与SQL推演，未连接真实数据库/浏览器，非运行复现"
+        },
+        {
+          "编号": "财务6",
+          "级别": "P2",
+          "问题": "保存未改金额的草稿会将差异加倍，改变审批门槛",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 317
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 354
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 368
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 489
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 1899
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+              "行": 1916
+            }
+          ],
+          "具体触发样本": "一组匹配现金10600、目标余额10000，差异600，创建草稿header差异600；打开Reconciliations.vue仅改审计说明并保存，原明细差异不变。",
+          "预期": "同一业务差异仍为600，保存说明不改变金额或审批判断。",
+          "源码推导实际": "创建现金行和目标行各保存abs(diff)=600，但初始header仅600；保存时recalculate sum所有明细difference_amount变1200，超过1000阈值转待审批。body差异金额先更新后也被recalculate覆盖。",
+          "业务影响": "正常保存造成差异金额及审批状态变化，财务复核依据不稳定。",
+          "预期依据": [
+            "参考项目/KnowFlow-用户改版/工作区补充/AI财务助手PRD.md:719（差异处理原因）",
+            "参考项目/KnowFlow-用户改版/docs/接口文档/AI财务助手接口文档.md:更新核销草稿及确认流程",
+            "frontend/admin-web/src/views/knowflow/pages/Reconciliations.vue:339-368"
+          ],
+          "最小建议": "差异应按唯一匹配/分配对计算，避免现金和目标重复计数；保存与创建使用同一公式。",
+          "来源": "原改版既有；相关业务方法与保全源码去空白比较一致，非迁移新增",
+          "置信度及限制": "高；静态完整调用链与SQL推演，未连接真实数据库/浏览器，非运行复现"
+        }
+      ],
+      "已核实有效边界": [
+        "Controller统一/knowflow并有knowflow:access；财务上下文取SecurityUtils，忽略伪造X-User-*；Service细分角色，confirmed顺序重复请求会直接返回。",
+        "核心核销写入入口标erpTransactionManager，异常抛出可触发事务回滚；事务注解不能消除本记录明确并发读写交错。未运行真实事务/SQL回滚验证。",
+        "草稿创建及导出有idempotency_key唯一索引；现金单号唯一；文件hash+purpose唯一。核销明细唯一键仅(reconciliation_id,line_type,source_no)，不等于全局过账唯一。",
+        "FinanceProductionProperties默认schemaInit=false、seedDataEnabled=false；不能把保留seed函数说成当前默认自动写示例数据。",
+        "ErpFinance主工作区只有显式VITE_FINANCE_FALLBACK_ENABLED=true才回落示例；独立Reconciliations/Cashflows/Receivables/Payables仍有接口失败示例fallback，且核销示例ID=1仍可发真实操作。此为原版保留演示边界，业务验收不得计为真实数据。"
+      ],
+      "未完成差距": [
+        "FinanceReports.vue脚本为硬编码metrics/cashTrend/agingRows/detailRows，无真实报表查询；不能按页面存在宣称账龄/毛利/现金趋势已实现。",
+        "uploadFinanceFile普通上传不解析文件却标parsed并声称已识别；新版批次CSV/Excel有解析，PDF/OFD/图片仅生成45置信的文件名/amount0占位，不是OCR。需人工纠正并复核，forceLowConfidence仅改变status。",
+        "旧完整PRD要求红冲恢复双方余额，但当前confirmed不可cancel且无reverse接口/Service；列功能缺口，不按MVP已裁剪范围自动要求实现。",
+        "2026-05-17减法设计要求出纳报销→主管审批→自动付款、人工应收应付状态和异常简化；当前无reimbursement实现，保留六角色/核销/发票/复杂风险。文档与代码并非该MVP的完成状态。",
+        "存在并发创建草稿先查占用后更新的竞争窗口、旧CSV直接导入简单split逗号、发票导入无invoice_no唯一去重、风险任意状态动作等边界；已读实现但未为本次主结论扩大反例，不宣称通过。"
+      ],
+      "待明确决定": [
+        "确认保留完整财务核销，还是采用2026-05-17 MVP减法范围；当前评审不替用户决定删除。",
+        "确定超额到账/预收款/部分核销/跨客户授权的正式处理方式及真实金额精度。",
+        "确定审批分权/自审政策和修改后重批规则；当前只有主管角色，不臆造独立审批人员要求。",
+        "确认演示fallback、静态报表及非结构化占位在正式菜单是否允许可见；建议与真实数据状态明显区分。"
+      ],
+      "来源对比": {
+        "原文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+        "当前文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+        "去空白业务方法比较": {
+          "createReconciliation": true,
+          "updateReconciliation": true,
+          "confirmReconciliation": true,
+          "needsApproval": true,
+          "applyTargetSettlement": true,
+          "hasApprovedApproval": true,
+          "scoreWithRule": true,
+          "createImportBatch": true,
+          "importReviewedBatch": true,
+          "importParseResult": true,
+          "uploadFinanceFile": true,
+          "recalculateReconciliationTotals": true
+        },
+        "迁移改变": "财务身份上下文与命名空间已接若依；此次6项缺陷均在上述原有方法，不归因迁移。前端由本人先前迁移，当前只读审查不能冒充独立评审；主线仍需复核前端发现。"
+      },
+      "实际审读文件": [
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+          "SHA256": "b76dbbfc9945c5604a8e8d8e43f1a6bb64975b3a2f70a20ba1b41afc2d310be1",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/controller/FinanceAssistantController.java",
+          "SHA256": "5f3e2f7bc4e13312eb4126d1f3fe9e168bcc0d024fc0b469eccd83638ec40ec7",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/model/enums/FinanceReconciliationStatus.java",
+          "SHA256": "283b12d0e38442d8d37f04f991c3f819a822579621553e69ab4e49a4f6a4a9c3",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/security/FinanceUserContextInterceptor.java",
+          "SHA256": "500d97852b000045ecae7eb02839d063c4bad7e624d93973c06794e45c399669",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/security/FinanceUserContext.java",
+          "SHA256": "d5a77867d3aa7addaa094425f97c9c2d66b53372796c43d69ce1f2b69c2e1d8e",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/config/FinanceWebConfig.java",
+          "SHA256": "eb6178d0608b1a097133123eca67822b8cfb61a7cddecd08561b2f909928dd36",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/config/FinanceProductionProperties.java",
+          "SHA256": "05dfaf51068b2d77a502a7dac595efba11c41b0d9f2d1ddc505fef121a45711b",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-finance-assistant-schema.sql",
+          "SHA256": "fe60512133c1e459ddedc9a5d5bac1702e21bbfc4e7955d68da3f8fb256d4890",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "ruoyi-backend/ruoyi-knowflow/src/main/resources/db/migration/erp/finance/V2__erp_finance_phase3_security_fields.sql",
+          "SHA256": "6ed35902d8bcb291a354b0c7b5c225a90293c20c76b6ecdaab22c793318efc92",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/views/knowflow/pages/ErpFinance.vue",
+          "SHA256": "f0390183fdcee00b5295f5b81c2d182eb7270569c16ba3659a142ba48f4e429b",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/views/knowflow/pages/Reconciliations.vue",
+          "SHA256": "7ef7d402da8ef355ef1a7148aab7a41c3f2db6b5ceabc94fd4f107a4670608ce",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/views/knowflow/pages/Cashflows.vue",
+          "SHA256": "556a4545119b40d2655be577d36caa08b418eb756790a656e8636051d6f3437f",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/views/knowflow/pages/Receivables.vue",
+          "SHA256": "a2125b66b4071016f2248be16bf7d5a4b6c3760ce66616c4f846c527b62852e7",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/views/knowflow/pages/Payables.vue",
+          "SHA256": "d1b10797efb7c0e3eef084aef235a96f9184326ef191334cde7c88442b10cb9a",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/views/knowflow/pages/FinanceReports.vue",
+          "SHA256": "ce1c48ffc7cbcdf656f72cd78932cdc3bfec3761f561b6714df5357300703735",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/views/knowflow/pages/financeShared.js",
+          "SHA256": "9dd0adac469cbc5809974263d3f6f5bcb3b50ef015b4833c9aed7645a9311f18",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/api/knowflow/erpFinanceAssistant.js",
+          "SHA256": "fd050a42b67f86ecc5358835301a344fea2d3a2f97fa3a2705564dc194cfa7c7",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "frontend/admin-web/src/api/knowflow/index.js",
+          "SHA256": "193ea30db93d112c1ba21c132dce6ca117552631d558f5535d5fc528a0e070d0",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "参考项目/KnowFlow-用户改版/工作区补充/AI财务助手PRD.md",
+          "SHA256": "8f9e2a2435332a8b76953c8cc408f07debcbc3a0c927878abb99ab1bea1518f8",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "参考项目/KnowFlow-用户改版/docs/接口文档/AI财务助手接口文档.md",
+          "SHA256": "446761ee12ada3a73cc50cb7e7619ceec421fceeb657330600baeed599b691cb",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "参考项目/KnowFlow-用户改版/docs/04-财务助手/PRD（主）.md",
+          "SHA256": "9367d10f108c5482582e7a1872006a1a32409235922b2ff7e699ee5c3ca755a8",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "参考项目/KnowFlow-用户改版/docs/04-财务助手/2026-05-17-财务助手MVP减法瘦身设计.md",
+          "SHA256": "ccf3951652093d6029aafe4067798ad5c535f28d65c3250e8242c69b09d7ef05",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "参考项目/KnowFlow-用户改版/docs/04-财务助手/验收样例数据/finance-acceptance-expected-results.md",
+          "SHA256": "9bb517fdbbe4e06887369eb6d14c2094774d64b0facfea5e99151fcb1a0e17a8",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        },
+        {
+          "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/service/FinanceAssistantService.java",
+          "SHA256": "337aa18614fa8d01a3907146ebc0213f9037f5be5e41c75bed358b63012d4a36",
+          "审读范围": "业务相关段落与调用路径；非声明逐字符审尽全文"
+        }
+      ]
+    }
+  },
+  "未执行": [
+    "真实HTTP业务操作",
+    "真实数据库/并发实测",
+    "模型/Worker/网络调用",
+    "Maven或服务启动",
+    "业务代码修复"
+  ]
+}

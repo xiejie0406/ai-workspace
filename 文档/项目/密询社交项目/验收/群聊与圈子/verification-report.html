@@ -1,0 +1,864 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="record-fingerprint" content="e1fe65a9fcfab5f2beb6423937eabcf862746a36f91ac4813cae881c4cff72cd"><meta name="viewport" content="width=device-width,initial-scale=1"><title>群聊与圈子业务验收报告</title><style>
+:root{color-scheme:light;--ink:#263142;--muted:#647084;--line:#e1e5ec;--accent:#605084;--bg:#f5f6fa}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 system-ui,"Microsoft YaHei",sans-serif}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}header,main,footer{max-width:1160px;margin:auto;padding:24px}header{padding-top:38px}h1{font-size:30px;line-height:1.4;margin:8px 0 12px}h2{font-size:22px;margin:28px 0 14px}h3{font-size:19px;margin:14px 0}h4{font-size:16px;background:#f3f0f8;border-left:3px solid var(--accent);padding:9px 12px;margin-top:24px}p{margin:10px 0}li{margin:7px 0;overflow-wrap:anywhere}code{font:13px/1.6 Consolas,monospace;background:#eef0f5;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}pre{overflow:auto;padding:14px;background:#eef0f5;border-radius:8px}blockquote{margin:16px 0;padding:12px 16px;background:#fff8e8;border-left:4px solid #d9ae52;color:#655127}.panel,.case,details.common{background:white;border:1px solid var(--line);border-radius:12px;padding:22px;margin:16px 0;box-shadow:0 2px 10px #1d254005}.case-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.badge{display:inline-flex;padding:3px 10px;border-radius:20px;font-size:13px;white-space:nowrap;background:#e9ecf1;color:#526075}.badge.pass{background:#e3f4e8;color:#25663b}.badge.fail{background:#fae7e8;color:#9c2938}.badge.blocked{background:#fff1d9;color:#8b5d15}.badge.na{background:#edf0f7;color:#667084}.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.metric{background:white;border:1px solid var(--line);padding:12px;border-radius:9px}.metric b{display:block;font-size:22px}.muted{color:var(--muted);font-size:13px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.toolbar button{background:white;border:1px solid var(--line);border-radius:18px;padding:6px 12px;cursor:pointer;color:var(--ink)}.toolbar button.active{background:var(--accent);color:white}table{border-collapse:collapse;width:100%;font-size:14px}td{border:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}tr:first-child{background:#f3f1f8;font-weight:600}.table-scroll{overflow:auto}figure{margin:16px 0;padding:10px;background:#f7f8fb;border:1px solid var(--line);border-radius:8px}figure img{display:block;max-width:100%;height:auto;margin:auto}figcaption{color:var(--muted);font-size:13px;text-align:center}summary{cursor:pointer;font-weight:600}footer{color:var(--muted);font-size:13px}.module-link{display:block;font-size:19px;font-weight:600;margin-bottom:6px}[hidden]{display:none!important}@media(max-width:700px){header,main,footer{padding:16px}.metrics{grid-template-columns:repeat(3,1fr)}.panel,.case,details.common{padding:16px}h1{font-size:24px}}@media print{body{background:white}.toolbar{display:none}header,main,footer{max-width:none}.case{break-inside:avoid;box-shadow:none}}
+</style></head><body><header><p class="muted">密询社交项目 · 独立模块固定报告</p><h1>群聊与圈子</h1><p>当前结论仅覆盖正文已记录的实际步骤及证据。 构建、接口检查与业务结果分别记录。</p><div class="metrics"><div class="metric"><span>通过</span><b>0</b></div><div class="metric"><span>未通过</span><b>0</b></div><div class="metric"><span>受阻</span><b>0</b></div><div class="metric"><span>未执行</span><b>9</b></div><div class="metric"><span>不适用</span><b>0</b></div></div></header><main><section class="panel"><blockquote>文档类型：本模块唯一业务验收正文；版本：1.0；负责人：当前验收执行者（实际操作时登记）；创建与更新时间：2026-12-06。</blockquote>
+<blockquote>要求依据：批准迁移设计及用户本日完整迁移、建表、本地逐功能验证和暂缓供应商接入决定；规范采用现行用户级业务验收正文2026.10-r14。</blockquote>
+<h2>一、当前位置与六项交付</h2>
+<ol>
+<li><strong>范围及当前位置</strong>：关键词圈子、附近房间及完整群管理分别核验；路由英文名称不能替代业务语义 待从「关键词圈子创建与列表」的「准备关联样本与独立预期」继续。</li>
+<li><strong>本次完成与沿用</strong>：本次执行步骤5项；沿用步骤0项；通过0项；未通过0项；受阻0项；未执行9项；不适用0项。技术检查不计业务通过。</li>
+<li><strong>未完成与继续条件</strong>：准备并核实准备后的circleId、A UID及文件引用及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。 批准暂缓供应商/平台业务点0项单列，不计通过，也不与实际环境受阻混同。</li>
+<li><strong>业务影响与分开判定</strong>：业务：未执行；已有截图步骤5/36。迁移与技术事实见已有核对记录，不能代替本模块业务。用户决定：待确认。</li>
+<li><strong>唯一正文与固定报告</strong>：<a href="%E9%AA%8C%E6%94%B6%E8%AE%B0%E5%BD%95.md">本模块验收正文</a>；<a href="verification-report.html">固定报告</a>；<a href="../README.md">项目验收导航</a>。</li>
+<li><strong>接续安排</strong>：尚未开始下一模块；先完成当前待验步骤的前提和证据，再核实「问答与资料解锁」具备授权、入口、角色和样本后接续，不虚构已开始。</li>
+</ol>
+<blockquote>本摘要由下方逐步记录汇总生成，不单独维护结果。</blockquote>
+<h2>二、目标、入口与逐项清单</h2>
+<p>本模块负责关键词圈子、附近房间及完整群管理分别核验；路由英文名称不能替代业务语义。先核实<a href="../%E5%85%B1%E5%90%8C%E5%89%8D%E6%8F%90%E4%B8%8E%E8%AE%B0%E5%BD%95%E7%BA%A6%E5%AE%9A.md">共同前提</a>，再按下列业务顺序执行。跨模块断言只在主要结果所属模块判定，其他位置引用，不重复统计。</p>
+<p><strong>本次范围与沿用</strong>：沿用既有完整清单，已操作步骤及截图按下方实际记录更新；其余未执行步骤不计通过。已有构建/来源/离线技术检查按原版本和限制引用<a href="../../%E4%BB%A3%E7%A0%81%E8%BF%81%E7%A7%BB%E6%A0%B8%E5%AF%B9%E8%AE%B0%E5%BD%95.md#技术检查">技术核对</a>，不计本次业务执行。</p>
+<p><strong>功能来源与实现边界</strong>：<a href="../../%E5%AE%8C%E6%95%B4%E8%BF%81%E7%A7%BB%E8%AE%BE%E8%AE%A1.md#11-完整功能范围">批准范围和规则</a>、<a href="../../%E5%AE%8C%E6%95%B4%E8%BF%81%E7%A7%BB%E8%AE%BE%E8%AE%A1.md#12-模拟支付与钱包">模拟支付规则</a>、<a href="../../%E8%AF%81%E6%8D%AE/%E5%B0%8F%E7%A8%8B%E5%BA%8F%E5%8A%9F%E8%83%BD%E6%A0%91.json">完整路由和接口映射</a>。已迁入代码不代表本模块已完整实现或已联机；下列已知来源/入口缺口须定向处理，不能省略场景。</p>
+<h3>小程序与管理端入口（范围映射，不计通过）</h3>
+<div class="table-scroll"><table>
+<tr><td>小程序业务入口</td><td>已迁入路由/来源</td></tr>
+<tr><td>聊聊首页、附近在线与圈子入口</td><td><a href="../../../../../miniapp/mixun-mobile/pages/tabber/chat/index.vue">页面源码</a></td></tr>
+<tr><td>圈子聊天旧页面（路由名groupChat）</td><td><a href="../../../../../miniapp/mixun-mobile/pages/tabber/chat/groupChat.vue">页面源码</a></td></tr>
+<tr><td>圈子聊天、在线成员与邀请</td><td><a href="../../../../../miniapp/mixun-mobile/pages/tabber/chat/circleChat.vue">页面源码</a></td></tr>
+<tr><td>圈子高赞消息</td><td><a href="../../../../../miniapp/mixun-mobile/pages/tabber/chat/like.vue">页面源码</a></td></tr>
+<tr><td>创建关键词圈子与已有圈子列表</td><td><a href="../../../../../miniapp/mixun-mobile/pages/tabber/chat/editGroup.vue">页面源码</a></td></tr>
+</table></div>
+<div class="table-scroll"><table>
+<tr><td>后台业务入口（拟用菜单名称，运行时核实）</td><td>页面源码</td><td>权限核对范围</td></tr>
+<tr><td>聊天圈子</td><td><a href="../../../../../frontend/admin-web/src/views/mixun/chatCircle/index.vue">对应页面</a></td><td>列表/查询、按钮与服务端权限；仅专用样本</td></tr>
+</table></div></section><details class="common"><summary>共同环境、角色、样本与记录约定</summary><h1>共同前提与记录约定</h1>
+<blockquote>文档类型：项目业务验收共同前提；版本：1.0；负责人：主对话验收执行者；创建与更新时间：2026-12-06。</blockquote>
+<blockquote>依据：<a href="../../%E5%AE%8C%E6%95%B4%E8%BF%81%E7%A7%BB%E8%AE%BE%E8%AE%A1.md">完整迁移设计1.3</a>及<a href="../../%E4%BB%A3%E7%A0%81%E8%BF%81%E7%A7%BB%E6%A0%B8%E5%AF%B9%E8%AE%B0%E5%BD%95.md">唯一实施与核对记录</a>；通用验收规则采用用户级现行正文，业务结果不能由代码、构建或本文件存在替代。</blockquote>
+<h2>1. 授权和当前准备位置</h2>
+<p>用户已要求将指定SQL迁入当前本机若依库并逐功能联机；具体目标、白名单、样本和实际执行范围由主对话核实。清单初建时业务步骤均未执行，后续现场结果原位填写；不因此撤销或扩大既有用户授权。固定报告的视觉检查须实际打开完成，不以清单或HTML生成代替。用户明确尚未安装微信开发者工具，先完成H5真实验证；本次不安装工具，微信端实际操作留待后续工具具备，不计通过。</p>
+<ul>
+<li>已确认目标库为本机 <code>ry-vue</code>，业务表与平台表的职责、白名单和导入实际结果引用唯一核对记录；不得覆盖原平台账号/菜单或其他项目数据。</li>
+<li>真实支付、真实出款、对外短信、原线上连接和发布不在当前实际执行范围。模拟业务仍须满足所有权、余额和状态规则。</li>
+<li>验收前先展示并保存本入口和相关模块清单；具备已授权前提后连续执行，不为每次点击重复请求确认。</li>
+</ul>
+<h2>2. 供应商暂缓决定与本轮本地范围</h2>
+<p>2026-12-06用户明确这些供应商环境均不具备，短信、微信登录、内容审核、极光推送<strong>按用户决定暂缓供应商接入</strong>，先更新文档并保留源码。本轮继续账号密码登录、本地核心业务、站内消息和模拟支付，不增加固定验证码、模拟认证、假审核/假推送成功或额外人工审核替代。</p>
+<ul>
+<li>“批准暂缓”是范围决定，“受阻”是实际条件不足，两者与步骤执行结果分开。暂缓分支保留未执行且不计通过/不适用；不能拿密码登录证明微信登录，也不能拿站内消息证明极光送达。</li>
+<li>原有本地业务审批（例如99渠道模拟提现）按原规则验；不得用后台改字段、数据库写通过状态或新增人审冒充供应商内容审核/实名认证。</li>
+<li>内容提交/草稿、题库保存、现有记录查询等可独立的本地核心继续。若后续公开或通过步骤依赖暂缓供应商，单独说明未完成分支，不把局部保存记全流程通过。</li>
+<li>真实认证缺环境时明确不可用，不以模拟认证或人工替代补通过。具体步骤未操作仍记未执行，实际核实条件不足时按受阻事实记录，不改称供应商已接通。</li>
+<li>用户确认尚未安装微信开发者工具，当前先做H5，本次不安装；微信端实际操作待后续工具，不计通过。</li>
+</ul>
+<p>用户后续明确批准：本地阶段暂不自动审核，允许直接发布说说/评论，页面明确标注未接入审核；只覆盖这两项本地内容处理，不表示任何供应商或实名认证成功。定位仅附近功能请求，普通说说不授权也可浏览和发布，未知坐标省略，不送默认GPS。实际开关、版本和结果仍逐项核对。</p>
+<h2>3. 环境登记（只在此处维护）</h2>
+<div class="table-scroll"><table>
+<tr><td>项目</td><td>当前值与执行前要求</td></tr>
+<tr><td>实际代码/产物版本</td><td>后端<code>cc547003a431cb1c81e29c8dd3c5618f9810e0791f639e0d60f95b41cfa8b0d9</code>（PID28932/8096，16:40:55启动；UserIntercept/Mapper边界及unlockTime增量24项定向测试通过，原68项为上一版本基线）；H5 <code>h5-ready-a0a60b93667e</code>，完整摘要<code>a0a60b93667e189b7182b7ff1844b98031ae658f4e6313d309853579ed58970a</code>（PID29808）。这是当前运行登记，不表示全部业务通过</td></tr>
+<tr><td>SQL与结构</td><td>主对话已完成用户指定SQL的业务表导入并独立回读；实际表/行数、白名单、字段修订及凭据隔离见唯一核对记录，本清单不复制维护导入进度</td></tr>
+<tr><td>业务连接与开关</td><td>密询独立通道实际启用，采用显式若依连接模式与既有事务，当前<code>LOCAL_DIRECT</code>仅允许本地说说/评论直接发布；沿用已有MySQL/Redis，不新建或复制基础服务。启动不证明全部异步/供应商能力就绪</td></tr>
+<tr><td>管理端实际URL/菜单</td><td>用户本次手动恢复的<code>http://localhost:15179</code>会话为admin1（UID1、若依、超管），getInfo已实际回读；Vite PID28796。本次仅核受控样本正常业务，不据此认定普通角色权限通过。专用账号102此前正常登录和32页入口证据仍按原条件有效</td></tr>
+<tr><td>小程序H5实际URL</td><td><code>http://127.0.0.1:9096</code>，冻结产物/PID见本表首行。A原会话登录及资料已核，普通文字273、图文274、评论258和隐私/快速查询等局部复验见所属模块；原失败证据保留，尚未完成全业务</td></tr>
+<tr><td>后端实际URL</td><td><code>http://127.0.0.1:8096</code>，运行版本/PID见首行；账号密码与本人信息实际成功，跨域预检已修；供应商关闭、模拟支付及本地发布仍按各自权限/所有权/状态规则处理</td></tr>
+<tr><td>文件/资源目录</td><td>本地图片复用若依profile及<code>/profile/upload/mixun/</code>受控上传URL，A图文274的PNG已GET回读与输入同SHA；原静态资源及5个合成SVG保留，共1803文件。具体受控图片及关联业务ID见动态模块，不从旧线上补资源</td></tr>
+<tr><td>浏览器与会话</td><td>Codex内置浏览器；同一A会员会话UID4363持续复验，B样本271公开、272仅本人；272拒绝说明和274原评论258展开→折叠→再展开已有截图。本次后台沿用用户手动恢复的admin1超管，不切换身份或要求重新登录；102的历史正常登录不代替本次普通权限结果。完整发送/引用等仍按各模块继续，不记录令牌</td></tr>
+<tr><td>微信/App/抖音</td><td>用户已确认未安装微信开发者工具，当前先做H5；本次不安装，微信实际操作待后续工具，不计通过。App/抖音仅保留来源分支，实际运行未验；H5结果不代替平台分支</td></tr>
+<tr><td>执行日期与执行者</td><td>2026-12-06，主对话执行H5/后台及同记录数据回读；已核实的局部结果和未完成分支归各模块唯一正文，修复不重发原评论、不以新订单/样本代替旧记录，不代替用户接受</td></tr>
+</table></div>
+<p>专用后台测试账号最初32位密码超过若依表单20位上限，已仅修该测试账号密码为20位并更新同一私有凭据入口；平台表单、验证码和其他账号规则未放宽。凭据及正常登录证据入口见<a href="../../%E5%90%8E%E5%8F%B0%E9%AA%8C%E6%94%B6%E8%B4%A6%E5%8F%B7%E5%85%A5%E5%8F%A3.md">后台验收账号入口</a>与<a href="../%E8%B4%A6%E5%8F%B7%E4%B8%8E%E4%BC%9A%E8%AF%9D/%E9%AA%8C%E6%94%B6%E8%AE%B0%E5%BD%95.md">账号模块</a>，不得在本文件记录密码。</p>
+<p>本次后台身份的最小回读见<a href="../%E8%B4%A6%E5%8F%B7%E4%B8%8E%E4%BC%9A%E8%AF%9D/%E8%AF%81%E6%8D%AE/%E7%94%A8%E6%88%B7%E6%89%8B%E5%8A%A8%E6%81%A2%E5%A4%8D%E5%90%8E%E5%8F%B0%E5%BD%93%E5%89%8D%E8%BA%AB%E4%BB%BD.json">用户手动恢复后台当前身份</a>。受控样本正常业务与普通/无权角色权限分别判断，用户恢复会话不扩大其他账号、数据或费用操作授权。</p>
+<h2>4. 角色和合成测试样本</h2>
+<p>角色别名用于计划，不是假冒已存在账户或真实数据。主对话核实或准备本次已授权的专用样本后，登记必要脱敏ID与起始状态；密码、token、Cookie、验证码、手机号及证件原文不写正文/截图。</p>
+<div class="table-scroll"><table>
+<tr><td>样本别名</td><td>必须准备及保留的关系</td></tr>
+<tr><td>会员A、B</td><td>两个不同业务UID，各自会话；需要时用隔离标签页/会话，不能把两用户画面混成同一身份</td></tr>
+<tr><td>会员C</td><td>专供注册、封禁、注销等可恢复或破坏性分支，不破坏A/B贯穿样本</td></tr>
+<tr><td>审核员与只读/无权角色</td><td>若依平台角色、菜单和按钮权限分别核实，不把业务会员写成后台管理员</td></tr>
+<tr><td>商品P与规则快照</td><td>后台批准的当前积分商品、基础/赠送积分、价款单位、会员门槛；先独立计算再下单</td></tr>
+<tr><td>动态、题库和消息</td><td>为A/B关联准备，记录talkId/commentId/paperId/msgId等必要ID与归属</td></tr>
+<tr><td>充值与提现</td><td>各场景独立orderId/withdrawId；同记录贯穿订单、状态、余额与流水，不以另一单截图补过程</td></tr>
+<tr><td>受控文件</td><td>明确来源、摘要、大小/格式和引用记录；只验证允许目录和样本</td></tr>
+</table></div>
+<p>本次合成会员已实际准备：A=<code>MXUAT_5D65C2DA05_A</code>/UID4363，B=<code>MXUAT_5D65C2DA05_B</code>/UID4364，C=<code>MXUAT_5D65C2DA05_C</code>/UID4365。均为<code>status=0</code>的普通业务账号，资料关闭(<code>user_status=0</code>)、未实名(<code>initialized=0</code>)，初始充值/免费/收益/密币余额及等级均为0；该会员准备事务未创建实名认证记录或若依平台账号/角色，未更新旧账号；后台另有专用普通账号102/角色100，不能混同会员身份。创建事务在84个明确会员引用字段检查没有旧引用后写入，详细脱敏结果见<a href="../../%E8%AF%81%E6%8D%AE/%E6%9C%AC%E5%9C%B0%E9%AA%8C%E6%94%B6%E6%A0%B7%E6%9C%AC.json">样本核对</a>。密码只在ACL受限私有文件中供本地登录使用，不进入正文、截图或报告。该准备是测试前提，不计注册、认证或资金业务通过。其后B通过99渠道实际模拟充值10元得到100积分/等级1，向A发送6条测试消息后充值积分38，创建圈66713；仅是经业务接口生成的展示前提，不是H5支付、聊天、建圈通过，详见唯一核对记录的展示数据章节。A/C认证保持0；A随后实际H5模拟订单到账100积分/等级1，C等级仍0。A订单与流水见钱包模块唯一正文，不用B订单替代。</p>
+<h2>5. 事前独立预期与数据核对</h2>
+<ul>
+<li>第一次收费/奖励动作前，写清实际档位、规则版本、免费/充值/收益余额前值、预期变化和依据；不能拿待测程序输出作为正确答案。</li>
+<li>充值由服务端商品快照定金额，当前模拟渠道为99；不调用requestPayment或任何外部收款。取消/失败无入账，同单重复最多一次。</li>
+<li>模拟提现专用接口金额为正整数元，不能乘100；会员、成熟收益、待审、冻结及批准/驳回/取消规则先固定，终态最多处理一次，不出款。</li>
+<li>问答答案和通过率、跳过/查看/消息/礼物费用、红包总额、签到任务与收益成熟条件都需按批准规则先复算。未知项只阻塞相应动作。</li>
+<li>当前核对记录已说明原邀请20%逻辑被注释，不擅自将其恢复为预期。附近可信位置/房间来源缺失时不能猜算法或收本地/异地费用。</li>
+<li>数据回读只取本次必要的专用UID与业务ID，保存前后快照、方向/币种和唯一关系；不把真实业务库的其他用户数据复制到文档或做全库导出。</li>
+</ul>
+<h2>6. 填写和证据约定</h2>
+<p>模块<code>验收记录.md</code>是本模块唯一实际记录。逐步填写实际时间/执行者、输入观察、数据核对、产物和继续条件；结果、截图和本次/沿用分别记录。正确结果且必要证据齐全才可通过；实际违反预期记未通过并保留失败，缺图不改成受阻。缺关键条件或必需证据导致无法判断记受阻，未开始记未执行。</p>
+<ul>
+<li>图保存到所属模块的<code>证据/</code>，按业务点及步骤命名；首次准备不创建占位图片或失效图片链接。</li>
+<li>采集后在步骤“截图和记录”插入实际相对路径，例如Markdown图片；每张说明支持哪步、可见ID与范围，并实际打开逐张回读后填写“截图回读”。一图支持多步须分别说明，不拼无关记录。</li>
+<li>无界面步骤明确写“无界面”，提供真实日志/数据读取替代记录；不能把接口成功当页面通过。</li>
+<li>会话有效直接继续待验步骤；过期正常恢复后继续，不清零其他业务点。只有身份/会话/权限受影响才定向重验登录。</li>
+<li>沿用结果须注明原版本、条件、时间、证据、变化影响及限制，保留旧事实，不记作本次重跑。</li>
+<li>实际样本无法恢复只准备受影响前提，未完成项逐个接续。业务通过不等于用户接受、上线或发布。</li>
+</ul>
+<h2>7. 报告原位生成</h2>
+<p>实际记录后运行 <code>python 文档/项目/密询社交项目/验收/生成验收报告.py</code>。生成器从模块正文派生六项摘要与固定HTML；不生成/修改业务结果，不刷新源码哈希。<code>--check</code>只读检查。判通过但观察/同记录/数据/截图/回读或沿用依据不全会拒绝生成。</p>
+<p><a href="../README.md">验收导航</a>和<a href="../%E9%AA%8C%E6%94%B6%E6%80%BB%E8%A7%88.html">报告总览</a>只作导航汇总，不能代替独立模块报告。报告视觉检查仍须实际打开并登记；生成器本身不操作浏览器、不改变业务结果。</p></details><div class="toolbar"><button type="button" data-filter="全部">全部</button><button type="button" data-filter="通过">通过</button><button type="button" data-filter="未通过">未通过</button><button type="button" data-filter="受阻">受阻</button><button type="button" data-filter="未执行">未执行</button><button type="button" data-filter="不适用">不适用</button></div><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>1. 关键词圈子创建与列表</h3>
+<ul>
+<li><strong>验收前提</strong>：A具有创建权限，名称/介绍/图片规则与圈子前快照；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 具体实现、版本与变更影响按实际核对，不以文件存在判完整。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：待准备；本项需要circleId、A UID及文件引用。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：同circleId字段和创建者一致，名称校验和200字介绍限制按来源执行。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实A具有创建权限，名称/介绍/图片规则与圈子前快照；在实际入口查看原状态，准备circleId、A UID及文件引用，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的circleId、A UID及文件引用及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：填写圈子名称介绍和可选图提交，列表及详情回读；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：同circleId字段和创建者一致，名称校验和200字介绍限制按来源执行；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实本动作产生或变化的circleId、A UID及文件引用及实际状态。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按circleId、A UID及文件引用重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：同circleId字段和创建者一致，名称校验和200字介绍限制按来源执行；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的circleId、A UID及文件引用及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：空名、非法名称/超长介绍、重复提交应明确处理；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：空名、非法名称/超长介绍、重复提交应明确处理；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>2. 圈子进入退出在线与历史</h3>
+<ul>
+<li><strong>验收前提</strong>：有效公开关键词圈子、A/B当前入圈及C未进入状态；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：当前groupChat/circleChat均chatType4，是圈子不是完整群管理。原ChatCircleApi.chatPage/inOut允许有效会员进入status0公开关键词圈，进出维护Redis当前圈及参与记录；原与当前ChatMsgApi.circleChatPage不要求当前入圈即能看公开历史。当前ChatMessageService.recipients/canReceive校验实时发送投递的当前圈状态。原模板“退出或未成员不能读历史”与源码不符，已按原业务修正；不存在/停用圈校验缺口仍待处理，不计通过。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：已登记circle66713/B UID4364；B真实WS样本5962文字、5963图片、5964引用5963的客户端msgId；A UID4363正常进入/离开，C边界待核原业务语义。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：当前入圈状态、在线与同圈子消息一致；退出不撤销公开历史查看，未进入/已退出不得继续实时发送或接收投递。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实有效公开关键词圈子、A/B当前入圈及C未进入状态；在实际入口查看原状态，准备circleId、成员记录、msgId及进出状态，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的circleId、成员记录、msgId及进出状态及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：A/B加入圈子收发消息查看在线/历史，再退出并访问；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：当前入圈状态、在线与同圈子消息一致；退出不撤销公开历史查看，未进入/已退出不得继续实时发送或接收投递；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：本步骤局部执行：A在未定位的聊聊页取消附近提示，经圈子关键词DA05仅查到本批66713并进入。原在线人数一直0缺陷修复后，实际先显示0，真实WS建立且轮询后为1。圈内历史显示B的5962文字、5963受控PNG及5964引用图片；两处图片实际加载720×400。A经底部说说入口正常离开，B仅HTTP查询在线回落0。B三条样本此前按真实WS/API发送并ACK/回读，不是SQL插消息；A发新消息、双向实时收发及非成员边界尚未执行。</li>
+<li><strong>执行时间与执行者</strong>：2026-12-06；主对话，内置浏览器2同一A；H5 a0a60b93667e/后端fc2a493f010d。</li>
+<li><strong>数据核对</strong>：<a href="../../%E8%AF%81%E6%8D%AE/%E5%9C%88%E5%AD%90%E6%B6%88%E6%81%AF%E5%B1%95%E7%A4%BA%E6%A0%B7%E6%9C%AC.json">原三条消息与费用回读</a>；<a href="%E8%AF%81%E6%8D%AE/%E5%9C%88%E5%9C%A8%E7%BA%BF%E7%9C%9F%E5%AE%9E%E4%BC%9A%E8%AF%9D%E4%BA%8B%E5%89%8D%E5%9B%9E%E8%AF%BB.json">A进入前在线0</a>→页面真实在线1→<a href="%E8%AF%81%E6%8D%AE/%E5%9C%88%E5%9C%A8%E7%BA%BF%E7%9C%9F%E5%AE%9E%E4%BC%9A%E8%AF%9D%E7%A6%BB%E5%BC%80%E5%90%8E%E5%9B%9E%E8%AF%BB.json">A离开后在线0</a>。引用对象为5963的客户端msgId MXUAT-CIRCLE66713-01-image，不将数据库ID当原协议字段；该批正常圈子消息各0积分，B余额38保持，不外推所有历史收费分支。</li>
+<li><strong>步骤产物及下一步</strong>：已完成历史文本/图片/引用显示及单A真实在线进入离开子场景；完整步骤尚未执行完，继续双向实时收发、同记录重复重开与原圈子访问语义核对。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：本次执行。</li>
+<li><strong>截图状态</strong>：已截图。</li>
+<li><strong>截图和记录</strong>：<figure><a href="%E8%AF%81%E6%8D%AE/A%E8%BF%9B%E5%85%A566713%E4%B8%89%E6%9D%A1%E5%8E%86%E5%8F%B2%E4%B8%8E%E7%9C%9F%E5%AE%9E%E5%9C%A8%E7%BA%BF1.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/A%E8%BF%9B%E5%85%A566713%E4%B8%89%E6%9D%A1%E5%8E%86%E5%8F%B2%E4%B8%8E%E7%9C%9F%E5%AE%9E%E5%9C%A8%E7%BA%BF1.jpg" alt="入圈历史及在线1"></a><figcaption>入圈历史及在线1 · 点击原图</figcaption></figure> <figure><a href="%E8%AF%81%E6%8D%AE/66713%E5%BC%95%E7%94%A85963%E5%9B%BE%E7%89%87%E7%9A%845964%E6%B6%88%E6%81%AF.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/66713%E5%BC%95%E7%94%A85963%E5%9B%BE%E7%89%87%E7%9A%845964%E6%B6%88%E6%81%AF.jpg" alt="5964引用5963图片"></a><figcaption>5964引用5963图片 · 点击原图</figcaption></figure>。</li>
+<li><strong>截图回读</strong>：两张实际保存后逐张从文件打开回读；首图覆盖5962及5963上部，第二图补足5964及引用图片。离开动作已实际点击，但离开后页面截图待补，因此不宣称完整步骤通过。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：继续双向收发与完整边界；退出/非成员的拒绝预期先按原公开关键词圈子源码核实，不能凭模板为项目增加成员限制。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按circleId、成员记录、msgId及进出状态重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：当前入圈状态、在线与同圈子消息一致；退出不撤销公开历史查看，未进入/已退出不得继续实时发送或接收投递；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的circleId、成员记录、msgId及进出状态及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：未进入或已退出者实时发送/投递应拒绝；有效会员可重新进入公开圈且退出后仍可查看公开历史，不沿用持久群成员权限假设；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：未进入或已退出者实时发送/投递应拒绝；有效会员可重新进入公开圈且退出后仍可查看公开历史，不沿用持久群成员权限假设；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>3. 高赞消息及邀请入口</h3>
+<ul>
+<li><strong>验收前提</strong>：同圈子有高赞样本、统计规则及邀请入口；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：邀请奖励/海报最终结果由任务激励模块唯一维护。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：待准备；本项需要circleId、msgId、邀请关联。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：高赞和邀请关联原circleId，不能串到附近广播或别圈子。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实同圈子有高赞样本、统计规则及邀请入口；在实际入口查看原状态，准备circleId、msgId、邀请关联，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的circleId、msgId、邀请关联及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：打开高赞，定位原消息，再从同圈子进入邀请；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：高赞和邀请关联原circleId，不能串到附近广播或别圈子；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：局部执行：原空高赞入口、单击菜单因重复click/tap立即关闭的失败已保留，去重后单击菜单可展开/遮罩关闭。现A在66713仅对B文字5962的赞图标点击一次，再点高赞消息；实际高赞页只显示同一B文字、赞数1和原发送时间。未重复点赞，不对付费说说271点赞。邀请/二维码等余下分支尚未执行。</li>
+<li><strong>执行时间与执行者</strong>：2026-12-06；主对话，Codex内置浏览器同一A；H5 a0a60b93667e/后端fc2a493f010d。</li>
+<li><strong>数据核对</strong>：<a href="%E8%AF%81%E6%8D%AE/5962%E5%8D%95%E6%AC%A1%E5%85%8D%E8%B4%B9%E5%9C%88%E5%AD%90%E7%82%B9%E8%B5%9E%E4%BA%8B%E5%89%8D%E9%A2%84%E6%9C%9F.json">操作前独立预期</a>；<a href="%E8%AF%81%E6%8D%AE/5962%E5%8D%95%E6%AC%A1%E5%85%8D%E8%B4%B9%E5%9C%88%E5%AD%90%E7%82%B9%E8%B5%9E%E5%90%8C%E8%AE%B0%E5%BD%95%E5%9B%9E%E8%AF%BB.json">同消息点赞后回读</a>：w_chat_message_1的5962/msgId MXUAT-CIRCLE66713-01-text赞0→1，A对应点赞行0→1；A充值100/B充值38、双方免费/收益/密币0及合计钱包流水7均未变。只证明单次有效样本，不外推并发、失败事务或付费说说赞。</li>
+<li><strong>步骤产物及下一步</strong>：原空高赞页现有真实点赞生成的消息样本；保留5962及赞记录继续详情和重新进入核对，不直接改like_num造样本。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：本次执行。</li>
+<li><strong>截图状态</strong>：已截图。</li>
+<li><strong>截图和记录</strong>：<figure><a href="%E8%AF%81%E6%8D%AE/%E9%AB%98%E8%B5%9E%E6%B6%88%E6%81%AF%E5%85%A5%E5%8F%A3%E5%B7%B2%E6%89%93%E5%BC%80%E5%BD%93%E5%89%8D%E6%97%A0%E6%A0%B7%E6%9C%AC.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/%E9%AB%98%E8%B5%9E%E6%B6%88%E6%81%AF%E5%85%A5%E5%8F%A3%E5%B7%B2%E6%89%93%E5%BC%80%E5%BD%93%E5%89%8D%E6%97%A0%E6%A0%B7%E6%9C%AC.jpg" alt="原高赞空状态"></a><figcaption>原高赞空状态 · 点击原图</figcaption></figure> <figure><a href="%E8%AF%81%E6%8D%AE/%E4%BF%AE%E5%A4%8D%E5%90%8E%E5%8D%95%E5%87%BB%E5%9C%88%E5%AD%90%E8%8F%9C%E5%8D%95%E4%BF%9D%E6%8C%81%E5%B1%95%E5%BC%80.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/%E4%BF%AE%E5%A4%8D%E5%90%8E%E5%8D%95%E5%87%BB%E5%9C%88%E5%AD%90%E8%8F%9C%E5%8D%95%E4%BF%9D%E6%8C%81%E5%B1%95%E5%BC%80.jpg" alt="菜单展开恢复"></a><figcaption>菜单展开恢复 · 点击原图</figcaption></figure> <figure><a href="%E8%AF%81%E6%8D%AE/5962%E5%8D%95%E6%AC%A1%E7%82%B9%E8%B5%9E%E5%90%8E%E8%BF%9B%E5%85%A5%E9%AB%98%E8%B5%9E%E5%88%97%E8%A1%A8.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/5962%E5%8D%95%E6%AC%A1%E7%82%B9%E8%B5%9E%E5%90%8E%E8%BF%9B%E5%85%A5%E9%AB%98%E8%B5%9E%E5%88%97%E8%A1%A8.jpg" alt="单次赞后的高赞列表"></a><figcaption>单次赞后的高赞列表 · 点击原图</figcaption></figure>。</li>
+<li><strong>截图回读</strong>：上述实际文件均已保存并从文件回读；新高赞图为同一5962，正文、作者和计数1可辨。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：邀请及二维码、同记录重新进入和异常分支尚需继续；整个高赞与邀请业务点不计完整通过。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按circleId、msgId、邀请关联重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：高赞和邀请关联原circleId，不能串到附近广播或别圈子；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的circleId、msgId、邀请关联及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：无权查看、失效圈子或缺素材明确失败；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：无权查看、失效圈子或缺素材明确失败；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>4. 位置缺失的明确拒绝</h3>
+<ul>
+<li><strong>验收前提</strong>：geoBase未配置或可信服务不可用，余额前快照；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：此项只验缺失时安全拒绝，不能据此认定附近正常功能通过。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：待准备；本项需要A UID、请求类别及余额前后。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：明确附近位置服务未配置，不构造固定城市/房间且不扣费。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实geoBase未配置或可信服务不可用，余额前快照；在实际入口查看原状态，准备A UID、请求类别及余额前后，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的A UID、请求类别及余额前后及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：进入附近功能并尝试需要位置的动作，核对提示及账本；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：明确附近位置服务未配置，不构造固定城市/房间且不扣费；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实本动作产生或变化的A UID、请求类别及余额前后及实际状态。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按A UID、请求类别及余额前后重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：明确附近位置服务未配置，不构造固定城市/房间且不扣费；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的A UID、请求类别及余额前后及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：伪造客户端islocaluser/经纬度收费标志不能绕过服务端裁决；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：伪造客户端islocaluser/经纬度收费标志不能绕过服务端裁决；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>5. 附近正常位置与收费</h3>
+<ul>
+<li><strong>验收前提</strong>：原verse或已批准替代已补齐，可信位置样本及本地/异地费用规则固定；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：原位置服务不在提供源码中，不能自行猜算法。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：待准备；本项需要位置样本类别、roomId、msgId及收费流水。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：房间/距离/本地异地判断可按事前规则对照，收费记录一致。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实原verse或已批准替代已补齐，可信位置样本及本地/异地费用规则固定；在实际入口查看原状态，准备位置样本类别、roomId、msgId及收费流水，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的位置样本类别、roomId、msgId及收费流水及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：用明确不同位置的A/B进入对应房间并执行批准的广播；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：房间/距离/本地异地判断可按事前规则对照，收费记录一致；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实本动作产生或变化的位置样本类别、roomId、msgId及收费流水及实际状态。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按位置样本类别、roomId、msgId及收费流水重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：房间/距离/本地异地判断可按事前规则对照，收费记录一致；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的位置样本类别、roomId、msgId及收费流水及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：缺可信结果或伪造房间身份拒绝且不扣费；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：缺可信结果或伪造房间身份拒绝且不扣费；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>6. 群创建二维码邀请审批</h3>
+<ul>
+<li><strong>验收前提</strong>：完整群UI入口和群主A/成员B/申请人C，群规则明确；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：未找到42页完整群管理入口；不能用圈子接口代替。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：待准备；本项需要groupId、申请ID、成员关系和二维码版本。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：同groupId、申请和成员关系一致，审批前不能提前入群。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实完整群UI入口和群主A/成员B/申请人C，群规则明确；在实际入口查看原状态，准备groupId、申请ID、成员关系和二维码版本，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的groupId、申请ID、成员关系和二维码版本及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：建群生成二维码，由C申请并由获授权角色审批后进入；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：同groupId、申请和成员关系一致，审批前不能提前入群；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实本动作产生或变化的groupId、申请ID、成员关系和二维码版本及实际状态。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按groupId、申请ID、成员关系和二维码版本重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：同groupId、申请和成员关系一致，审批前不能提前入群；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的groupId、申请ID、成员关系和二维码版本及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：伪造审批人、重复申请/处理、无效二维码必须按规则拒绝；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：伪造审批人、重复申请/处理、无效二维码必须按规则拒绝；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>7. 群成员与生命周期</h3>
+<ul>
+<li><strong>验收前提</strong>：独立可解散群，A群主B成员C非成员；恢复方案；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：缺前台动作先补入口或记录实现缺口。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：待准备；本项需要groupId、成员UID和生命周期状态。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：各动作针对同groupId及相应成员，群主转让和终态一致。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实独立可解散群，A群主B成员C非成员；恢复方案；在实际入口查看原状态，准备groupId、成员UID和生命周期状态，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的groupId、成员UID和生命周期状态及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：修改成员昵称，执行退群/踢人、转让与解散并回读权限；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：各动作针对同groupId及相应成员，群主转让和终态一致；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实本动作产生或变化的groupId、成员UID和生命周期状态及实际状态。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按groupId、成员UID和生命周期状态重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：各动作针对同groupId及相应成员，群主转让和终态一致；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的groupId、成员UID和生命周期状态及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：非群主踢人/转让、已退出/解散后读写拒绝；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：非群主踢人/转让、已退出/解散后读写拒绝；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>8. 群公告标签免打扰与升级</h3>
+<ul>
+<li><strong>验收前提</strong>：群主/管理员与普通成员，公告/标签/等级和费用规则；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：不能据后端API存在认定这些页面已能操作。</li>
+<li><strong>小程序入口</strong>：聊聊首页、附近在线与圈子入口、圈子聊天旧页面（路由名groupChat）、圈子聊天、在线成员与邀请、圈子高赞消息、创建关键词圈子与已有圈子列表。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：待准备；本项需要groupId、noticeId、个人偏好与升级流水。正常/拒绝分支换样本时明确说明其关联和起始状态，不能拼无关截图。</li>
+<li><strong>规则和独立预期</strong>：公告版本、个人偏好与群等级归属正确，群消息权限一致。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：核实群主/管理员与普通成员，公告/标签/等级和费用规则；在实际入口查看原状态，准备groupId、noticeId、个人偏好与升级流水，先填写应有结果和前快照。</li>
+<li><strong>预期与核对方法</strong>：角色、样本归属、状态、规则与允许范围明确，已具备本项合法输入；未知项记录具体缺口后再继续。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实准备后的groupId、noticeId、个人偏好与升级流水及独立规则快照。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：发布修改公告和标签，成员设置免打扰，按规则升级并回读；只作用于已登记样本，按字段和允许选择填写后提交。</li>
+<li><strong>预期与核对方法</strong>：公告版本、个人偏好与群等级归属正确，群消息权限一致；反馈须说明实际业务状态，不能只写技术成功。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实本动作产生或变化的groupId、noticeId、个人偏好与升级流水及实际状态。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：按groupId、noticeId、个人偏好与升级流水重新打开列表和详情，必要时切换已登记角色，在后台和允许的数据读取中核对同一记录。</li>
+<li><strong>预期与核对方法</strong>：公告版本、个人偏好与群等级归属正确，群消息权限一致；把页面和数据前后快照、状态及应有计数/金额逐项对照，保留下一步可用记录。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：准备并核实已回读的groupId、noticeId、个人偏好与升级流水及可供后续场景使用的结果。，实际观察及必要截图/数据齐备后进入下一步。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：无权改公告/群等级、重复扣费或访问旧终态应拒绝；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：无权改公告/群等级、重复扣费或访问旧终态应拒绝；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><article class="case" data-result="未执行"><div class="case-head"><span class="badge pending">未执行</span></div><h3>9. 管理端群聊与圈子列表与权限</h3>
+<ul>
+<li><strong>验收前提</strong>：审核/只读/无权角色及本模块专用样本；拟用菜单：聊天圈子；共同环境和样本实际ID先在唯一共同前提及本项关联字段登记。</li>
+<li><strong>来源与实现</strong>：批准设计1.2所列本模块业务及原页面/后端来源；已迁入源码，业务完整性待实际核对。 已知差距：不得只打开一个列表就把本模块所有页面、编辑审核或导出算通过。</li>
+<li><strong>小程序入口</strong>：按前述关联小程序入口回读，不在此重复判其业务结果。</li>
+<li><strong>管理端入口</strong>：若依已授权的密询业务菜单 → 聊天圈子；实际URL统一在共同前提登记。</li>
+<li><strong>同一记录关联</strong>：圈66713/owner4364，名称【验收】B的本地交流圈-DA05/status0；本轮后台admin1超管。与圈历史5962/5963/5964为同一66713，原消息与本轮圈资料查询不是新建圈子。</li>
+<li><strong>规则和独立预期</strong>：每个来源页面实际挂载；结果归正确业务和样本；只读与无权角色限制同时在服务端生效。具体档位、费率、答案、窗口与前值在操作前独立冻结和复算；不明只停止相应动作。</li>
+</ul>
+<ul>
+<li><strong>范围决定</strong>：纳入本轮本地核心验收；涉及供应商的独立分支按共同前提暂缓，不以本地成功覆盖其结果。</li>
+</ul>
+<p><strong>本轮局部范围</strong>：当前cc547、admin1超管，仅对上述专用记录查询/弹窗核字段/取消及数据回读。下列前三步“通过”仅指该只读取消分支；其他来源页、实际保存/删除/导出、普通角色或无权请求均未执行，整个业务点未完整通过。</p>
+<h4>步骤 1. 准备关联样本与独立预期</h4>
+<ul>
+<li><strong>操作与输入</strong>：准备并核对上述专用样本、实际后台身份与本轮只读取消独立预期。</li>
+<li><strong>预期与核对方法</strong>：当前指定记录归属、字段与来源一致；取消无变更请求、原记录不变。不把超管可见或取消流程当实际写入/普通角色权限通过。</li>
+<li><strong>应截图位置/替代记录</strong>：入口、角色可见身份、关键初始字段与样本标识；不能含密码或令牌。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：当前admin1后台聊天圈子按ID66713及uid4364查询，结果唯一1条，核原圈名称、说明、本地cover与是否隐藏“否”。</li>
+<li><strong>执行时间与执行者</strong>：2026-12-06；主对话，Codex内置浏览器及限定只读数据核对；本轮后台admin1/若依/超级管理员、cc547。</li>
+<li><strong>数据核对</strong>：<a href="../../%E8%AF%81%E6%8D%AE/%E5%9C%88%E5%AD%90%E6%B6%88%E6%81%AF%E5%B1%95%E7%A4%BA%E6%A0%B7%E6%9C%AC.json">圈样本来源</a>、<a href="../%E8%B4%A6%E5%8F%B7%E4%B8%8E%E4%BC%9A%E8%AF%9D/%E8%AF%81%E6%8D%AE/%E7%94%A8%E6%88%B7%E6%89%8B%E5%8A%A8%E6%81%A2%E5%A4%8D%E5%90%8E%E5%8F%B0%E5%BD%93%E5%89%8D%E8%BA%AB%E4%BB%BD.json">当前身份</a>；不借圈消息已通过代替后台保存权限。</li>
+<li><strong>步骤产物及下一步</strong>：已完成本轮同记录只读取消分支，保留样本；其他页面、写入及权限异常按未执行范围接续。</li>
+<li><strong>步骤结果</strong>：通过。</li>
+<li><strong>执行归属</strong>：本次执行。</li>
+<li><strong>截图状态</strong>：已截图。</li>
+<li><strong>截图和记录</strong>：<figure><a href="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B0%E6%8C%8966713%E4%B8%8EB%E6%9F%A5%E8%AF%A2%E5%90%8C%E4%B8%80%E5%9C%88%E5%AD%90.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B0%E6%8C%8966713%E4%B8%8EB%E6%9F%A5%E8%AF%A2%E5%90%8C%E4%B8%80%E5%9C%88%E5%AD%90.jpg" alt="同记录1"></a><figcaption>同记录1 · 点击原图</figcaption></figure></li>
+<li><strong>截图回读</strong>：所列截图主对话保存后逐张回读；文档维护时再次打开核对同ID/UID及字段。取消结果另以观察区间请求和数据库回读证明，确认框截图本身不冒充已删除。</li>
+<li><strong>沿用信息</strong>：原样本与既有截图只沿用其已说明的身份、版本及事实范围；本轮新后台动作单列，不追写不存在的旧执行过程。</li>
+<li><strong>继续条件</strong>：继续未执行的其他来源页面、实际保存/删除及无权角色边界；本业务点不据本轮局部分支判完整通过。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 2. 执行业务动作并观察反馈</h4>
+<ul>
+<li><strong>操作与输入</strong>：仅对上述专用记录执行查询/打开弹窗后取消，不提交业务变更。</li>
+<li><strong>预期与核对方法</strong>：当前指定记录归属、字段与来源一致；取消无变更请求、原记录不变。不把超管可见或取消流程当实际写入/普通角色权限通过。</li>
+<li><strong>应截图位置/替代记录</strong>：关键输入、提交反馈、处理中/成功或拒绝状态；必要时分多张，不只留最终页。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：打开66713编辑弹窗，owner UID4364为禁用字段，核名称、原说明与是否隐藏“否”后取消；未提交。只判同圈查询、字段展示及取消，不证明圈创建/隐藏变更或普通角色权限。</li>
+<li><strong>执行时间与执行者</strong>：2026-12-06；主对话，Codex内置浏览器及限定只读数据核对；本轮后台admin1/若依/超级管理员、cc547。</li>
+<li><strong>数据核对</strong>：<a href="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B066713%E5%8F%96%E6%B6%88%E7%BC%96%E8%BE%91%E6%97%A0%E5%86%99%E8%AF%B7%E6%B1%82.json">观察区间无写</a>：变更请求0，未发PUT/DELETE/POST；禁用owner为界面事实，不据此推断服务端所有权安全。</li>
+<li><strong>步骤产物及下一步</strong>：已完成本轮同记录只读取消分支，保留样本；其他页面、写入及权限异常按未执行范围接续。</li>
+<li><strong>步骤结果</strong>：通过。</li>
+<li><strong>执行归属</strong>：本次执行。</li>
+<li><strong>截图状态</strong>：已截图。</li>
+<li><strong>截图和记录</strong>：<figure><a href="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B066713%E7%BC%96%E8%BE%91%E5%BC%B9%E7%AA%97%E4%B8%8E%E5%BD%92%E5%B1%9E%E5%8F%AA%E8%AF%BB.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B066713%E7%BC%96%E8%BE%91%E5%BC%B9%E7%AA%97%E4%B8%8E%E5%BD%92%E5%B1%9E%E5%8F%AA%E8%AF%BB.jpg" alt="同记录1"></a><figcaption>同记录1 · 点击原图</figcaption></figure></li>
+<li><strong>截图回读</strong>：所列截图主对话保存后逐张回读；文档维护时再次打开核对同ID/UID及字段。取消结果另以观察区间请求和数据库回读证明，确认框截图本身不冒充已删除。</li>
+<li><strong>沿用信息</strong>：原样本与既有截图只沿用其已说明的身份、版本及事实范围；本轮新后台动作单列，不追写不存在的旧执行过程。</li>
+<li><strong>继续条件</strong>：继续未执行的其他来源页面、实际保存/删除及无权角色边界；本业务点不据本轮局部分支判完整通过。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 3. 重新打开并核对同一记录</h4>
+<ul>
+<li><strong>操作与输入</strong>：取消后在同记录列表及只读数据中核对原状态未变。</li>
+<li><strong>预期与核对方法</strong>：当前指定记录归属、字段与来源一致；取消无变更请求、原记录不变。不把超管可见或取消流程当实际写入/普通角色权限通过。</li>
+<li><strong>应截图位置/替代记录</strong>：同一记录列表、详情、关联后台状态；数据核对截图外另存必要脱敏记录。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：取消后只读回读圈66713仍owner4364/status0、原名称不变；页面仍为该圈，无创建/编辑写入。</li>
+<li><strong>执行时间与执行者</strong>：2026-12-06；主对话，Codex内置浏览器及限定只读数据核对；本轮后台admin1/若依/超级管理员、cc547。</li>
+<li><strong>数据核对</strong>：<a href="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B0%E5%8F%96%E6%B6%88%E5%90%8E66713%E5%90%8C%E8%AE%B0%E5%BD%95%E5%9B%9E%E8%AF%BB.json">取消后圈同记录</a>；本地cover及说明由查询截图核对，JSON仅覆盖ID/owner/名称/status，不扩大其数据范围。</li>
+<li><strong>步骤产物及下一步</strong>：已完成本轮同记录只读取消分支，保留样本；其他页面、写入及权限异常按未执行范围接续。</li>
+<li><strong>步骤结果</strong>：通过。</li>
+<li><strong>执行归属</strong>：本次执行。</li>
+<li><strong>截图状态</strong>：已截图。</li>
+<li><strong>截图和记录</strong>：<figure><a href="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B0%E6%8C%8966713%E4%B8%8EB%E6%9F%A5%E8%AF%A2%E5%90%8C%E4%B8%80%E5%9C%88%E5%AD%90.jpg"><img loading="lazy" src="%E8%AF%81%E6%8D%AE/%E5%90%8E%E5%8F%B0%E6%8C%8966713%E4%B8%8EB%E6%9F%A5%E8%AF%A2%E5%90%8C%E4%B8%80%E5%9C%88%E5%AD%90.jpg" alt="同记录1"></a><figcaption>同记录1 · 点击原图</figcaption></figure></li>
+<li><strong>截图回读</strong>：所列截图主对话保存后逐张回读；文档维护时再次打开核对同ID/UID及字段。取消结果另以观察区间请求和数据库回读证明，确认框截图本身不冒充已删除。</li>
+<li><strong>沿用信息</strong>：原样本与既有截图只沿用其已说明的身份、版本及事实范围；本轮新后台动作单列，不追写不存在的旧执行过程。</li>
+<li><strong>继续条件</strong>：继续未执行的其他来源页面、实际保存/删除及无权角色边界；本业务点不据本轮局部分支判完整通过。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul>
+<h4>步骤 4. 拒绝异常分支及后续恢复</h4>
+<ul>
+<li><strong>操作与输入</strong>：无权页/按钮/越权请求拒绝；敏感账本或状态不靠普通CRUD任意改；无样本筛选不做全库导出；按清单使用同记录或明确关联的独立拒绝样本，再恢复允许状态检查是否可继续。</li>
+<li><strong>预期与核对方法</strong>：无权页/按钮/越权请求拒绝；敏感账本或状态不靠普通CRUD任意改；无样本筛选不做全库导出；拒绝后应有的记录/余额/权限不发生额外变化，不用另一单或另一人结果补过程。</li>
+<li><strong>应截图位置/替代记录</strong>：拒绝或失败画面、拒绝后的同记录回读和必要恢复状态，失败无图也保留未通过事实。 本步为页面业务步骤，需真实截图；无界面补充断言须另说明替代记录。</li>
+<li><strong>实际输入与观察</strong>：未执行。</li>
+<li><strong>执行时间与执行者</strong>：未执行。</li>
+<li><strong>数据核对</strong>：未执行；实际执行后填写回读范围、前后值、独立复算及证据位置，不记秘密。</li>
+<li><strong>步骤产物及下一步</strong>：未执行，尚未产生可交接业务结果。</li>
+<li><strong>步骤结果</strong>：未执行。</li>
+<li><strong>执行归属</strong>：未执行。</li>
+<li><strong>截图状态</strong>：待截图。</li>
+<li><strong>截图和记录</strong>：未采集；实际保存到本模块证据目录后填写相对路径、支持步骤与证明范围。</li>
+<li><strong>截图回读</strong>：未执行。</li>
+<li><strong>沿用信息</strong>：无；后续沿用须写原版本、条件、时间、证据、变化不影响的理由及限制。</li>
+<li><strong>继续条件</strong>：核对本项全部步骤和证据，再按本模块下一个业务点接续；有独立前提的无关业务可继续。</li>
+<li><strong>不适用依据</strong>：无，当前仍纳入待验范围。</li>
+</ul></article><section class="panel"><h2>三、结果与用户决定</h2>
+<ul>
+<li>当前业务结论和本次/沿用数量由逐步记录汇总到开头；不另手工维护一套结果。</li>
+<li>迁移/实现：各业务点“来源与实现”分别注明完整、部分、来源缺口或待核实；源文件覆盖和技术检查不能代替业务完整。</li>
+<li>截图完整度：由步骤实际截图、回读与数据记录逐项核对，初始均待截图；已发现失败不因缺图改受阻。</li>
+<li><strong>用户决定</strong>：待确认。</li>
+<li><strong>用户决定依据</strong>：尚无用户对本模块所列版本和范围的接受决定；后续记录实际决定人、时间、范围和原始依据。</li>
+<li><strong>模块接续</strong>：尚未开始下一模块；先完成当前待验步骤的前提和证据，再核实「问答与资料解锁」具备授权、入口、角色和样本后接续，不虚构已开始。</li>
+</ul>
+<h2>四、固定报告与复验</h2>
+<ul>
+<li><a href="verification-report.html">本模块固定HTML报告</a>由本正文原位生成；修复后只复验受影响及未完成项，保留仍有效的旧证据与失败事实。</li>
+<li><a href="../%E5%85%B1%E5%90%8C%E5%89%8D%E6%8F%90%E4%B8%8E%E8%AE%B0%E5%BD%95%E7%BA%A6%E5%AE%9A.md">共同前提与记录规则</a>明确截图、同记录、状态、沿用及会话恢复；<a href="../README.md">项目验收入口</a>只导航，不代替本模块完整正文。</li>
+<li><strong>报告视觉检查</strong>：未执行；生成器只核对静态结构、本地链接和记录完整性，后续实际打开报告再更新本字段。</li>
+<li>交付时说明开头六项进度；只有用户或其明确指定的业务负责人能决定接受。</li>
+</ul></section></main><footer>本报告由同目录验收记录原位生成，未另行维护业务状态。生成时间：2026-12-06 17:00:09 中国标准时间。不得把报告存在、技术检查或用户未回复视为业务通过与用户接受。</footer><script>document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.case').forEach(card=>{card.hidden=button.dataset.filter!=='全部'&&card.dataset.result!==button.dataset.filter})}));</script></body></html>

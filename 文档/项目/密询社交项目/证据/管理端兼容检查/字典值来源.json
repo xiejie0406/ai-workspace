@@ -1,0 +1,66 @@
+{
+  "title": "缺失展示字典的原始规则依据",
+  "source": "D:/mixun/mixun.sql",
+  "sourceSha256": "41d1b5d3211a8d6326c5b669f9f898e06d154cc41132c1eb77fa2f19dfb046ce",
+  "columnDefinitions": [
+    {
+      "table": "w_user_auth_info",
+      "column": "id_card_audit_status",
+      "originalDefinition": "`id_card_audit_status` int(11) NULL DEFAULT 0 COMMENT '身份证审核状态：0-待审核，1-通过，2-不通过',",
+      "sourceLine": 430091
+    },
+    {
+      "table": "w_user_auth_info",
+      "column": "video_audit_status",
+      "originalDefinition": "`video_audit_status` int(11) NULL DEFAULT 0 COMMENT '视频审核状态：0-待审核，1-通过，2-不通过',",
+      "sourceLine": 430093
+    },
+    {
+      "table": "w_user_auth_info",
+      "column": "picture_audit_status",
+      "originalDefinition": "`picture_audit_status` int(11) NULL DEFAULT 0 COMMENT '拍照认证图片审核状态：0-待审核，1-通过，2-不通过',",
+      "sourceLine": 430095
+    },
+    {
+      "table": "w_user_auth_info",
+      "column": "real_name_auth_type",
+      "originalDefinition": "`real_name_auth_type` tinyint(4) NOT NULL DEFAULT 1 COMMENT '实名认证类型: 1-易盾认证，2-支付宝刷脸',",
+      "sourceLine": 430096
+    },
+    {
+      "table": "w_user_complain_info",
+      "column": "reward_status",
+      "originalDefinition": "`reward_status` tinyint(4) NULL DEFAULT 0 COMMENT '奖励：0-不需奖励， 1-待奖励水晶， 2-已奖励',",
+      "sourceLine": 430333
+    },
+    {
+      "table": "w_settle_withdraw_detail",
+      "column": "settlement_status",
+      "originalDefinition": "`settlement_status` int(11) NULL DEFAULT 0 COMMENT '云账户结算单状态（0：待发放、1：发放成功、2：发放失败(中间状态，非终态)、3：终止发放、4：失败重发）',",
+      "sourceLine": 422429
+    },
+    {
+      "table": "w_settle_withdraw_detail",
+      "column": "withdraw_channel",
+      "originalDefinition": "`withdraw_channel` int(11) NOT NULL DEFAULT 1 COMMENT '提现渠道，1：51，2：大珑',",
+      "sourceLine": 422434
+    }
+  ],
+  "supplementalSources": [
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/constant/AuditStatus.java",
+      "rule": "-1未填无需审核、0待审核、1通过、2不通过、3撤销、4有嫌疑；原表认证3列直接定义仅0/1/2，展示是否纳入扩展状态需看实际记录，不自动扩审查规则。"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/model/UserComplainInfo.java",
+      "rule": "rewardStatus注解明确0无需奖励、1待奖励、2已奖励。"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/WalletApi.java",
+      "rule": "mock-withdraw强制withdrawChannel=99，固定模拟账户；不映射为真实支付宝/微信。"
+    }
+  ],
+  "conflict": "withdraw_channel原detail表注释1=51、2=大珑；旧audit模型/页面1=支付宝、2=微信。99可明确模拟；历史1/2按表/记录来源待核对，不给全局字典强行使用单一含义。",
+  "databaseWrite": "无",
+  "businessAcceptance": "未执行"
+}

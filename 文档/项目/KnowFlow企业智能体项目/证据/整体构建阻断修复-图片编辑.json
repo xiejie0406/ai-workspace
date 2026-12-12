@@ -1,0 +1,136 @@
+{
+  "topic": "整体构建阻断修复：图片编辑历史测试构造装配",
+  "date": "2026-12-06",
+  "cause": "AssetService当前构造要求repo/storage/TransactionTemplate，AiPictureStorage要求props/worker/repo；4个历史测试仍使用旧构造，且对象写入现要求Spring真实事务同步上下文。开始时核对当前磁盘与git差异，模块内未有其他未提交修改；未找到额外目录AGENTS。",
+  "scope": "仅ruoyi-backend/ruoyi-aipicture/src/test/**；未改业务实现、共享POM/admin，未运行聚合构建。",
+  "changes": [
+    {
+      "file": "AssetOwnershipTest.java",
+      "change": "为全部AssetService测试装配传入无资源事务模板；原归属/下载/DTO/素材墙断言不变"
+    },
+    {
+      "file": "WorkerCommitTest.java",
+      "change": "守卫fixture补事务模板；SessionExportFixture沿用已有tx，原提交/快照/租约/导出断言不变"
+    },
+    {
+      "file": "StorageContractTest.java",
+      "change": "补仓储替身；成功写入在Spring事务内执行，首个ZIP写入显式回滚，后续重交在新事务内执行；原格式/哈希/内容/冲突/尺寸断言不变"
+    },
+    {
+      "file": "AiPictureMySqlIntegrationTest.java",
+      "change": "存储与资产服务传实际fixture的db/tx；只编译，没有运行集成场景"
+    },
+    {
+      "file": "TestTransactions.java",
+      "change": "测试专用AbstractPlatformTransactionManager无外部资源实现；由Spring驱动事务活动状态、同步回调、提交/回滚，不更改或绕过生产事务检查"
+    }
+  ],
+  "files": [
+    {
+      "path": "ruoyi-backend/ruoyi-aipicture/src/test/java/com/ruoyi/aipicture/AssetOwnershipTest.java",
+      "sha256": "437e615b253eaa3d9be2e8e1fbceee1c70118bff51f4732d5ef92f7b43e7e6e4"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-aipicture/src/test/java/com/ruoyi/aipicture/WorkerCommitTest.java",
+      "sha256": "d821c90157d927060152e2179bb13b62a22d749e5031b970838d4e49965055ec"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-aipicture/src/test/java/com/ruoyi/aipicture/StorageContractTest.java",
+      "sha256": "ed85b7083f1ce9a1bb146587ac31afc3b0f3fa2fdc5dcb3fc62c97c7467f0483"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-aipicture/src/test/java/com/ruoyi/aipicture/AiPictureMySqlIntegrationTest.java",
+      "sha256": "8a0292ccf0a8fbea5fca2a4f3931deebbf0cc0ef76a0e6266cb1a9938b57c2b3"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-aipicture/src/test/java/com/ruoyi/aipicture/TestTransactions.java",
+      "sha256": "9045984206040aeba3318684d51bbb83bb514f57efc16453f204f21cfcab0246"
+    }
+  ],
+  "assertionPreservation": [
+    {
+      "file": "AssetOwnershipTest.java",
+      "testsBefore": 5,
+      "testsAfter": 5,
+      "assertCallsBefore": 17,
+      "assertCallsAfter": 17
+    },
+    {
+      "file": "WorkerCommitTest.java",
+      "testsBefore": 17,
+      "testsAfter": 17,
+      "assertCallsBefore": 59,
+      "assertCallsAfter": 59
+    },
+    {
+      "file": "StorageContractTest.java",
+      "testsBefore": 3,
+      "testsAfter": 3,
+      "assertCallsBefore": 10,
+      "assertCallsAfter": 10
+    },
+    {
+      "file": "AiPictureMySqlIntegrationTest.java",
+      "testsBefore": 16,
+      "testsAfter": 16,
+      "assertCallsBefore": 249,
+      "assertCallsAfter": 249
+    }
+  ],
+  "commands": [
+    {
+      "cwd": "D:/2025Ai/26-05-23/java-workspace",
+      "command": "mvn.cmd -o -f ruoyi-backend/ruoyi-aipicture/pom.xml -DskipTests test-compile",
+      "exitCode": 0,
+      "result": "BUILD SUCCESS；20个测试源编译，包含MySQL集成测试；未执行测试",
+      "totalSeconds": 31.71,
+      "finishedAt": "2026-12-06T10:46:06+08:00"
+    },
+    {
+      "cwd": "D:/2025Ai/26-05-23/java-workspace",
+      "command": "mvn.cmd -o -f ruoyi-backend/ruoyi-aipicture/pom.xml -Dtest=AssetOwnershipTest,StorageContractTest,WorkerCommitTest test",
+      "exitCode": 0,
+      "result": "BUILD SUCCESS；25项通过，失败0、错误0、跳过0",
+      "totalSeconds": 15.094,
+      "finishedAt": "2026-12-06T10:46:35+08:00"
+    },
+    {
+      "cwd": "D:/2025Ai/26-05-23/java-workspace",
+      "command": "git diff --check -- ruoyi-backend/ruoyi-aipicture/src/test",
+      "exitCode": 0,
+      "result": "无空白错误"
+    }
+  ],
+  "unitReports": [
+    {
+      "class": "AssetOwnershipTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "report": "ruoyi-backend/ruoyi-aipicture/target/surefire-reports/TEST-com.ruoyi.aipicture.AssetOwnershipTest.xml"
+    },
+    {
+      "class": "StorageContractTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "report": "ruoyi-backend/ruoyi-aipicture/target/surefire-reports/TEST-com.ruoyi.aipicture.StorageContractTest.xml"
+    },
+    {
+      "class": "WorkerCommitTest",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "report": "ruoyi-backend/ruoyi-aipicture/target/surefire-reports/TEST-com.ruoyi.aipicture.WorkerCommitTest.xml"
+    }
+  ],
+  "warnings": [
+    "JDK源码目标17的系统模块路径提示",
+    "已有BatchRecoveryTest未经检查操作提示",
+    "Mockito动态附加agent/JDK未来兼容提示；本轮未更改构建插件"
+  ],
+  "proofBoundary": "证明当前图片模块历史测试可编译、25项纯离线相关单元通过，未用跳过或降低断言获得通过；不证明admin整体聚合、真实MySQL事务、外部Worker/模型或浏览器业务验收。MySQL集成测试仅编译；未访问真实数据库、模型、Worker或外部服务。"
+}

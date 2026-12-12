@@ -87,6 +87,7 @@ if (($actualDocumentRootDirectories -join '|') -ne ($expectedDocumentRootSorted 
 }
 
 $expectedProjectDirectories = @(
+    '密询社交项目',
     '面试项目',
     '智能选品项目',
     '智能体桌面端项目',
@@ -95,6 +96,8 @@ $expectedProjectDirectories = @(
     'AI演示文稿项目',
     'PaiSmart知识库项目',
     'PaiFlow工作流项目',
+    'PaiAgent智能体编排项目',
+    'KnowFlow企业智能体项目',
     'PaiCLI智能编码项目'
 )
 $projectsRoot = Join-Path $docsRoot '项目'

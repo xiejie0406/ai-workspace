@@ -1,0 +1,356 @@
+{
+  "scope": "新增只读复核，不增加本组业务发现数",
+  "frontend_counterexamples": {
+    "script": "文档/项目/KnowFlow企业智能体项目/证据/业务逻辑离线复现.cjs",
+    "result": "文档/项目/KnowFlow企业智能体项目/证据/业务逻辑离线复现.json",
+    "source_hashes_match_current": true,
+    "execution": "在独立Node VM中运行原脚本；仅将写结果语句替换为内存捕获，不写主线文件。Vue真实ref/computed；API仅内存替身；无浏览器/DB/模型/外网。",
+    "counterexamples_passed": 3,
+    "errors": [],
+    "conclusions": [
+      "报价会话数值/字符串ID不匹配：当前模板直接传ERP数值ID，quoteSessions.id为quote-${id}，selectSession严格比较后resetWorkspace；此分支不依赖跨路由组件复用，保持确定可达。",
+      "useSession加载新assistant列表仍保留旧activeID：局部函数在同一实例改变assistantType时反例成立；但当前不同助手切换改变route.path，AppMain强制以path为key重建组件，未证当前页面能达到该同实例条件；不计当前确定缺陷。",
+      "旧回复写入切换后的同一userMessages数组：局部函数同实例手动切activeKey时成立；当前不同助手路由重建组件，旧请求只会写旧实例ref，未证会污染新实例视图；不计当前确定跨助手缺陷。"
+    ],
+    "limitation": "3个函数级反例仍为真实执行事实，不能等同于当前若依router-view生命周期下3项业务缺陷。已独立排除AppMain route.path key这一外层条件；未做浏览器生命周期联机验证。",
+    "current_reachability": {
+      "confirmed_current_defects": 1,
+      "conditional_function_counterexamples": 2,
+      "evidence": [
+        {
+          "file": "frontend/admin-web/src/layout/components/AppMain.vue",
+          "line": 6,
+          "fact": "router-view实际渲染组件:key=route.path；不同助手path变化会触发独立组件实例"
+        },
+        {
+          "file": "frontend/admin-web/src/views/knowflow/routes.js",
+          "lines": [
+            813,
+            822,
+            880,
+            883,
+            893,
+            895
+          ],
+          "fact": "warehouse固定path和:assistant动态path；wrapper创建ErpAiAssistant，meta.noCache=true；未见同path仅query改变assistant的路由"
+        },
+        {
+          "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+          "lines": [
+            1042,
+            1043,
+            1044,
+            1458,
+            1467,
+            1550,
+            1569
+          ],
+          "fact": "activeKey仅computed取route.params.assistant或warehouse meta；未见query选择助手、内部赋值activeKey或同path状态切换入口"
+        }
+      ],
+      "correction": "先前审查局部函数后未把route.path key纳入，过度外推了可达性；已在本附件原位更正，不改主线反例脚本/原JSON，不抹除执行事实。",
+      "remaining_risk": "如果后续移除path key或引入同path query/prop切换助手，2项局部反例将成为必须防护的状态/异步风险；本轮没有该变更。"
+    }
+  },
+  "session_ownership": {
+    "conclusion": "静态确认缺会话owner校验，未发现可推翻的外层所有权门禁",
+    "conditions": "已登录且具有knowflow:access；不是匿名越权；模块默认关闭时接口不激活",
+    "evidence": [
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/controller/ErpAiSessionController.java",
+        "line": 19,
+        "fact": "仅模块访问权限；列表/改名/删除/消息调用未校验owner"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/service/ErpAiSessionService.java",
+        "line": 45,
+        "fact": "createdBy=0；list仅assistantType/deleted；rename/get按主键；delete wrapper仅id"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/service/ErpAiMessageService.java",
+        "line": 39,
+        "fact": "保存/列出/删除只按sessionId，不检查session归属"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/mapper/ErpAiSessionMapper.java",
+        "line": 6,
+        "fact": "裸BaseMapper，无自定义owner条件"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+        "line": 31,
+        "fact": "独立erpSqlSessionFactory，未配置数据权限/租户拦截插件"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+        "line": 35,
+        "fact": "DataScope仅匹配注解，这些Controller/Service无@DataScope；不能自动提供owner隔离"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/config/FinanceWebConfig.java",
+        "line": 21,
+        "fact": "财务拦截器仅限财务路径，不保护ERP会话"
+      }
+    ],
+    "not_run": "未创建跨账号真实会话、未读写真实DB；运行权限演示未执行"
+  },
+  "version": 1,
+  "date": "2026-12-06",
+  "purpose": "对主线提供的前端反例、ERP会话所有权及PG事务/Agent取消/医疗引用候选做独立交叉复核；不替代主线业务核对正文",
+  "actions": {
+    "business_code_modified": false,
+    "database_or_models_connected": false,
+    "maven_or_services_started": false,
+    "original_counterexample_script_modified": false,
+    "original_counterexample_json_overwritten": false,
+    "local_actions": "只读源码/字节码，3个内存API反例；唯一新增本附件，先前交叉内容从本组业务附件移至此处"
+  },
+  "postgres_transaction_review": {
+    "status": "静态确定迁移配置缺口；实际默认manager选择未联机",
+    "severity": "P1",
+    "confidence": "高（缺显式PG事务绑定）；实际默认行为待容器核实",
+    "origin": "迁移引入的配置兼容缺口；来源曾显式定义绑定主PostgreSQL数据源的@Primary transactionManager",
+    "evidence": [
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/ruoyi/knowflow/KnowFlowModuleConfiguration.java",
+        "lines": [
+          18,
+          28,
+          32
+        ],
+        "fact": "knowflowKnowledgeDataSource是独立DriverManagerDataSource；仅定义PG DataSource/JdbcTemplate，无对应PlatformTransactionManager"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+        "lines": [
+          128,
+          331,
+          529
+        ],
+        "fact": "JdbcTemplate明确注入knowflowKnowledgeJdbcTemplate，而uploadDocumentFile/askKnowledgeBase用未限定@Transactional"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+        "lines": [
+          19,
+          30,
+          37,
+          38
+        ],
+        "fact": "erpTransactionManager明确只绑定已注册原ERP MySQL datasource，并不绑定PG datasource"
+      },
+      {
+        "file": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+        "fact": "原实现末尾@Bean(name=\"transactionManager\") @Primary，DataSourceTransactionManager(@Qualifier(\"dataSource\"))；该primary数据源对应spring.datasource"
+      },
+      {
+        "file": "参考项目/KnowFlow-用户改版/src/main/resources/application.yml",
+        "lines": [
+          8
+        ],
+        "fact": "原spring.datasource连接协议为jdbc:postgresql，具体连接内容不输出"
+      }
+    ],
+    "mechanism": "Spring本地JDBC事务按DataSource绑定连接。管理ERP MySQL或平台DataSource的DataSourceTransactionManager不会自然收管另一独立PG DriverManagerDataSource的JdbcTemplate连接；默认注解本身不指定正确管理器。",
+    "example": "开启KnowFlow并配置真实PG后，经HTTP进入uploadDocumentFile或askKnowledgeBase，在第二/后续PG写入失败。若默认选ERP/其他非PG manager，则先前PG写入不受其rollback保护；若多个候选导致无法解析默认manager，则入口可能在执行前失败。此为条件路径分析，未制造真实失败。",
+    "not_claimed": [
+      "未断言当前admin一定选中erpTransactionManager；其他业务开关/自动配置可能改变候选集合",
+      "未在本轮创建Spring完整容器或访问PG/MySQL，未记录事务回滚实际通过/失败",
+      "模块默认关闭不触发该风险；本结论针对显式启用知识库写入后的兼容性"
+    ],
+    "minimum_suggestion": "新增命名明确的knowflowKnowledgeTransactionManager，绑定同一knowflowKnowledgeDataSource；相关PG@Transactional显式qualifier，避免更改共享平台默认manager；后续用无真实DB的连接替身先核绑定，再按授权做PG回滚定向验证"
+  },
+  "agent_cancellation_review": {
+    "status": "静态确认取消未传播到进行中的step/工具；不夸张为无限循环",
+    "confidence": "高",
+    "evidence": [
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/agent/BaseAgent.java",
+        "lines": [
+          209,
+          213,
+          257,
+          269,
+          277,
+          283
+        ],
+        "fact": "SSE超时300000ms；runAsync返回值未保存，for只排FINISHED，step同步执行后才send；有maxSteps上界"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/agent/BaseAgent.java",
+        "lines": [
+          329,
+          331,
+          333,
+          341,
+          343,
+          345,
+          353,
+          355,
+          361
+        ],
+        "fact": "onTimeout/onError设ERROR并cleanup；completion只在RUNNING时设FINISHED；callback没有中断/取消进行中的step"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/ruoyi/knowflow/KnowFlowExecution.java",
+        "lines": [
+          8,
+          13,
+          14
+        ],
+        "fact": "有界线程池和SecurityContext传播；返回CompletableFuture，但BaseAgent未保留或使用取消句柄"
+      }
+    ],
+    "trigger": "已显式授权某工具并进入耗时step，此时SSE断连或5分钟超时；callback清理发生时worker仍可能在step/工具内。",
+    "impact": "连接生命周期结束不等于工具执行取消；外部动作可能继续，cleanup可能与进行中step并发。ERROR也不被循环条件直接排除。",
+    "bounds": [
+      "不是无限循环：maxSteps限制后续步数，send失败会进入catch退出；onCompletion在RUNNING时也可能设FINISHED",
+      "普通CompletableFuture.cancel本身也未必能中断底层runAsync任务，最小修复不能仅加cancel就宣称工具中止",
+      "没有启动工具或SSE服务，此为可达异步路径分析"
+    ],
+    "minimum_suggestion": "建立请求取消token和单次幂等cleanup；入口、每步及每个真实工具回调核取消状态；可取消I/O传递取消/超时，副作用失败恢复单列；保留任务句柄但勿把其cancel当作完整中断保证"
+  },
+  "medical_reference_review": {
+    "status": "静态确认同步API参考文献与生成检索集合缺少绑定；非每次必然不一致",
+    "confidence": "高",
+    "evidence": [
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/medical/service/MedicalConsultService.java",
+        "lines": [
+          143,
+          148,
+          151,
+          152,
+          155,
+          158,
+          163,
+          169
+        ],
+        "fact": "第一次按queryRewrite后的SearchRequest检索retrievedDocs；answer另经Advisor检索；references固定取第一次retrievedDocs"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/medical/service/MedicalConsultService.java",
+        "lines": [
+          212,
+          215,
+          217
+        ],
+        "fact": "生成Prompt用buildUserPrompt包装原始question并加入patientInfo等，并非第一轮重写query"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/medical/controller/MedicalConsultController.java",
+        "lines": [
+          93,
+          101
+        ],
+        "fact": "此同步问题入口POST /knowflow/medical/consult/sync"
+      },
+      {
+        "file": "frontend/admin-web/src/views/knowflow/legacy/MedicalConsult.vue",
+        "lines": [
+          188
+        ],
+        "fact": "当前页面调用consult/stream，不将同步references问题错误归因到该流式页面"
+      }
+    ],
+    "advisor_bytecode": {
+      "jar": "ruoyi-backend/ruoyi-knowflow/ai-compat/target/knowflow-ai-compat-3.9.2.jar",
+      "sha256": "badc5d853b3720a40664e8c1595ba5739725fe5eafd6939d392b4746f669968c",
+      "command": "javap -classpath <当前私有AI jar> -c -p cn.knowflow.vendor.springai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor",
+      "exit_code": 0,
+      "before_excerpt": "  public cn.knowflow.vendor.springai.chat.client.ChatClientRequest before(cn.knowflow.vendor.springai.chat.client.ChatClientRequest, cn.knowflow.vendor.springai.chat.client.advisor.api.AdvisorChain);\n    Code:\n       0: aload_0\n       1: getfield      #94                 // Field searchRequest:Lcn/knowflow/vendor/springai/vectorstore/SearchRequest;\n       4: invokestatic  #119                // Method cn/knowflow/vendor/springai/vectorstore/SearchRequest.from:(Lcn/knowflow/vendor/springai/vectorstore/SearchRequest;)Lcn/knowflow/vendor/springai/vectorstore/SearchRequest$Builder;\n       7: aload_1\n       8: invokevirtual #123                // Method cn/knowflow/vendor/springai/chat/client/ChatClientRequest.prompt:()Lcn/knowflow/vendor/springai/chat/prompt/Prompt;\n      11: invokevirtual #129                // Method cn/knowflow/vendor/springai/chat/prompt/Prompt.getUserMessage:()Lcn/knowflow/vendor/springai/chat/messages/UserMessage;\n      14: invokevirtual #135                // Method cn/knowflow/vendor/springai/chat/messages/UserMessage.getText:()Ljava/lang/String;\n      17: invokevirtual #139                // Method cn/knowflow/vendor/springai/vectorstore/SearchRequest$Builder.query:(Ljava/lang/String;)Lcn/knowflow/vendor/springai/vectorstore/SearchRequest$Builder;\n      20: aload_0\n      21: aload_1\n      22: invokevirtual #143                // Method cn/knowflow/vendor/springai/chat/client/ChatClientRequest.context:()Ljava/util/Map;\n      25: invokevirtual #147                // Method doGetFilterExpression:(Ljava/util/Map;)Lcn/knowflow/vendor/springai/vectorstore/filter/Filter$Expression;\n      28: invokevirtual #151                // Method cn/knowflow/vendor/springai/vectorstore/SearchRequest$Builder.filterExpression:(Lcn/knowflow/vendor/springai/vectorstore/filter/Filter$Expression;)Lcn/knowflow/vendor/springai/vectorstore/SearchRequest$Builder;\n      31: invokevirtual #66                 // Method cn/knowflow/vendor/springai/vectorstore/SearchRequest$Builder.build:()Lcn/knowflow/vendor/springai/vectorstore/SearchRequest;\n      34: astore_3\n      35: aload_0\n      36: getfield      #92                 // Field vectorStore:Lcn/knowflow/vendor/springai/vectorstore/VectorStore;\n      39: aload_3\n      40: invokeinterface #155,  2          // InterfaceMethod cn/knowflow/vendor/springai/vectorstore/VectorStore.similaritySearch:(Lcn/knowflow/vendor/springai/vectorstore/SearchRequest;)Ljava/util/List;\n      45: astore        4\n      47: new           #157                // class java/util/HashMap\n      50: dup\n      51: aload_1\n      52: invokevirtual #143                // Method cn/knowflow/vendor/springai/chat/client/ChatClientRequest.context:()Ljava/util/Map;\n      55: invokespecial #160                // Method java/util/HashMap.\"<init>\":(Ljava/util/Map;)V\n      58: astore        5\n      60: aload         5\n      62: ldc           #40                 // String qa_retrieved_documents\n      64: aload         4",
+      "conclusion": "offset8取ChatClientRequest.prompt；11 getUserMessage；14 getText；17 SearchRequest.Builder.query覆盖既有query；40再次similaritySearch。仅保留filter/topK等配置，第一次query不会强制复用。"
+    },
+    "trigger": "同一请求中重写query和原始问题+患者资料包装Prompt不同，向量检索可能分别返回集合A与B；即使不重写，包装文本也可不同。",
+    "impact": "返回的references集合A并非保证为模型实际使用的集合B，无法证明答案来源与所列文献绑定。",
+    "not_claimed": [
+      "不声称A/B每次一定不同",
+      "未调用真实向量库或模型，不评判具体医疗建议对错",
+      "流式接口也受Advisor查询覆盖影响，但没有此同步references字段，不混淆两个问题"
+    ],
+    "minimum_suggestion": "只检索一次，并将同一文档集合用于Prompt上下文与references；或使用Advisor实际检索上下文构造引用；以文档ID建立可验证绑定。"
+  },
+  "source_snapshots": [
+    {
+      "file": "frontend/admin-web/src/views/knowflow/legacy/MedicalConsult.vue",
+      "sha256": "b92b2920afd0e8071eaa903e86c401760c9ec28ecb63b2529470fb15b2fdf196"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+      "sha256": "c65c7e663c66b00480e972f22581c5331892f16c8567bf224f5622e47e8adbd4"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/ruoyi/knowflow/KnowFlowExecution.java",
+      "sha256": "48a307116b802ef3412030ebd8715a738cb274460978be4782df72a8cfe863fd"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/ruoyi/knowflow/KnowFlowModuleConfiguration.java",
+      "sha256": "908c7f97264d8382f411ef853ae1f29b0523825c423c67a8cb65f2e01ccb6c95"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/agent/BaseAgent.java",
+      "sha256": "62c070005119fae31614b57dc172bda9c841b5c430869210810827127ae68a08"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/controller/ErpAiSessionController.java",
+      "sha256": "5f796d3947bc043f76b49a373a00cdc158be5e361aa098e84bd9cabcabb05877"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/mapper/ErpAiSessionMapper.java",
+      "sha256": "297bee2b3098b33e870be442823d03eb91c763c3412752ba95f9ddf6b152d8c9"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/service/ErpAiMessageService.java",
+      "sha256": "3f16061a1f65f3c18183d69f6c9170fe1e4093aea5a9d1ef27df76c53ff48fa2"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/service/ErpAiSessionService.java",
+      "sha256": "a11a585e75d9f7706626af91900b79f592fe2bcdcfc56e188ad9cf78f6f8881a"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/config/FinanceWebConfig.java",
+      "sha256": "eb6178d0608b1a097133123eca67822b8cfb61a7cddecd08561b2f909928dd36"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+      "sha256": "8b8fa8e380126b9c5ab01599bbaf6dccd135baf94e7f2fc767d4b31e44c52ede"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+      "sha256": "ea30d0bebadbc9a56e189b724e9d3dc83d13fe72a26eb84175c79f1830abf6f0"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/medical/controller/MedicalConsultController.java",
+      "sha256": "8d70b31017e492252e4a52731fdc2296e4f3dda17696c9950e7ffac125a6b5ec"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/medical/service/MedicalConsultService.java",
+      "sha256": "29dc1e2c0f8760ba55ed5e910e909658a09067df7a070ad005d72a8e96939c12"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+      "sha256": "8929988772883c5657c271ab159751673af4845094076d0fd12128d433860307"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/src/main/resources/application.yml",
+      "sha256": "b40dc1c801fd6636a34c7336d012d6eea7decc60cd1cdbd88504e1280d48645c"
+    },
+    {
+      "file": "frontend/admin-web/src/layout/components/AppMain.vue",
+      "sha256": "6b2cef0a313ff58313d6c46f2e4265dda39ac4ace8da9bcf260a9f0bcee1dbfe"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/routes.js",
+      "sha256": "39e603e6fc5da9bc985f22c84028b67fe66dc17d81bf58e08a4414ab87a94376"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+      "sha256": "f720c502f0d374e1c915ffb23905904f57c1b25de981196276d82611f7ddc82a"
+    }
+  ],
+  "validation": {
+    "evidence_path_and_line_errors": [],
+    "no_business_code_changes": true,
+    "no_external_calls": true
+  }
+}

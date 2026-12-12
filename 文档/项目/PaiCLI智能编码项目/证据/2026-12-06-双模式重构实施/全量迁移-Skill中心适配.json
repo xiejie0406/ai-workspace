@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-06",
+  "scope": "已批准双模式架构内，补齐新版Skill附件中心协议及工具参数登记；不加表、不改真实DB、不启动服务、不调用模型。",
+  "implementation": {
+    "read": "已登记SKILL.md、references/scripts/assets等安全相对文本、对应目录和根目录列表；offset/limit有界；不读取宿主Skill目录。",
+    "write": "只有references/*.md的个人referenceOverlay，默认追加且与原来源保留空行分隔；overwrite只替换个人补充，不改正文及原自带附件。",
+    "storage": "既有SKILL_CONFIG JSON的references（已登记自带附件）与referenceOverlay；TOOL_CALL.skillReferenceExecution保存同调用实际结果。",
+    "bounds": {
+      "singleWriteChars": 8000,
+      "singleFileUtf8Bytes": 65536,
+      "filesTotal": 64,
+      "allFilesUtf8Bytes": 524288,
+      "readLimitLines": 2000
+    },
+    "authorization": "普通proposal/approval/consume；任务、用户、目录、lease、fencing、任务version、参数哈希、资源指纹、策略与计划、rootFingerprint逐项绑定。端点仅使用消费call冻结参数。",
+    "fingerprint": "无附件兼容canonical {id,version,sha256}；有附件加referencesHash=canonical {references,referenceOverlay}摘要。skillsConfigs.resourceFingerprint和API返回fingerprint供Runner更新当前同名缓存。",
+    "idempotency": "事务锁目录和Skill；同call已有skillReferenceExecution时返回原实际结果，不重复append；真实接口失败不隐式重放工具。",
+    "receipt": "须先有中心实际执行记录；before/after指纹核对；原文精确匹配。大正文仅接受本task/call/owner/目录/SHA/size真实验证产物及精确既有卸载提示。",
+    "teamStatus": "仅补真实消费者发送的BLOCKED，保持依赖只由COMPLETED解锁、受阻不能整任务成功；不引入不存在的PARTIAL产品状态。",
+    "catalogue": "从实际core ToolRegistry仅导出getToolDefinitions得到18个inputSchema；保留所有中心capability/readOnly/approvalRequired，补新版grep分页、create_project.type、save_memory.scope等enum。"
+  },
+  "endpoints": {
+    "POST /paicli/runner/v1/skill-references/read": "Idempotency-Key + currentExecutionBinding",
+    "POST /paicli/runner/v1/skill-references/write": "Idempotency-Key + currentExecutionBinding",
+    "responseFields": [
+      "taskId",
+      "toolCallId",
+      "leaseId",
+      "fencingToken",
+      "version",
+      "name",
+      "file",
+      "text",
+      "fingerprint"
+    ],
+    "writeExtraFields": [
+      "sha256",
+      "size",
+      "referenceVersion"
+    ],
+    "versionMeaning": "TOOL_CALL冻结的当前任务许可版本，非Skill配置版本"
+  },
+  "checks": {
+    "initialOffline": "沙箱未读到已存在Boot4.0.6 BOM，未到编译，保留Skill中心适配-定向检查.log",
+    "initialOnline": "普通沙箱getsockopt权限拒绝，未到编译，保留Skill中心适配-依赖解析与定向检查.log",
+    "cachedCompile": "已有缓存检查生产72类编译通过；新策略测试PcJson包名误写导致测试编译失败已修，原日志Skill中心适配-已有缓存定向检查.log保留",
+    "rootDirectedBaseline": {
+      "log": "ruoyi-backend/ruoyi-paicli/target/全量迁移-中心最终定向.log",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "scope": "该轮6个H2/3个策略检查通过；此后新增scripts/assets与精确18工具检查，不能冒称最新全部通过"
+    },
+    "rootFullRegression": "主对话正在运行target/全量迁移-中心完整回归.log，最终结论由主对话整合，本文尚未填写通过数。",
+    "contracts": "verify-contracts.py --write与只读核对已通过；116操作者路由、95路径、33设备操作，引用及OpenAPI/JSON Schema有效。BLOCKED正例与无实际消费者PARTIAL反例核对。",
+    "independentReview": "core_extensions指出基底非md、读回执篡改和scripts/assets覆盖差异；均已补代码与定向反例，请其最终回读，不代替运行验收。",
+    "diffCheck": {
+      "exit": 0,
+      "stdout": ""
+    },
+    "catalogueFailureAndFix": "首次全量回归发现同步schema移除原中心additionalProperties=false，已恢复18工具未知字段拒绝约束；保留原stealToken负例，新增18工具硬限制精确断言；最终定向由主对话执行。"
+  },
+  "files": [
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcSkillReferences.java",
+      "sha256": "52856cbec3d30c6caf55a17d43c910d9ceac5da2a5ffdfd4260ee63fd22c4215"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+      "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcToolService.java",
+      "sha256": "0ddc2159251d256d2e3e33e3967ab0ccc88b17c2e7da852b5187a712c43cd7f0"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcToolPolicy.java",
+      "sha256": "9aaf4eae2a5fbd38278a9f98f645022e3c04bfeb4683c944db964e7974855716"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcToolCatalogue.java",
+      "sha256": "05dc4949cf9686c40ceae45e971b7c69f385c515a725b015e0e1a2d5a41fbc11"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerService.java",
+      "sha256": "150fbbe2b62bc70a603128a0f70c083ee6e0024ef13e1f0191a716811742b19a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcRunnerController.java",
+      "sha256": "cddd68d73d6b3c8915d3a187f672c8e157a7e1dd9b4a5cabe96878627883aa73"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/resources/paicli/tools-v1.json",
+      "sha256": "a37f5d84cac1d5ebbd9b698046f6beb1122f7361701bf1ea8fcff3fb8152f628"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcSkillReferencesPolicyTest.java",
+      "sha256": "91fad58f0b684fc0280e0ead24bf4c19d57774549298046984924bb0d4da3d69"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+      "sha256": "35f8239c586a214a5b6b5ec9c431189a80af07570dd8a8ef80d7616350540ba1"
+    },
+    {
+      "path": "contracts/paicli/runner-v1.openapi.yaml",
+      "sha256": "d55a4ada8bbc6f58e6a23af91c67099b40fc9d328a268ade2c67a16919a7c47c"
+    },
+    {
+      "path": "contracts/paicli/events-v1.schema.json",
+      "sha256": "16e0bd6a4eb5535a54e66fb2259ee2317fc21891359623699887b349df9c130d"
+    },
+    {
+      "path": "contracts/paicli/operator-v1.openapi.json",
+      "sha256": "e94ec3a0a7bebacdda2d19dde5b66ddfac9b549c394761df809cd04963652770"
+    },
+    {
+      "path": "contracts/paicli/verify-contracts.py",
+      "sha256": "ed41cb554ffceee6f4d21b22d5a66ee28fa3b5880a0de1ad89e05580a71aaf1b"
+    }
+  ],
+  "limitations": [
+    "本次仅本地代码、H2与契约检查；没有真实DB/模型/宿主/网页/安装运行切换证据。",
+    "新base附件需在中心配置登记；没有宿主文件回退。",
+    "正式评测保持暂停；本JSON不声明用户接受或完整产品发布。"
+  ]
+}

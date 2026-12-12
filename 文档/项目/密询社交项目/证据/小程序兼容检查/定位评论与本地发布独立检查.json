@@ -1,0 +1,57 @@
+{
+  "result": "当前定位/评论/明确本地发布差异独立代码及离线复核通过；真实UI仍由模块正文判定",
+  "frontendFiles": [
+    {
+      "path": "miniapp/mixun-mobile/pages/tabber/nearby/nearby.vue",
+      "sha256": "10141686b3eee9e6b916a4b44b537571c8cd890bea9ff14861c87dc7e2bd4525"
+    },
+    {
+      "path": "miniapp/mixun-mobile/components/nearby/list.vue",
+      "sha256": "577dd39f0144a3e769ec9a70663f289f52d9ec89ef811304394168ffcf4e3a15"
+    },
+    {
+      "path": "miniapp/mixun-mobile/pages/tabber/nearby/edit.vue",
+      "sha256": "56ef1a109abc3e97d7c496922fc527508010e6bbf3bd20ce039b36db70a5b48d"
+    },
+    {
+      "path": "miniapp/mixun-mobile/api/nearby.js",
+      "sha256": "731334943b8dd3d576eb9cac5536c8b0fcfa13f196e09ed187bd25e2399e7269"
+    }
+  ],
+  "backendPolicy": "LOCAL_DIRECT不调用供应商，不创建CheckResult审核通过，不影响资料/问答等其他审核",
+  "sampleScript": {
+    "path": "scripts/mixun/prepare_social_uat.py",
+    "sha256": "a5f2a43c3fd1074cd81ce5e43ed97a67902823361f52ba264f8a712cb5ce2ef2",
+    "fixtureCases": 3,
+    "realHttpOrDatabase": false,
+    "cases": [
+      "默认计划零API写",
+      "成功恰两条动态+一条评论、回读同ID，已有state重跑拒绝",
+      "第二写超时停止，保存pendingAction，重跑拒绝"
+    ]
+  },
+  "scope": "只读作者实现、纯mock样本脚本及真实Vue离线回归；未操作服务/浏览器/真实DB",
+  "backendReviewBoundary": "已核最终/save、/saveV3、/comment：保存false或评论计数/站内通知写失败抛受控异常；MixunTransactional绑定mixunTransactionManager且rollbackFor=Exception；缓存/粉丝提示仅提交后执行。32定向测试同次全过，其中发布7。未真实DB验证回滚/并发/所有原访问控制，不宣称全API审计。",
+  "finalBackendTests": {
+    "log": ".runtime/mixun-database-compat/local-publishing-pagination-final-test.log",
+    "completedAt": "2026-12-06T15:09:27+08:00",
+    "total": 32,
+    "failed": 0,
+    "publishingCases": 7,
+    "paginationCases": 3
+  },
+  "backendSourceHashes": [
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/NearbyTalkApi.java",
+      "sha256": "b53c0bc71a1f8a77c9e23428dd52e73babb82691eaeabf0687e08a609c199d96"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/integration/MixunNearbyPublishingPolicy.java",
+      "sha256": "2320ed4c1d499ee8fa4702bf669c07fe4660efe4d1f50f7fe0e62aec5e756719"
+    }
+  ],
+  "finalOrdinaryPublishSnapshot": "h5-ready-e507c9dd8f97",
+  "ordinaryPublishSourceSha256": "eb995763e9bb5079270e245b1822487afb6af13ceffb7aff5a47fa28e197d0cc",
+  "ordinaryPublishIndependentRerun": "node scripts/verify-nearby-publish.mjs exit0：零GPS、坐标省略/保留、空白拒绝、pending/success防双击、失败保留原文",
+  "ordinaryPublishLimit": "单击锁不等于服务端幂等；未知网络提交先按同marker只读核对，不能盲重发。真实UI待主。"
+}

@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-06",
+  "executed": false,
+  "requiresExplicitApproval": true,
+  "database": "medical-test-v1",
+  "host": "本机MySQL3306",
+  "existingDatabaseVerifiedMissing": true,
+  "structure": "源码推导的21业务表+1身份绑定表；不是原库备份，不恢复历史数据",
+  "platform": "现有ry-vue只新增医疗菜单、两名无角色患者测试账号，既有admin不改密码/角色",
+  "accounts": [
+    {
+      "username": "medical_uat_patient",
+      "nickname": "医疗验收患者甲",
+      "legacyId": 9000011,
+      "backendRoles": []
+    },
+    {
+      "username": "medical_uat_patient_b",
+      "nickname": "医疗验收患者乙",
+      "legacyId": 9000012,
+      "backendRoles": []
+    }
+  ],
+  "adminBinding": {
+    "platformUserId": 1,
+    "legacyId": 9000010,
+    "existingRoleChanged": false
+  },
+  "businessSamples": "仅后续页面/接口操作建立明确医疗验收前缀的合成记录；不发送短信/邮件、不真实支付",
+  "files": [
+    {
+      "path": "ruoyi-backend/ruoyi-medical/src/main/resources/db/manual/medical-development-schema.sql",
+      "sha256": "a167051539180dd22a029dcc17c39c6971628b2b646ff20f28cabb930f95b552"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-medical/src/main/resources/db/manual/medical-user-link.sql",
+      "sha256": "64d145314231ead398117f3f6af41c840c6366e605174b49c2f2bd3f81142e5d"
+    },
+    {
+      "path": "ruoyi-backend/sql/ruoyi-medical-menu.sql",
+      "sha256": "19a7c9a64e6c27e9bb4b56652d85b1a58ee031b7374269158c5e0bbb86ed1359"
+    }
+  ],
+  "stoppingConditions": [
+    "目标不是本机原名开发库",
+    "原名库已存在或发现未知数据",
+    "平台已有同名测试账号/医疗菜单",
+    "审阅后脚本哈希发生变化"
+  ],
+  "recovery": "每阶段记录新增对象；不自动DROP库/表，不自动删除账号，不覆盖原记录；清理需按样本清单另行明确"
+}

@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-06",
+  "scope": "九项缺口1/2/3/8及记忆资源版本契约，沿既定中心权威/Runner执行架构",
+  "productChanges": [
+    "纯问答装配EmptyReadOnlyMemoryStore，list空且所有变更抛错；保留真实中心API对所有记忆动作403拒绝。",
+    "Agent中心模式禁用Chrome显式提示的本地storeFact捷径；save_memory原模型工具→提案/审批/consume→HTTP正式写入许可链不变，本地模式保留原捷径。",
+    "HttpCentralMemoryStore分别请求project/global，规范化PERSONAL/PROJECT并核对当前lease owner/目录/scope，重复或错绑条目失败关闭。API列表显式返回ownerUserId/directoryContextId，排除冻结/删除/冲突/撤回导入状态。",
+    "中心显式注入automaticEnabled/sessionMemoryEnabled至Agent、Plan、Team现有与并行新建SubAgent，中心构造不读取宿主压缩.env/JVM开关；自动关闭跳过工具清理/会话预摘要/完整自动摘要，显式手动compact保留。",
+    "顶层version仅任务lease，verify/delete以memoryVersion承载冻结arguments.version并由API精确比对后CAS资源；clear不覆盖任务version。",
+    "runner /memory机器契约按list/write/proposeAutomatic/verify/delete/clear分支声明，保留textOnly403与许可/冻结参数规则。"
+  ],
+  "protection": "在已有迁移工作区增量修改；不修改禁写的NativeContextAssembler/PcCommandService/PcConnectionService及文档正文，不运行真实模型/服务/数据库，不执行Git写操作。NativeControlExecutor无需改动，memoryVersion转换收口在HttpCentralMemoryStore。",
+  "checks": [
+    {
+      "command": "python contracts/paicli/verify-contracts.py",
+      "result": "passed",
+      "details": {
+        "operatorRoutes": 116,
+        "operatorPaths": 95,
+        "sourceControllers": 13,
+        "runnerOperations": 33,
+        "referencesValid": true,
+        "businessVerified": false
+      }
+    },
+    {
+      "command": "主对话统一Maven core/runner/API定向",
+      "result": "delegated-not-claimed",
+      "details": "主对话第一轮真实core反例发现Chrome guard精确替换未命中；已在方法入口补guard，原反例保持，等待统一复验。"
+    },
+    {
+      "command": "本代理Maven/真实DB/模型",
+      "result": "not-run",
+      "details": "遵守共享target串行约定；API真实H2+HTTP桥回归由主对话编写和执行。"
+    }
+  ],
+  "plannedTests": [
+    "AutoCompactionManagerTest",
+    "EmptyReadOnlyMemoryStoreTest",
+    "AgentMemoryHintTest",
+    "HttpCentralMemoryStoreTest",
+    "NativeTextOnlyTest",
+    "主对话PcCenterPersistenceTest真实API/Runner记忆跨层回归"
+  ],
+  "limitations": [
+    "源码/静态与离线测试不能证明运行版已更新或真实用户联机/页面验收通过。",
+    "先前Skill/API实施自查不作为本轮独立复核；网页/容量独立复核单列。"
+  ],
+  "files": [
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+      "sha256": "aa74804678f80245aded317c89e69509f829f1c63545a0369cd05161281ea8ad"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+      "sha256": "0f85f390e8034e70d765296200dfdc15a3dc71a1d6eeb6e387621922b519b95b"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/SubAgent.java",
+      "sha256": "35c054c8514dec91cd241f6a4d4029d2592c8328b2886f0eda5d9c896bee7b27"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+      "sha256": "d4926d66d64160e17edc3690af6ca5684a7f43d13a994c19a156c84db0bf2781"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/AutoCompactionManager.java",
+      "sha256": "e50e6fc64c5e257871803b6aeadc31009e2effe966a98efb1eda6089b3d3d004"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/EmptyReadOnlyMemoryStore.java",
+      "sha256": "52cee734d99749234d5687eec0c534e4e95517c893930df3e45c16b411f0530b"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+      "sha256": "076309ae6117f9b3cdf911c8d1f2b3e426d35477d11e3c2325db0786785e0e7b"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+      "sha256": "3f728c9ed1c57712ad4eaea44e1d605570b9cbac08a2d117d556087776b73c2d"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+      "sha256": "b0df7e6c918e7dc3b468cb6a1eec5a949c112cca0b885cb5aecde61f2a5ed42b"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/test/java/com/paicli/agent/AgentMemoryHintTest.java",
+      "sha256": "8eb358d6335ab2c4c16a0d275853ecef450ae7c136aec10d5e6f8a607ad48ec1"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/test/java/com/paicli/memory/AutoCompactionManagerTest.java",
+      "sha256": "4ced70769f973d1c52e0ed5d6a0c8aea233e7bb9b78b2d86998cc19654b75cb0"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/test/java/com/paicli/memory/EmptyReadOnlyMemoryStoreTest.java",
+      "sha256": "ad1bded8b258cadf3abc0c7b38e273045b8619d8361c2783ef9cb426f88c30a6"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/HttpCentralMemoryStoreTest.java",
+      "sha256": "da2442a06a5703e6fac425c1618805968e9aa1dcff9800146a89f801f8c3ac4d"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/NativeTextOnlyTest.java",
+      "sha256": "1e6dafb5da238d83f997e6507d87d5bf001a5d2bdcd3524be86c1099875fa7d1"
+    },
+    {
+      "path": "contracts/paicli/runner-v1.openapi.yaml",
+      "sha256": "e2b6c82dc8b47caf6eecf4affe8957cf5529d42e4c04459c6b63f254b23bd031"
+    },
+    {
+      "path": "contracts/paicli/verify-contracts.py",
+      "sha256": "7cf2bced888c6570317a592e6a3322a38e9bcaf08aee13b1e98066c7e3e71efe"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/NativeExecutionTest.java",
+      "sha256": "3cbf9e456c5231880ba687af8a04fc7a2a97b3c443ba27154b527eda1a5301dd",
+      "purpose": "旧NativeExecutionTest伪memory响应误用putArray返回数组本身，修为真实API对象{entries:[]}；不放宽产品协议"
+    }
+  ]
+}

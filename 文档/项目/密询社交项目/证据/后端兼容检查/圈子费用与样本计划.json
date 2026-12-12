@@ -1,0 +1,71 @@
+{
+  "scope": "只读费用/在线口径调查与新脚本准备；无真实SQL/API/WS/浏览器/服务操作，脚本仅纯mock自查",
+  "script": "scripts/mixun/prepare_circle_uat.py",
+  "scriptSha256": "3f55276adcf2d391448bcd6830c829367c6337534424d1e9683a08baf85e8652",
+  "actorUid": "4364",
+  "circleId": "66713",
+  "messages": [
+    {
+      "msgId": "MXUAT-CIRCLE66713-01-text",
+      "msgType": 1,
+      "quoteMsgId": null,
+      "expectedCostPoints": 0
+    },
+    {
+      "msgId": "MXUAT-CIRCLE66713-01-image",
+      "msgType": 2,
+      "quoteMsgId": null,
+      "expectedCostPoints": 0
+    },
+    {
+      "msgId": "MXUAT-CIRCLE66713-01-quote",
+      "msgType": 1,
+      "quoteMsgId": "MXUAT-CIRCLE66713-01-image",
+      "expectedCostPoints": 0
+    }
+  ],
+  "totalExpectedCostPoints": 0,
+  "likeExpectedCostPoints": 0,
+  "likePreparation": "脚本不点赞；root A真实UI点赞B某条，不能自己赞/重复赞，>=1才符合高赞列表条件",
+  "feeEvidence": [
+    "ChatMessageService:circleChat=4，cost初始化0，仅1私聊或3附近远方改cost，4无钱包调用",
+    "完整旧circleChat分支555–568有可选islocaluser==0扣1；原ZIP/当前UI仅chatType3才传该flag，普通chatType4及本脚本未传，故本批旧路径也为0。不能称旧圈子无条件免费。",
+    "ChatMsgApi.likeMsg只点赞记录与likeNum，无钱包调用，拒绝自己/重复"
+  ],
+  "sourceHashes": {
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/chat/websocket/ChatMessageService.java": "68060148c495984478d22165464631b264cb3f48e556d12f3dedd61d2f0104ff",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/ChatMsgApi.java": "9e68a1b4c1d9f50b60ac1a1a44504cc329449d07067c90275d62ee89fdb70330",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/chat/websocket/MixunSocketHandler.java": "56285ac5028c53a036fc5ca8861879a318ae1216ac3047ec6e34458efb063e28",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/ChatCircleApi.java": "bc7467dcbb115e54d011cea14d014f1ad3682f99b4513bcd7465e3cf21e07566"
+  },
+  "onlineBoundary": "circleOnlineUser=圈内UID集合 ∩ 旧mixun-api:chat_circle:online:alluser map的1；原TokenInterceptor按HTTP访问续30分钟，当前未见注册；WS用netty-chat:userList:online ZSET更新/移除，不能混同两口径或直写online凑数",
+  "preconditions": [
+    "root先复核费用/源码哈希/本机localhost3306ry-vue",
+    "B普通会话已存在且服务端me归属4364，不登录/轮换token",
+    "66713 DB归B且status0；B无并发UI/资金操作",
+    "指定已核对A本地上传PNG/JPG URL；默认计划可缺但执行拒绝缺URL",
+    "同批3个稳定msgId及幂等request均无旧记录；任何state存在拒绝重入"
+  ],
+  "realExecutionOnlyByRoot": [
+    "readonly前后快照钱包四类余额/未实名/流水计数必须不变",
+    "先原子pending标记再真实inOut与WS，25秒有界等待业务ACK+本人receipt后发deliveryACK",
+    "逐msgId核DB归属/类型/引用/contentSHA与业务ACK ID",
+    "超时不重发，保留pendingAction，关闭本脚本WS并真实退出本脚本圈；退出未知保留状态",
+    "不发SQL INSERT/UPDATE，不改认证/余额/online，不制造likeNum"
+  ],
+  "selfCheck": {
+    "fixture": "证据/后端兼容检查/圈子样本脚本自查.py",
+    "cases": 3,
+    "results": [
+      "默认计划0API/WS写",
+      "成功恰3WS消息、真实协议模拟ACK/逐ID回读、进出圈各1次",
+      "第2条超时停止、状态保留、重入拒绝；不盲重发"
+    ],
+    "realServicesUsed": false
+  },
+  "independenceBoundary": "ChatMessageService为本人此前参与适配，费用依据同时核原reference业务分支；该作者自查不代替root/其他执行者独立审脚本与聊天模块",
+  "businessAcceptance": "未执行；脚本准备样本不等于图片/引用/高赞UI通过",
+  "feeBoundary": "本次固定普通circleChat、无islocaluser flag的3消息各0；新WS实际circle无该可选分支，保留来源差异不擅自恢复不可信客户端收费标志或猜定位计费。",
+  "sourceCorrection": "早先只读旧580后存消息段误称整个旧圈子无扣费，已补读555–568及原ZIP两发送handler并明确更正，结论仅本次payload。",
+  "cleanupBoundary": "WS关闭/真实退出未确认即明确cleanup-unconfirmed错误，不exit0伪成功；server me后快照变化在首写前拒绝"
+}

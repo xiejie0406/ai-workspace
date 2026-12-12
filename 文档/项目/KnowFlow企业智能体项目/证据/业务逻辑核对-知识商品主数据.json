@@ -1,0 +1,895 @@
+{
+  "审查日期": "2026-12-06",
+  "范围": "模块2知识库/文档/问答/质量、模块3商品导入/治理、模块4客户/通用主数据",
+  "方法": "来源PRD/技术方案/接口文档→前端调用→API→Controller→Service→SQL/状态/权限；与保全来源方法对照；只读静态审查",
+  "执行边界": {
+    "业务代码修改": false,
+    "Maven或服务启动": false,
+    "真实数据库模型网络调用": false,
+    "浏览器业务验收": false
+  },
+  "共同前提": "相关knowflow能力已显式启用、既有数据库及表已配置且请求通过若依模块访问权限；本轮未运行证明这些环境前提",
+  "判定限制": "不是业务验收通过报告；源码路径可达不代表真实数据已复现；条件化/Mock/TODO独列；大型文件只覆盖明确列出的流程。",
+  "汇总": {
+    "缺陷数": 16,
+    "知识": 6,
+    "商品": 8,
+    "客户主数据": 2,
+    "迁移新增": "知识-3；身份/分权缺口为来源已有且迁入后未补齐"
+  },
+  "模块": [
+    {
+      "模块": "知识库、文档、问答与质量",
+      "核心流程覆盖": [
+        {
+          "流程": "知识库创建/列表/文档详情",
+          "链路": "KnowledgeBases/KnowledgeBaseDetail→knowflow.js→KnowFlowController→DatabaseService→kf_kb/kf_document",
+          "结论": "已核对数据库分支；缺资源授权"
+        },
+        {
+          "流程": "上传/URL/重试/重建",
+          "链路": "KnowledgeBaseDetail→upload API→DatabaseService→文件系统/PG/VectorStore",
+          "结论": "md/txt入库有处理，失败提示与恢复存在问题；URL/重试/重建未发现实际工作队列执行"
+        },
+        {
+          "流程": "分段编辑和停用",
+          "链路": "Controller分段API→DatabaseService→kf_chunk",
+          "结论": "SQL修改存在，未同步向量"
+        },
+        {
+          "流程": "会话问答/引用",
+          "链路": "KnowledgeChat→ask→数据库/向量/ChatModel→引用",
+          "结论": "静态核对拒答、检索过滤、日志及会话边界；未调用模型"
+        },
+        {
+          "流程": "日志和质量闭环",
+          "链路": "QaLogs→日志/quality API→继承MockDataService",
+          "结论": "仍主要内存原型，不能当PG质量闭环已完成"
+        }
+      ],
+      "问题": [
+        {
+          "编号": "知识-1",
+          "严重性": "P1",
+          "标题": "知识库、会话和引用未按当前用户做资源授权",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/controller/KnowFlowController.java",
+              "行": 40
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 463
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 529
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 650
+            }
+          ],
+          "触发样本": "具有knowflow:access的用户B指定用户A的kbId或sessionId，调用会话消息查询/ask。",
+          "预期依据": "技术方案/15-权限设计.md:11、19-32要求授权知识库范围及后端过滤。",
+          "实际路径": "Controller仅模块级权限；列表/消息/引用按传入ID查询，ask接受已有sessionId，SQL不校验当前用户、会话所属知识库；创建会话不填user_id。",
+          "业务影响": "不同用户可读写同一会话并读取无权知识库内容；审计无法归属。",
+          "建议": "统一资源级授权与若依身份，在查询/写入处验证知识库及会话归属。",
+          "来源判断": "原有资源授权缺口；迁入若依后仅补模块级门禁，未补齐来源权限设计",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "知识-2",
+          "严重性": "P1",
+          "标题": "上传kbId可越出批准的文件目录",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 343
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 1073
+            }
+          ],
+          "触发样本": "multipart上传非空md文件，kbId传..\\..\\其他目录。",
+          "预期依据": "文档入库技术方案要求文件属于有效知识库；服务器上传目录应限制在批准根内。",
+          "实际路径": "kbId只校验非空，直接拼入Path并createDirectories/copy；先落盘再写文档记录，之后SQL失败不能撤回已写文件。",
+          "业务影响": "可在进程可写范围创建目录及文件；文件名仍经过清洗并加时间戳，不是任意完整文件名覆盖。",
+          "建议": "先校验有效且有权知识库，使用服务端ID目录，规范化并校验根边界；失败清理文件。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "知识-3",
+          "严重性": "P1",
+          "标题": "迁移后知识库PG写入没有专属事务管理器绑定",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 331
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 529
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/ruoyi/knowflow/KnowFlowModuleConfiguration.java",
+              "行": 18
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+              "行": 1
+            }
+          ],
+          "触发样本": "启用知识库PG后，uploadDocument或ask已执行第一条PG写入，后续步骤抛异常。",
+          "预期依据": "来源ErpMybatisPlusConfig.java:48-49、96-100将默认@Primary transactionManager绑定PG；多条业务写入应保持原事务边界。",
+          "实际路径": "新配置只声明knowflowKnowledgeDataSource与knowflowKnowledgeJdbcTemplate，无对应manager；方法仍用无qualifier的@Transactional。ERP另有erpTransactionManager；平台及其他模块也有manager候选。实际默认选择取决于启用模块，可能歧义或绑定其他连接，无法保证这些PG写入回滚。",
+          "业务影响": "文档/分段、会话/消息/问答日志可能部分提交；不能据此断言固定使用MASTER。",
+          "建议": "声明PG专属manager并显式绑定这些方法，做故障回滚定向验证。",
+          "来源判断": "迁移引入",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "未启应用例上下文/数据库；默认manager最终选择未运行确认，缺少PG绑定是已核实事实"
+        },
+        {
+          "编号": "知识-4",
+          "严重性": "P1",
+          "标题": "编辑和停用分段不会同步召回向量",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 539
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 573
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 593
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 607
+            }
+          ],
+          "触发样本": "已向量化分段内容为旧答案；编辑成新内容或停用，再问能召回旧向量的问题。",
+          "预期依据": "技术方案/04-分段与向量化.md:78停用不参与召回；知识库平台/2-交互设计.md:475-476编辑重新向量化。",
+          "实际路径": "编辑/开关只更新PG分段表；向量查询仅按source及kb_id过滤，buildCitations直接使用向量文本，未查enabled或版本。",
+          "业务影响": "禁用或已纠正知识仍可被引用作为答案依据。",
+          "建议": "分段变更同步向量并考虑失败恢复；召回阶段校验有效状态/版本。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "知识-5",
+          "严重性": "P2",
+          "标题": "入库失败仍显示已完成入库",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 365
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 381
+            },
+            {
+              "文件": "frontend/admin-web/src/views/knowflow/pages/KnowledgeBaseDetail.vue",
+              "行": 526
+            }
+          ],
+          "触发样本": "上传不支持的格式，或入库向量化失败但接口正常返回status=failed文档。",
+          "预期依据": "技术方案/03-文档入库流程.md:76-80向量成功后ready，失败应展示失败及重试。",
+          "实际路径": "后端返回failed对象而非HTTP失败；前端Promise完成后无条件显示“文档已完成入库处理”。",
+          "业务影响": "用户误以为文档可供检索，失败恢复入口也与真实状态脱节。",
+          "建议": "依据各文档状态汇总成功/失败，明确失败原因及可执行重试。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "知识-6",
+          "严重性": "P2",
+          "标题": "无命中问答日志未标记missed",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 549
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+              "行": 680
+            }
+          ],
+          "触发样本": "有效知识库没有相关召回分段时发问。",
+          "预期依据": "技术方案/07-RAG 问答接口.md:75-82要求无命中answer_quality=missed；09-质量闭环.md:22-27据此产生质量线索。",
+          "实际路径": "答案正确拒答，但insertQaLog固定写unknown与low，没有按无命中分支记录missed。",
+          "业务影响": "未命中统计和质量闭环无法可靠识别该问答。",
+          "建议": "将检索结果/拒答状态显式传入日志质量字段，保留可追踪关联。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        }
+      ],
+      "已知原有缺口": [
+        "KnowFlowMockDataService明示Phase1内存实现，日志/质量任务列表及写入仍是内存，不能将此称迁移遗漏。",
+        "KnowledgeChat反馈提示后续写入日志，尚未持久化。",
+        "URL记录、retry/reindex进度推进未连接实际worker；页面重试/重建有演示操作，不能认定恢复链已完成。",
+        "非md/txt文档自动解析为明确失败/后续接入，未在本轮补功能。"
+      ],
+      "待确认业务决定": [
+        "若依角色如何映射来源知识库read/upload/manage/audit及原kf_user身份。",
+        "知识库业务目标阶段：是否本轮要求补齐原型日志、反馈、质量任务及重试。",
+        "PG故障恢复与向量跨存储一致性方案；启用候选事务管理器的实际运行选择待定向确认。"
+      ]
+    },
+    {
+      "模块": "商品导入与治理",
+      "核心流程覆盖": [
+        {
+          "流程": "创建任务/上传/解析/映射",
+          "链路": "ErpAiAssistant/ItemImportWorkbench→erpProductAssistant→ProductAssistantController/Service→task/file/row/mapping",
+          "结论": "核对10MB守卫、映射/行归属校验、多文件及失败恢复"
+        },
+        {
+          "流程": "校验/去重/确认/入库",
+          "链路": "页面步骤→validate/confirm/import→ProductAssistantService→product/row/audit/vector",
+          "结论": "校验存在；人工确认可绕过，更新审计快照错误"
+        },
+        {
+          "流程": "AI建议确认执行/撤销",
+          "链路": "商品聊天→ProductChatService→AiActionService→updateRow/mapping",
+          "结论": "AI不能直接import是有效边界；嵌套协议和批量撤销存在缺陷"
+        },
+        {
+          "流程": "变更申请/审核/发布/版本",
+          "链路": "ProductGovernance→GovernanceController/Service→change_request/product/version",
+          "结论": "状态前置检查存在，但无发布版本冲突保护，角色分权不足"
+        },
+        {
+          "流程": "合并/质量/后台解析任务",
+          "链路": "治理Service相关分支",
+          "结论": "已读合并影响提示；库存不自动迁移/BOM人工处理为源码明示，不能据此断言迁移漏功能"
+        }
+      ],
+      "问题": [
+        {
+          "编号": "商品-1",
+          "严重性": "P1",
+          "标题": "导入接口允许跳过人工确认",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1542
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1557
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/controller/ProductAssistantController.java",
+              "行": 360
+            }
+          ],
+          "触发样本": "任务校验无错误进入validated，直接POST该任务/import，不调用confirm。",
+          "预期依据": "01-商品助手/PRD（主）.md:232-233、284-293及接口文档要求校验→人工确认→入库。",
+          "实际路径": "importTask同时接受confirmed和validated；正常页面虽然先confirm，但API可直接写正式商品。",
+          "业务影响": "用户确认边界可绕过，未确认数据进入正式库。",
+          "建议": "入库只接受有效确认态，并与确认版本/内容绑定。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "商品-2",
+          "严重性": "P2",
+          "标题": "解析失败记录随抛异常一起回滚",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1325
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1365
+            }
+          ],
+          "触发样本": "上传无法解析的CSV/Excel导致parse或后续validate抛异常。",
+          "预期依据": "01-商品助手/第三阶段任务.md:153-159、171要求保留文件和失败原因供重试。",
+          "实际路径": "同一erpTransactionManager事务中插入文件/失败日志，catch写parse_failed后重新抛RuntimeException；这些记录随事务回滚，先写磁盘文件仍存在。",
+          "业务影响": "页面失去可重试的失败记录、失败原因，磁盘可能留孤立文件。",
+          "建议": "将失败记录持久化与回滚业务写入分清，失败后清理/关联文件。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "商品-3",
+          "严重性": "P1",
+          "标题": "同任务多文件上传会覆盖此前解析结果",
+          "位置": [
+            {
+              "文件": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+              "行": 1787
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1357
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1613
+            }
+          ],
+          "触发样本": "在导入页面同一任务一次选择A.csv和B.csv，A、B均含有效且不同商品行。",
+          "预期依据": "商品PRD多文件/解析草稿应保留用户已选择的待确认数据；页面逐文件显示成功，不能静默丢弃已解析文件行。",
+          "实际路径": "页面循环上传同一个taskId；每次replaceParsedData按taskId删除全部映射、行、错误及去重决策，再插入当前文件数据。",
+          "业务影响": "A显示上传成功但只剩B可确认导入；已有人工映射/去重决定也可能丢失。",
+          "建议": "按fileId管理解析数据，或明确单文件替换并在替换前要求确认。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "商品-4",
+          "严重性": "P2",
+          "标题": "更新导入审计的before快照已被原地修改",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1587
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 1598
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 2939
+            }
+          ],
+          "触发样本": "导入一行已匹配现有商品，修改其名称/价格，查看导入审计。",
+          "预期依据": "商品PRD:16及第三阶段任务:198-212要求修改可追溯，具有修改前后值。",
+          "实际路径": "product与before引用同一个既有实体；fillProduct先修改对象，writeAudit随后序列化before与product。",
+          "业务影响": "更新前值丢失，前后审计相同或均为新值，追溯不可信。",
+          "建议": "修改前保存独立不可变快照，写审计时使用该快照。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "商品-5",
+          "严重性": "P1",
+          "标题": "AI行更新动作的changes嵌套字段未应用",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductChatService.java",
+              "行": 68
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAiActionService.java",
+              "行": 208
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAiActionService.java",
+              "行": 215
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+              "行": 2880
+            }
+          ],
+          "触发样本": "按内置AI提示产生update_row载荷{rowId:1,changes:{productName:\"新名称\"}}，人工确认执行。",
+          "预期依据": "ProductChatService内置工具协议:68-69明确changes嵌套；人工确认动作应按协议修改目标行。",
+          "实际路径": "动作把整个payload/每个r直接传给updateRow；applyRowPatch只处理顶层产品字段，忽略rowId和changes；动作仍记录成功。",
+          "业务影响": "用户看到执行成功但商品行未按AI建议改变，后续导入仍用旧值。",
+          "建议": "在动作适配层按既定协议展开changes并校验目标行，执行后核对受影响字段。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "商品-6",
+          "严重性": "P2",
+          "标题": "批量行更新的撤销没有恢复原值",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAiActionService.java",
+              "行": 215
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAiActionService.java",
+              "行": 326
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAiActionService.java",
+              "行": 145
+            }
+          ],
+          "触发样本": "执行可实际生效的顶层字段batch_update_row，再点击撤销。",
+          "预期依据": "商品第三阶段任务:187-196及动作撤销语义要求恢复已确认动作前状态。",
+          "实际路径": "批量执行不保存逐行before；撤销读取当前行作为orig，再把当前值写回，最终动作标记reverted。",
+          "业务影响": "状态显示已撤销，业务字段仍是执行后的值。",
+          "建议": "执行前持久化各行快照；撤销验证版本并恢复真实before。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "商品-7",
+          "严重性": "P1",
+          "标题": "变更申请发布会覆盖另一已发布申请的独立修改",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductGovernanceService.java",
+              "行": 186
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductGovernanceService.java",
+              "行": 264
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductGovernanceService.java",
+              "行": 861
+            }
+          ],
+          "触发样本": "同一原商品同时建申请A改名称、B改价格；两者审批；先发布A再发布B。",
+          "预期依据": "商品PRD:16、63、75要求人工审核范围内的可追溯修改；B审核仅改价格不应回退A名称。",
+          "实际路径": "创建申请保存完整before+patch得到after；发布时将整个afterJson应用于当前实体，不核验版本或仅使用changedFields。",
+          "业务影响": "后发布申请把其他已生效字段恢复旧值，造成审批之外的数据丢失。",
+          "建议": "发布前核验基础版本/冲突并仅应用经审核字段，冲突回人工处理。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "商品-8",
+          "严重性": "P1",
+          "标题": "商品审批/发布缺少角色分权且操作人来自客户端",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/controller/ProductGovernanceController.java",
+              "行": 24
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductGovernanceService.java",
+              "行": 232
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductGovernanceService.java",
+              "行": 264
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/controller/ProductAssistantController.java",
+              "行": 298
+            }
+          ],
+          "触发样本": "仅有模块访问权限的审计只读用户直接调用approve/publish；body伪造approverId/publisherId或动作userId。",
+          "预期依据": "01-商品助手/第三阶段任务.md:176-196规定审计只读、主管处理高风险及关键动作角色校验；198-212审计要真实操作人。",
+          "实际路径": "Controller统一knowflow:access；审批/发布无对应角色权限；Service直接读取body身份，动作执行也读client userId。",
+          "业务影响": "读者能执行关键写操作，审批/操作记录可冒名。",
+          "建议": "对关键操作使用若依细粒度权限，审计身份只取服务端当前主体。",
+          "来源判断": "原有分权/身份缺口；若依迁入仅补模块门禁，未补来源角色矩阵",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        }
+      ],
+      "已知原有缺口": [
+        "高风险动作无CAS/乐观锁的并发结果未运行复现，保留为定向验证项，不当已证实重复入库。",
+        "商品向量更新异常被捕获，业务与向量跨连接一致性/修复机制未运行验证。",
+        "合并影响说明明确库存不自动搬移、BOM需人工核对、报价需确认，属于产品策略待确认。"
+      ],
+      "待确认业务决定": [
+        "哪些直接商品CRUD可以跳过申请审核；主管/资料员/审计员权限在若依的具体配置。",
+        "多文件是追加语义还是替换语义；替换如保留需明确覆盖确认。",
+        "商品合并对库存、BOM、历史报价的正式引用与回退策略。"
+      ]
+    },
+    {
+      "模块": "客户与通用主数据",
+      "核心流程覆盖": [
+        {
+          "流程": "客户列表/新建/详情/修改/禁用",
+          "链路": "CustomerMasterData→erpCustomer→CustomerController/Service→erp_customer",
+          "结论": "基本链已接API；服务写入使用erpTransactionManager；禁用后新报价拦截交报价组核对"
+        },
+        {
+          "流程": "联系人维护/报价档案/历史报价",
+          "链路": "客户详情→contact/profile/history API→CustomerService→contact/profile/quote",
+          "结论": "保存/删除联系人有customerId归属校验；缺档案懒建竞争风险"
+        },
+        {
+          "流程": "通用主数据CRUD",
+          "链路": "erpMasterData.js→MasterDataController→MasterDataService→硬白名单业务表",
+          "结论": "表/列硬白名单与参数绑定存在；新增返回记录有并发问题；未证明所有页面已消费该API"
+        },
+        {
+          "流程": "供应商页面",
+          "链路": "SupplierMasterData的seedRows/ref及saveRow",
+          "结论": "页面仍本地数组新增/修改/停用，刷新恢复种子，不是后端CRUD完成；原有原型范围，单列缺口"
+        },
+        {
+          "流程": "制造基础资料",
+          "链路": "ManufacturingMasterData页面入口/字段与主数据资源定义",
+          "结论": "仅核对入口和部分字段，BOM/工艺业务由生产组审读，不扩称本轮完整覆盖"
+        }
+      ],
+      "问题": [
+        {
+          "编号": "主数据-1",
+          "严重性": "P2",
+          "标题": "通用新增通过全表最新记录返回结果，并发可返回他人记录",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/masterdata/service/MasterDataService.java",
+              "行": 49
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/masterdata/service/MasterDataService.java",
+              "行": 89
+            }
+          ],
+          "触发样本": "两个已授权请求并发POST同一domain/resource；A插入完成，B插入完成，随后A执行latest。",
+          "预期依据": "通用create接口应返回本请求创建的记录；API约定及创建动作ID对应关系。",
+          "实际路径": "INSERT未取GeneratedKey，随后SELECT全表ORDER BY id DESC LIMIT1；无请求关联。",
+          "业务影响": "返回ID/内容可能属于B。当前已审页面未证明使用此返回ID创建关联，影响不扩写为已发生串单。",
+          "建议": "获取本次insert生成主键并按该ID返回。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        },
+        {
+          "编号": "主数据-2",
+          "严重性": "P2",
+          "标题": "客户读取接口懒建默认档案，缺档案时并发读取可失败",
+          "位置": [
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/customer/service/CustomerService.java",
+              "行": 43
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/customer/service/CustomerService.java",
+              "行": 222
+            },
+            {
+              "文件": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-quote-assistant-schema.sql",
+              "行": 47
+            }
+          ],
+          "触发样本": "现有客户缺少quote_profile（历史/外部导入记录）；两个列表或详情GET同时读到无档案。",
+          "预期依据": "02-报价助手/PRD（主）.md:193客户默认档案供读取/带入；读取需可重复，唯一customer_id不可竞争失败。",
+          "实际路径": "quoteProfile查空后直接insert；GET链不在专属事务内，也没有唯一冲突后重读；DDL唯一customer_id，第二请求会抛重复键。",
+          "业务影响": "合法客户列表/详情在首次并发访问时失败；GET还隐式落库默认业务值。",
+          "建议": "迁移时显式补齐档案或使用幂等初始化并处理唯一竞争；明确默认值创建时机。",
+          "来源判断": "原有",
+          "置信度": "高（代码路径可达）",
+          "验证限制": "只读静态核对；未执行接口、数据库或并发复现"
+        }
+      ],
+      "已知原有缺口": [
+        "SupplierMasterData.vue:144、194、256-283使用种子数组及本地保存，未发现调用erpMasterData；不能以API存在推断此页已持久化。",
+        "制造基础资料完整生产业务规则由另一组负责；本轮仅查对应通用资源定义。"
+      ],
+      "待确认业务决定": [
+        "erp_md_customer与正式erp_customer是否有意分开，哪个是各销售场景权威来源。",
+        "联系人primaryContact是否必须唯一；现可多个主联系人，未找到唯一业务依据，暂不判缺陷。",
+        "客户禁用应阻止哪些新增单据/保留哪些历史修改，由报价组核对实际调用。",
+        "主数据允许的数量、税率、状态及删除引用策略缺统一明确规格，未凭字段名称判断数据错误。"
+      ]
+    }
+  ],
+  "来源方法对照": {
+    "语义或原文相同": [
+      "getChatSessions",
+      "saveUploadFile",
+      "retryDocument",
+      "updateChunk",
+      "setChunkEnabled",
+      "uploadAndParse",
+      "importTask",
+      "replaceParsedData",
+      "writeAudit",
+      "publishChangeRequest",
+      "approveChangeRequest",
+      "doBatchUpdateRow",
+      "revertBatchUpdateRow",
+      "doUpdateRow"
+    ],
+    "全文相同": [
+      "CustomerService.java",
+      "MasterDataService.java"
+    ],
+    "限制": "不是全部源码逐方法逻辑等价认证；配置迁移变化单独记录。"
+  },
+  "审读文件": [
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/README.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "a146a12db4f658ef9f8b68fd55d3ee0268e6502e030c8a86fb0590644f6c3ccc"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/技术方案/03-文档入库流程.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "5de96c85abcd220a03a1a1625b47192d3225d13e6423f8be5889fc5c8a805576"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/技术方案/04-分段与向量化.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "5c1a9d6dc8bd9acee334df75078bd71a738fadcd64145e7be80234be0f61bd75"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/技术方案/07-RAG 问答接口.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "4325f0a05c6845d9c35d05ad36385ee084e27acacf4f4e5da9bc5e5b6ae5dddd"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/技术方案/08-引用溯源.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "19ee10567484e23257cd1c83583acc8ee0cf3a425e50084eacb0aeca8056135f"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/技术方案/09-质量闭环.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "366402dd9643256ac6702a454087b11af3074d7cc748136071208f6fefedfff9"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/技术方案/15-权限设计.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "226c99e4721207d7d87cd1523fa9e6891ff9ae1bc4351a37dcd23867b1bc48d8"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/知识库平台/1-开发路线图.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "52ed88c5d59322b8a8da5456a5f33748a9bd01c67e05071eba098f5471d898c7"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/知识库平台/2-交互设计.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "c4ced13bf4e0c56fbf59d2d1a744884f9407c6130fecb7ea03137d0080c4d4ba"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/01-商品助手/PRD（主）.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "c3048dd02c370863fa5c09a1724457e434a306bea8cacc02c2397a54b8b97865"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/01-商品助手/第三阶段任务.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "d2196b118719c576dbf557293d94eacaf2454d8e14d76693b06174ee20577ce8"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/接口文档/AI商品助手接口文档.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "2ec250bbe9064d8f694e8127fb5f4f14d6e3badd6bb5270693f8ace6f7b90f5a"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/总览/PRD 一（详细版·主）.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "f02e3a2ab9fdb208f90097e73f83fdea417b9bec9ec022c21de4561b227b7271"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/docs/02-报价助手/PRD（主）.md",
+      "审读范围": "对应模块流程/约束章节；长PRD及交互文档为相关章节与关键词定位，不是整份产品全部审查",
+      "sha256": "d3fae1aba8911342f1202d1285a719014be543bb1af3c4c7c9ec12a5f7c1a848"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/controller/KnowFlowController.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "af2dffe2cceb0d4f2a255e2542c270b94d66760b63b3b2ee8dd22375ebbc3b5e"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "ea30d0bebadbc9a56e189b724e9d3dc83d13fe72a26eb84175c79f1830abf6f0"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowMockDataService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "2ebaad41e59e1740100132cf4d8af78a4d1bdef19e99b8fbfbc0e095aef47361"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/controller/ProductAssistantController.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "22cfd3880fd7cb8dec4debcb163ebedeb5cbf60d6bf5295d0821b768faab9f3c"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/controller/ProductGovernanceController.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "e9b5c48b37bdc1a320e54d57479c5c74b70f0487f13eddf993504144346c40e8"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "db3ae086567c59449ab28d73950dc00114145d9ed213b34e55bc57dad2c498b2"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductGovernanceService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "b0d88f56699ce38b2bf88c1f4145e330a94dc89cb8370d62c32e59c086750e39"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAiActionService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "0bd38f70c489f24ee33c2416938285bae99a3be8072e2c53edab7098bd89ea2c"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductChatService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "31ea23d713e30848479cab9351c2af6b24760f6b080c081f218a716cd04efef4"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/entity/Product.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "c17cc5c691058600b8ff1bfb92120603bbba8fb4ecfb679324785bb55bf3cc49"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/entity/ProductChangeRequest.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "9002cfc581ed215b3a40d083562ea94e15beba9ca432d08dd9cbfa59e2f2a0b6"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/mapper/ProductMapper.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "24bb4d9737fd40e6ba633fc7d9c0ac106f887c49e60933ce188577dcaf0d55b1"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/customer/controller/CustomerController.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "7f7cb187af4c1314de3f7447c0ffdf403a71464a4c6a88ff5ffc3b305c2ea85f"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/customer/service/CustomerService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "befb70b4fe170e854f4cf0a92682ffd093923928525d9342fd30f1d73f1e04cc"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/masterdata/controller/MasterDataController.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "dfe0f1d301062e7ad9e3f5843c20a18f609ad47891d67e4f75157c63e2269859"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/masterdata/service/MasterDataService.java",
+      "审读范围": "Controller/客户/通用主数据完整主要方法；大型Service仅上述问题和覆盖表所列流程/辅助方法，未声称全文件每分支审读",
+      "sha256": "8e620c5e1d0dfa76fab4b9948fb500e329af65ae2eb176e89d6707117f22d63a"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/ruoyi/knowflow/KnowFlowModuleConfiguration.java",
+      "审读范围": "全文事务/数据源Bean",
+      "sha256": "908c7f97264d8382f411ef853ae1f29b0523825c423c67a8cb65f2e01ccb6c95"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+      "审读范围": "数据源与事务Bean全文",
+      "sha256": "8b8fa8e380126b9c5ab01599bbaf6dccd135baf94e7f2fc767d4b31e44c52ede"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/resources/knowflow-schema.sql",
+      "审读范围": "相关模块表、索引、唯一约束和字段，不是执行SQL",
+      "sha256": "f8b2c6cf910f684e81619ede5597d563271fc5e9f211e53c50e8fad26047ef18"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-core-schema.sql",
+      "审读范围": "相关模块表、索引、唯一约束和字段，不是执行SQL",
+      "sha256": "2f4fbf13bddeb4ce77de1e7222acc6d6033b7a57510371325cf791cc7ceb3e8f"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-product-assistant-schema.sql",
+      "审读范围": "相关模块表、索引、唯一约束和字段，不是执行SQL",
+      "sha256": "a278a845a1a5b7994483a330d37c31ab87a118584e46fb92ec179be63697582f"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-quote-assistant-schema.sql",
+      "审读范围": "相关模块表、索引、唯一约束和字段，不是执行SQL",
+      "sha256": "6a4fd11a59a5205a3539504d0a550cd093d96d6b4800991f9e3cd5da75746473"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/KnowledgeBaseDetail.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "306b07dcc3ef13d2694b85c60eb6d5c60da2f4da26f04140976fd35928e9cec1"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/KnowledgeChat.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "a1387261e00b05e948f901e6ce4f1f8f3d909e93e088d0e5894fd533e86e57ac"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/QaLogs.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "927f42be83c1cc4b60584f1c01c940e2a0d10bb64d5a7b2d37e92deac94ce2f6"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "f720c502f0d374e1c915ffb23905904f57c1b25de981196276d82611f7ddc82a"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/ProductGovernance.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "d224527af95aa2a9e990cf3c6fcd3113618338d942f96294aca5a8b9134032b5"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/CustomerMasterData.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "6c603524402ed0fe489b2ceefede5b67fb554032c4cca8b3c148870d12a9970c"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/SupplierMasterData.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "36c9fc6f4cfe3302cafd43d9a9d6e81e52007d59c3eb11893178a9396f19031a"
+    },
+    {
+      "文件": "frontend/admin-web/src/views/knowflow/pages/ManufacturingMasterData.vue",
+      "审读范围": "对应模板入口、方法、API载荷；大型页面相关区段，非完整UI验收",
+      "sha256": "873d81554f1eaec45f214e6f4383a8763b8878ce00c377e0b1047a28998563f3"
+    },
+    {
+      "文件": "frontend/admin-web/src/api/knowflow/knowflow.js",
+      "审读范围": "相关API方法与请求/响应封装",
+      "sha256": "03e190613610a05a6cb9c79f84d5430ba63bd635f879b42668aaa0364b5682e6"
+    },
+    {
+      "文件": "frontend/admin-web/src/api/knowflow/erpProductAssistant.js",
+      "审读范围": "相关API方法与请求/响应封装",
+      "sha256": "3f199a578de77732356596fa02223b0b1158161b17756b61fef8544e61293279"
+    },
+    {
+      "文件": "frontend/admin-web/src/api/knowflow/erpCustomer.js",
+      "审读范围": "相关API方法与请求/响应封装",
+      "sha256": "105bb5e88844fd0b560cfc959bf9da21fc2dbc8553f9992835f9ed8d61d883ea"
+    },
+    {
+      "文件": "frontend/admin-web/src/api/knowflow/erpMasterData.js",
+      "审读范围": "相关API方法与请求/响应封装",
+      "sha256": "d8118c950e9cdec8047a4c600d8d8ac4c342b17f5f4e50f730714803bc4d2e0f"
+    },
+    {
+      "文件": "frontend/admin-web/src/components/knowflow/business/ItemImportWorkbench.vue",
+      "审读范围": "导入步骤、确认和事件绑定相关段",
+      "sha256": "b5b5ac7f0d0d36e6c81e86f595180b5decf04b4b3d7ed28046120c1b45a40b83"
+    },
+    {
+      "文件": "ruoyi-backend/ruoyi-system/src/main/java/com/ruoyi/system/secret/ManagedSecretTransactionConfiguration.java",
+      "审读范围": "事务Bean全文；其他模块manager仅搜索候选，不作默认选择结论",
+      "sha256": "7faf20c48419808dafd48313847a534b983b5ffe173856b0dd395a7ce5845902"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/service/KnowFlowDatabaseService.java",
+      "审读范围": "对应缺陷方法与数据源Bean对照；CustomerService/MasterDataService全文与活跃源相同",
+      "sha256": "9d4b9a3039aa6deb7c60502fcb54985bcdf55e30f1e28bc4b5acfa0c8170a959"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/config/ErpMybatisPlusConfig.java",
+      "审读范围": "对应缺陷方法与数据源Bean对照；CustomerService/MasterDataService全文与活跃源相同",
+      "sha256": "8929988772883c5657c271ab159751673af4845094076d0fd12128d433860307"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAssistantService.java",
+      "审读范围": "对应缺陷方法与数据源Bean对照；CustomerService/MasterDataService全文与活跃源相同",
+      "sha256": "74ce292faceebff9ac7c75830fdc3f110ed4cb9bf4b7e66e50666e01d69ae323"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductGovernanceService.java",
+      "审读范围": "对应缺陷方法与数据源Bean对照；CustomerService/MasterDataService全文与活跃源相同",
+      "sha256": "bb8d8414aea970ff55dd8204ba07093cca706d8906e3f39799b52cbe66dff51c"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/product/service/ProductAiActionService.java",
+      "审读范围": "对应缺陷方法与数据源Bean对照；CustomerService/MasterDataService全文与活跃源相同",
+      "sha256": "7a8ba5619f46de87d2d9fbd40c5297f03f359db26f155e59897d8ddc592ec22e"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/customer/service/CustomerService.java",
+      "审读范围": "对应缺陷方法与数据源Bean对照；CustomerService/MasterDataService全文与活跃源相同",
+      "sha256": "7d148fffcfe90624a0762d1b0f1dc25df87621ba16ae71d298d2f443a84a9910"
+    },
+    {
+      "文件": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/masterdata/service/MasterDataService.java",
+      "审读范围": "对应缺陷方法与数据源Bean对照；CustomerService/MasterDataService全文与活跃源相同",
+      "sha256": "5d28d0e24308c955c82769ddf045f27adf72a47eea858099d784c863b26216b2"
+    }
+  ]
+}

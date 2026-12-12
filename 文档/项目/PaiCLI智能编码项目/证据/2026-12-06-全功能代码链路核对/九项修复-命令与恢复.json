@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-06",
+  "scope": "原9项缺口第5/6项：center /resume、/mcp trust、/skill trust；授权的对应契约测试",
+  "state": "实现及新增测试已落盘；等待主对话统一Maven编译与运行结果",
+  "implementation": [
+    {
+      "capability": "/resume",
+      "chain": "CenterCli → existing Gateway.command → PcCommandController/PcCommandService → 本人同目录原SESSION → resumeSession → CLI切换后续submit/events原ID",
+      "rules": [
+        "无参仅列本人当前目录最多100条候选；交互选择带冻结version",
+        "显式ID不创建新会话、不复制账本；恢复后下一turn仍写原SESSION",
+        "源和目标活动任务均拒绝；只读/冻结/损坏模式/模型/非法游标拒绝；其他owner/目录拒绝",
+        "网页托管由PcTerminalClientGateway服务端只允许绑定session；客户端另做防御校验",
+        "HttpGateway保留固定模型限制，未增加可代理任意HTTP路径的接口"
+      ]
+    },
+    {
+      "capability": "trust",
+      "chain": "CLI简单trust → 中心预览 → 交互明确确认并提交hash+version → 中心原MCP action TRUST / 新trustSkill → 保存和审计",
+      "rules": [
+        "管理权限、owner和目录；名称歧义要求精确ID",
+        "one-shot必须显式hash/version；简单preview不批准，失败preview不重发",
+        "MCP exact configHash/version、Skill正文SHA/version；变更拒绝；幂等键绑定原参数",
+        "Skill仍使用登记中心正文，重验references结构；不读取Runner用户Skill目录，不扩大工具权限",
+        "批准不自动启动MCP或加载Skill，生命周期继续原许可链"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "resumeCommandKeepsOriginalSessionAndLedgerAndRejectsUnsafeTargets",
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+      "status": "新增，尚未由本Agent运行"
+    },
+    {
+      "name": "hostedResumeIsDecidedByServerAndNeverSwitchesBoundSession",
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+      "status": "新增，尚未由本Agent运行"
+    },
+    {
+      "name": "trustCommandsRequireExactHashVersionAndPersistRealApprovals",
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+      "status": "新增，尚未由本Agent运行"
+    },
+    {
+      "name": "resumeSwitchesNextSubmissionToOriginalIdAndNeverCreatesOrCopiesSession",
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/test/java/com/paicli/cli/CenterCliTest.java",
+      "status": "新增，尚未由本Agent运行"
+    },
+    {
+      "name": "oneShotTrustPreviewOrFailedPreviewNeverApprovesImplicitly",
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/test/java/com/paicli/cli/CenterCliTest.java",
+      "status": "新增，尚未由本Agent运行"
+    }
+  ],
+  "validation": {
+    "performed": [
+      "静态核对入口/许可/状态保存/回传消费者",
+      "回读新增代码和JSON证据；保留用户及其他Agent修改"
+    ],
+    "not_performed": [
+      "Maven由主对话统一运行，本Agent未并发构建",
+      "真实模型、DB服务、浏览器、MCP进程/网络、部署/Git写均未执行"
+    ],
+    "runtime_claim": "不据实现或测试文件存在宣称业务通过"
+  },
+  "evidence": [
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+      "line": 10,
+      "method_or_anchor": "private Map<String,Object> resume",
+      "sha256": "82cde7942aa7ef688c1df898532de4af9eca938bff99662a1432b2da3b55aa2c"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+      "line": 32,
+      "method_or_anchor": "private Map<String,Object> trustConnection",
+      "sha256": "82cde7942aa7ef688c1df898532de4af9eca938bff99662a1432b2da3b55aa2c"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcTerminalClientGateway.java",
+      "line": 30,
+      "method_or_anchor": "if(name.equals(\"resume\"))",
+      "sha256": "576412d98d2c81938c3471e51d76506c5ec1980452ad072677987f269e49b57c"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+      "line": 14,
+      "method_or_anchor": "public Map<String,Object> trustSkill",
+      "sha256": "92279d2a289ff264292e3d154ebbd665bedf6807334ffdc14ae52d094874aef9"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/CenterCli.java",
+      "line": 307,
+      "method_or_anchor": "result.data().get(\"resumeChoices\")",
+      "sha256": "d242361572720c67980e26190c4fdc486ebba33cf88e1b0f255ca0e9ab30de4f"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/CenterCli.java",
+      "line": 314,
+      "method_or_anchor": "result.data().get(\"trustConfirmationRequired\")",
+      "sha256": "d242361572720c67980e26190c4fdc486ebba33cf88e1b0f255ca0e9ab30de4f"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCenterCommandGateway.java",
+      "line": 150,
+      "method_or_anchor": "value.path(\"data\").path(\"resumeSession\")",
+      "sha256": "d91ff803631b77817ec5bee67495b6537d1d12a2220ae1faf0c36e3ff749fda5"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+      "line": 788,
+      "method_or_anchor": "void resumeCommandKeepsOriginalSessionAndLedgerAndRejectsUnsafeTargets",
+      "sha256": "4471d06f2f579f92612e7d1453846035d6c7547effd18fba5e1f92adbbd38968"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+      "line": 819,
+      "method_or_anchor": "void hostedResumeIsDecidedByServerAndNeverSwitchesBoundSession",
+      "sha256": "4471d06f2f579f92612e7d1453846035d6c7547effd18fba5e1f92adbbd38968"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+      "line": 830,
+      "method_or_anchor": "void trustCommandsRequireExactHashVersionAndPersistRealApprovals",
+      "sha256": "4471d06f2f579f92612e7d1453846035d6c7547effd18fba5e1f92adbbd38968"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/test/java/com/paicli/cli/CenterCliTest.java",
+      "line": 171,
+      "method_or_anchor": "void resumeSwitchesNextSubmissionToOriginalIdAndNeverCreatesOrCopiesSession",
+      "sha256": "7ec39f86d4e3f1927816f80582375582fd974eeb70477c890eb42a58879296c5"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/test/java/com/paicli/cli/CenterCliTest.java",
+      "line": 179,
+      "method_or_anchor": "void oneShotTrustPreviewOrFailedPreviewNeverApprovesImplicitly",
+      "sha256": "7ec39f86d4e3f1927816f80582375582fd974eeb70477c890eb42a58879296c5"
+    }
+  ],
+  "interfaces": "复用CenterCommandGateway现有command结果Map协议，无新增SPI抽象方法；新增trustSkill仅PcConnectionService本地Service方法",
+  "limitations": [
+    "独立local入口门禁仍存在，本项不解除本地装配边界",
+    "当前明确只恢复同目录且无活动任务的ACTIVE本人会话；网页终端不能跨绑定session"
+  ]
+}

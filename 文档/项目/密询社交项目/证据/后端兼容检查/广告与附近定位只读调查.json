@@ -1,0 +1,64 @@
+{
+  "mode": "只读源码调查，未删源码、未改数据库、未调用供应商",
+  "ad": {
+    "activeRoutes": [
+      "POST /mixun/api/ad/adList",
+      "POST /mixun/api/ad/adFeedback",
+      "POST /mixun/api/ad/adClick",
+      "POST /mixun/api/ad/adConnect"
+    ],
+    "external": [
+      "adList需ad-enabled与ad-base-url，向matching_ad发送uid/app_id/ad_location",
+      "adConnect同guard，向ad_user发送uid/ad_id/name/phone/create_time"
+    ],
+    "eventGap": "adFeedback与adClick未使用广告启用flag，仍写本地PENDING事件；无Kafka连接、未发现事件外发worker",
+    "clickDeviceMetadata": [
+      "appid",
+      "userAgent",
+      "platType",
+      "oaid",
+      "androidId",
+      "mac",
+      "imei",
+      "smid",
+      "ch",
+      "pkg",
+      "ver",
+      "ip",
+      "deviceId",
+      "deviceType",
+      "brand",
+      "model",
+      "IP解析地区"
+    ],
+    "rewardFinding": "未找到激励广告奖励资金枚举或观看成功入账端点；仅能判定所检索Java主源无这条链，不能推论前端无广告SDK",
+    "dedicatedDormantModel": "UserAd/IAdService/AdServiceImpl/AdMapper对应w_user_ad，AdApi虽注入但未调用，无需为了停广告造表/清旧数据",
+    "minimalStopPlan": [
+      "前端关闭广告展示/点击/反馈/联系入口",
+      "后端四接口统一明确已移除，不造空广告成功；可保留兼容拒绝以防旧客户端",
+      "删除广告专属DTO/模型/服务前再检查所有引用；共享事件facade仅移除两个广告方法/两个topic，保留注册登录充值等渠道业务",
+      "正常商品、邀请收益、签到、用户奖励、公告字典和内容审核的广告敏感分类不是此广告服务，禁止混删"
+    ],
+    "databaseRequired": false,
+    "historyPolicy": "保留旧表和已有事件；不批量删除，不更改历史账本"
+  },
+  "location": {
+    "ordinaryFeed": "nearbyTalkListV2及nearbyTalkListForward调用getPageV3；经纬度均非null时SQL ST_Distance_Sphere<=15000米；任一缺失走不限制距离分页分支",
+    "visibility": "两分支均仍有deleted、本人/粉丝/圈/会员/指定用户可见性判断，不以无定位跳过权限",
+    "mapProvider": "该分页只依赖MySQL空间距离表达式，不调用地图SDK；经纬度本身仍由客户端可信来源提供",
+    "verse": "当前模块与原app Java/XML/YAML未找到/verse实现，不能认定已迁入可用定位服务",
+    "location_squre501": "生产备份有此表但当前与原app Java/XML/YAML无引用命中；不从表名推造房间算法",
+    "nearbyChat": "NearbyRoomLocator仅接口无@Bean实现；ChatMessageService按Redis已上报经纬度+locator推本地房间，不信前端islocaluser；未配置明确拒绝",
+    "additionalObservedRisk": "NearbyTalkApi多个列表仍对nullable profile.icon直接startsWith；此次仅读不扩大钱包修复范围，后续命中空头像样本可能失败"
+  },
+  "sourceSha256": {
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/AdApi.java": "e97d0322eb267302a125f84860e80fe492678372b8b5aaf89ea730fb87f1915b",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/service/kafka/ChannelKafkaSendFacadeService.java": "e9ab8a3486bfe0e10d6fb2eebfc935902794b875b90275420ef6e934fa4d52bf",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/util/kafka/KafkaSender.java": "f644403053fcc93e7ef0b353dd49674dd7a4adb8f25674b143fb4c06ec746298",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/common/constant/FundSource.java": "b2aeed188e065405b1d2f76a8e984eef2764f3d904dd85e3d4d765a94c269b1a",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/NearbyTalkApi.java": "22fd8177f8c0a4032d70744f9ac7e42e97fa4b887e0871e94064d23473c9ef1d",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/service/business/impl/NearbyTalkServiceImpl.java": "cfdcc4f8d97af7a8bd59d71bd4cbc7dbabe90317179e9c9c2288e6a64bbb668a",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/chat/websocket/NearbyRoomLocator.java": "d0b55521cd666d6d925dd7f9798a9735d267b6a147d3c0756e3c288e530ca3f7",
+    "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/chat/websocket/ChatMessageService.java": "68060148c495984478d22165464631b264cb3f48e556d12f3dedd61d2f0104ff"
+  }
+}

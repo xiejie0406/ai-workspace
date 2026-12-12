@@ -1,0 +1,107 @@
+{
+  "time": "2026-12-06T12:38:17.682294+08:00",
+  "database": "medical-test-v1",
+  "scope": "主对话真实H5提交记录的只读SQL核对；非本agent页面验收，不写入记录",
+  "query": "SELECT IFNULL(CAST(`id` AS CHAR),\"<NULL>\"),IFNULL(CAST(`name` AS CHAR),\"<NULL>\"),IFNULL(CAST(`phone` AS CHAR),\"<NULL>\"),IFNULL(CAST(`time` AS CHAR),\"<NULL>\"),IFNULL(CAST(`address` AS CHAR),\"<NULL>\"),IFNULL(CAST(`crowd_category` AS CHAR),\"<NULL>\"),IFNULL(CAST(`id_card` AS CHAR),\"<NULL>\"),IFNULL(CAST(`time_period` AS CHAR),\"<NULL>\"),IFNULL(CAST(`de_address` AS CHAR),\"<NULL>\"),IFNULL(CAST(`hospital` AS CHAR),\"<NULL>\"),IFNULL(CAST(`user_id` AS CHAR),\"<NULL>\"),IFNULL(CAST(`cancel` AS CHAR),\"<NULL>\") FROM xinguan WHERE user_id=9000011 AND name='医疗验收甲' AND id_card='UAT-A-0001' ORDER BY id DESC",
+  "matchedRows": 1,
+  "actualRecords": [
+    {
+      "id": "4",
+      "name": "医疗验收甲",
+      "phone": "00000000002",
+      "time": "2026-12-08",
+      "address": "合成验收地区",
+      "crowd_category": "其他人员",
+      "id_card": "UAT-A-0001",
+      "time_period": "12:15-14:00",
+      "de_address": "合成验收地址，不是真实住址",
+      "hospital": "南方医科大学第五附属医院",
+      "user_id": "9000011",
+      "cancel": "0"
+    }
+  ],
+  "checks": [
+    {
+      "field": "name",
+      "expected": "医疗验收甲",
+      "actual": "医疗验收甲",
+      "passed": true
+    },
+    {
+      "field": "phone",
+      "expected": "00000000002",
+      "actual": "00000000002",
+      "passed": true
+    },
+    {
+      "field": "time",
+      "expected": "2026-12-08",
+      "actual": "2026-12-08",
+      "passed": true
+    },
+    {
+      "field": "address",
+      "expected": "合成验收地区",
+      "actual": "合成验收地区",
+      "passed": true
+    },
+    {
+      "field": "crowd_category",
+      "expected": "其他人员",
+      "actual": "其他人员",
+      "passed": true
+    },
+    {
+      "field": "id_card",
+      "expected": "UAT-A-0001",
+      "actual": "UAT-A-0001",
+      "passed": true
+    },
+    {
+      "field": "time_period",
+      "expected": "12:15-14:00",
+      "actual": "12:15-14:00",
+      "passed": true
+    },
+    {
+      "field": "de_address",
+      "expected": "合成验收地址，不是真实住址",
+      "actual": "合成验收地址，不是真实住址",
+      "passed": true,
+      "expectedSource": "root原始Cua .fill('合成验收地址，不是真实住址')，不是按数据库输出反推"
+    },
+    {
+      "field": "user_id",
+      "expected": "9000011",
+      "actual": "9000011",
+      "passed": true
+    },
+    {
+      "field": "week derived from date (not persisted column)",
+      "expected": "星期二",
+      "actual": "星期二",
+      "passed": true
+    }
+  ],
+  "businessWrites": 0,
+  "weekNote": "xinguan表无week列；星期按预约日期独立计算，不宣称服务端持久化该字段",
+  "expectedCorrection": {
+    "field": "de_address",
+    "previousSummaryExpected": "合成验收地址不是真实住址",
+    "previousActual": "合成验收地址，不是真实住址",
+    "previousPassed": false,
+    "correctExpected": "合成验收地址，不是真实住址",
+    "reason": "主对话摘要遗漏中文逗号；不是程序修改输入。以先于提交的实际Cua填表命令为独立预期来源。",
+    "independentInputSource": "root实际Cua填表命令 .fill('合成验收地址，不是真实住址')",
+    "rootScreenshotReadback": "疫苗模块截图11原输入及13/14回读均含同一中文逗号，主对话已逐张回读；本agent未复核这些截图，不替代root页面验收。",
+    "databaseWrites": 0
+  },
+  "summary": {
+    "checks": 10,
+    "passed": 10,
+    "persistedFields": 9,
+    "persistedFieldsPassed": 9,
+    "derivedDisplayChecks": 1,
+    "scope": "9个持久字段精确比对通过，另1项星期为日期独立推算通过；共10/10核对，不是10个持久字段，也不替代UI业务验收。"
+  }
+}

@@ -3611,14 +3611,19 @@ step 输入同时记录完整前驱结果与实际注入的 500 字符 preview �
 
 ### 47.2 必须保留的失败与能力边界
 
-当前产品在首审或重审 IOException 时可能保留结果并标为 COMPLETED，三次
-worker/reviewer 后仍被拒绝也可能标为 COMPLETED。观察事件单列 `ERROR`、
-`REJECTED`、`REVIEW_ERROR_RETAINED`、`RETRIES_EXHAUSTED_RETAINED`，不把这些状态
-翻译成 `APPROVED`。本轮没有修复这些原分支，也没有因此改评分；它们仍是后续
-产品修复与 E2 独立判定需要处理的已知边界。
+早期执行记录里，首审或重审调用出错、三次审查都拒绝时，步骤可能标为
+`COMPLETED`。当前 `/team` 在这些情况下保留执行者的产出，将步骤标为 `FAILED`，
+依赖步骤跳过。观察记录保留 `REVIEW_ERROR_RETAINED`（审查出错）和
+`RETRIES_EXHAUSTED_RETAINED`（重试用完）以区分原因。
 
-SubAgent 预算收尾虽然返回 `AgentMessage.RESULT`，仍显式标为 `PARTIAL`，并记录
-真实 finalization 分支。这里仍是每个 activation 的原生预算，不是整题宿主预算。
+Worker 最终回复中，`blocked` 表示执行者报告缺少必要条件。该步记录
+`BLOCKED / WORKER_BLOCKED`，没有审查调用。缺少有效交付状态时记录
+`FAILED / INVALID_WORKER_REPORT`，两种情况的依赖步骤都以 `BLOCKED_DEPENDENCY`
+跳过。角色调用记录模型原始回复的指纹，步骤记录保留的结果正文的指纹；
+重做时核对的仍是上次实际模型回复。
+
+执行者因预算用完而收尾时返回 `AgentMessage.Type.PARTIAL`，角色调用记为
+`PARTIAL`，步骤结束原因记为 `WORKER_PARTIAL`，不再送审。这里仍是每个 activation 的原生预算，不是整题宿主预算。
 `CompactionScopeUnsupported` 在 Session Memory 已启用或完整摘要阈值命中前，
 保守标记潜在的未归属摘要调用；不声称确实发生了该调用。
 `HistoryCompacted` 只表示实际重建了历史，原 user index 随即标为不再可靠。
@@ -3680,3 +3685,16 @@ E2 仍缺宿主真实 request/response 与逐事件 ACK、actor/system epoch、�
 保留副本。不能把上一版容器预检算成本次 jar 的容器验证。本轮没有重跑 F3 Docker
 预检、没有真实 API 调用、没有 E2 宿主证据/正式计分。后续付费测试仍须先取得
 第 45 节合成数据外发授权，并重新绑定实际 Candidate、runner 与 fixture digest。
+
+
+## 2026-10-10 宿主中转离线更新
+
+D5 浏览器和 E3/E4 九轮会话已补齐宿主中转、原生工具观测和压缩证据代码。184 项针对性测试中 183 项通过、1 项可选样例跳过；8 个原生正确/错误控制结果符合预期。完整生产环境尚未验证，不能把原型改名或提升为正式 suite。
+
+最新私有题集、归档、逐文件校验与用量校准离线请求已保存，见 [保存说明](DATASET-SAVE-2026-10-10.md) 和 [完成记录](HOST-RELAY-OFFLINE-2026-10-10.md)。真实服务端用量校准与 Docker 启动继续等待用户确认，整套状态和发布资格不变。
+
+## 2026-10-10 真实用量校准与 Docker 更新
+
+后续按用户授权完成 `deepseek-flash` 单次校准：服务端输入 86,474、输出 14,559、缓存输入 86,272 Token。GLM-5.3 暂停；此前旧 DeepSeek 模型名不匹配和 GLM 401 的记录保留，没有自动重试、没有生成完整双模型凭证。新 jar 的 8 个真实 Docker Worker / 8 次独立容器验题全部符合预期，仍是固定响应对照。E4 摘要提示词被旧指纹检查误拒绝的问题已修复，篡改提示词仍被拒绝。
+
+针对性回归 61 项全过；题集、构建包、逐调用记录、原始中转帧和全部失败日志保存在新的私有运行目录，旧题集未覆盖。168 次正式评测未启动，正式分数和发布资格不变。详细路径、摘要和验收范围见 [真实校准与 Docker 验证记录](LIVE-CALIBRATION-DOCKER-2026-10-10.md)。

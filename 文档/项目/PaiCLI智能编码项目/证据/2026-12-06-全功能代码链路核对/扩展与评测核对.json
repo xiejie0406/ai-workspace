@@ -1,0 +1,1048 @@
+{
+  "schemaVersion": 1,
+  "reviewDate": "2026-12-06",
+  "type": "只读源码调用链核对，非运行验收",
+  "scope": [
+    "原功能12、15–19",
+    "原功能23快照",
+    "原功能29 BetterHarness",
+    "原功能30 Judge",
+    "原功能31 AgentBench",
+    "原功能32配置/打包/资料/独立配套插件"
+  ],
+  "constraints": [
+    "未改产品代码或正文",
+    "未运行模型/DB/CDP/真实MCP/正式Eval",
+    "不以单测通过或注册类存在推断业务完成"
+  ],
+  "commonEntryBoundary": [
+    {
+      "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+      "line": 218,
+      "needle": "Main::runStandalone",
+      "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+      "line": 226,
+      "needle": "private static int runStandalone",
+      "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+      "line": 232,
+      "needle": "private static void runNative",
+      "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/LocalCodingSession.java",
+      "line": 33,
+      "needle": "class LocalCodingSession",
+      "sha256": "2d5c492e4827f1c28d14ef14374325a86bebf1be54c7d0e57265c0cc717c638c"
+    }
+  ],
+  "frontendEvidence": [
+    {
+      "file": "frontend/admin-web/src/views/paicli/connections/index.vue",
+      "line": 8,
+      "needle": "actMcp"
+    },
+    {
+      "file": "frontend/admin-web/src/views/paicli/knowledge/index.vue",
+      "line": 1,
+      "needle": ""
+    },
+    {
+      "file": "frontend/admin-web/src/views/paicli/audit/index.vue",
+      "line": 1,
+      "needle": ""
+    }
+  ],
+  "items": [
+    {
+      "id": "16.1",
+      "domain": "MCP配置/工具执行",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/mcp/McpServerManager.java",
+        "line": 100,
+        "needle": "startAll",
+        "sha256": "219b1e1e7015db580d85a0d95310492ae11deeccff2b212c6e568b3e4c834f22"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/McpServerManager.java",
+        "line": 118,
+        "needle": "startAll",
+        "sha256": "50cc0a49aa251d495d7b4843892360fd9a2665c27bd3be71e9b5dc7304d39455"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "Main /mcp → McpServerManager → McpClient → ToolRegistry 动态工具",
+      "center": "PcConnectionController 配置/操作→PcConnectionService 归属、定义版本与hash批准→冻结控制任务→NativeControlExecutor 显式配置装配→ManagedMcpTransport/Grant 每次调用中心消费与回执→CONNECTION_RESULT 投影 MCP_CONFIG；编码任务仅attach已启动且版本匹配连接",
+      "limitations": "STDIO要求已验证沙箱；HTTP使用受控传输；没有借宿主配置/环境密钥回退。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 361,
+          "needle": "startConnection(",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/ManagedMcpTransport.java",
+          "line": 11,
+          "needle": "class ManagedMcpTransport",
+          "sha256": "1ccfe77a707bb908f23b6bb987166a514d29f9297d6fdaa0a2220f1c45924136"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/ManagedMcpGrant.java",
+          "line": 12,
+          "needle": "class ManagedMcpGrant",
+          "sha256": "6469986758248f4d9f1a9ba46f2b5a87d8808be756c02709f6a5f3ec86ac379b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 34,
+          "needle": "trustedHash",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerService.java",
+          "line": 82,
+          "needle": "connectionResult(",
+          "sha256": "150fbbe2b62bc70a603128a0f70c083ee6e0024ef13e1f0191a716811742b19a"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcConnectionController.java",
+          "line": 16,
+          "needle": "class PcConnectionController",
+          "sha256": "f1607a16b30422d33e86dfb6437d05d7d51f1ad640a28642cdcd725890881249"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/mcp",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "17.1",
+      "domain": "MCP资源/提示及参数",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/mcp/McpClient.java",
+        "line": 120,
+        "needle": "listResources",
+        "sha256": "8fcb504b4c6aa3c5f699e5ebf9710baaebfdf359be5a285193789f6d49e07072"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/McpClient.java",
+        "line": 247,
+        "needle": "getPrompt(",
+        "sha256": "d56224bf34735a508c4ab104720c6fbd25e89a460c95ea05a189f924d16e0706"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生资源@mention→manager读资源；原上游提示主要列元数据",
+      "center": "网页连接详情 read→PcConnectionService.mcpRead 校验READY、hash、已登记reference与提示参数→MCP_READ_RESOURCE/MCP_READ_PROMPT→client read/getPrompt→结果投影；NativeMentionExpander把@资源走中心工具消费。",
+      "limitations": "订阅资源仅原/目标McpClient库API，原上游无主入口调用，不能判迁移漏接；目标提示获取是中心新增受控能力。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 171,
+          "needle": "mcpRead(",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 48,
+          "needle": "MCP_READ_PROMPT",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeMentionExpander.java",
+          "line": 15,
+          "needle": "class NativeMentionExpander",
+          "sha256": "e8e18d53ab7c30bf765084d594c4270c1513a33de4e6760d68fba28d241002d1"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/McpClient.java",
+          "line": 170,
+          "needle": "subscribeResource",
+          "sha256": "d56224bf34735a508c4ab104720c6fbd25e89a460c95ea05a189f924d16e0706"
+        },
+        {
+          "file": "参考项目/paicli-main/src/main/java/com/paicli/mcp/McpClient.java",
+          "line": 161,
+          "needle": "subscribeResource",
+          "sha256": "8fcb504b4c6aa3c5f699e5ebf9710baaebfdf359be5a285193789f6d49e07072"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcConnectionController.java",
+          "line": 16,
+          "needle": "class PcConnectionController",
+          "sha256": "f1607a16b30422d33e86dfb6437d05d7d51f1ad640a28642cdcd725890881249"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/mcp",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "17.2",
+      "domain": "MCP通知与重启",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/mcp/McpServerManager.java",
+        "line": 576,
+        "needle": "onServerDied",
+        "sha256": "219b1e1e7015db580d85a0d95310492ae11deeccff2b212c6e568b3e4c834f22"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/McpServerManager.java",
+        "line": 605,
+        "needle": "onServerDied",
+        "sha256": "50cc0a49aa251d495d7b4843892360fd9a2665c27bd3be71e9b5dc7304d39455"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "通知路由tools/resources列表变化；本地自动更新/有限指数重启",
+      "center": "中心 manager 覆盖automaticLifecycleAllowed=false；元数据改变失效工具，显式MCP_START/RESTART经控制任务刷新，不允许库自行无许可重连。",
+      "limitations": "中心自动重启与原生不同，受控架构适配；连接网页状态不是实时推送的远端存活保证。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 402,
+          "needle": "automaticLifecycleAllowed",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/McpServerManager.java",
+          "line": 640,
+          "needle": "onToolsListChanged",
+          "sha256": "50cc0a49aa251d495d7b4843892360fd9a2665c27bd3be71e9b5dc7304d39455"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/notifications/NotificationRouter.java",
+          "line": 20,
+          "needle": "class NotificationRouter",
+          "sha256": "99e7dcc64fffb064d75a93442f8a74e669b197e5d094fbd9bfa608d4c7d1670d"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcConnectionController.java",
+          "line": 16,
+          "needle": "class PcConnectionController",
+          "sha256": "f1607a16b30422d33e86dfb6437d05d7d51f1ad640a28642cdcd725890881249"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/mcp",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "16.2",
+      "domain": "MCP信任与日志",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/mcp/McpServerManager.java",
+        "line": 282,
+        "needle": "trust(",
+        "sha256": "219b1e1e7015db580d85a0d95310492ae11deeccff2b212c6e568b3e4c834f22"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/McpServerManager.java",
+        "line": 302,
+        "needle": "trust(",
+        "sha256": "50cc0a49aa251d495d7b4843892360fd9a2665c27bd3be71e9b5dc7304d39455"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生 /mcp trust、/mcp logs",
+      "center": "网页MCP TRUST动作校验审批权限+当前configHash并审计；日志由Runner控制结果生成→PcRunnerService保存logs→API/命令读取。",
+      "limitations": "中心 /mcp trust 未接兼容命令；网页有等价批准入口。日志是控制操作快照，非持续流，未发现永远空占位。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 142,
+          "needle": "action.equals(\"TRUST\")",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 378,
+          "needle": "payload.set(\"logs\"",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerService.java",
+          "line": 164,
+          "needle": "\"logs\"",
+          "sha256": "150fbbe2b62bc70a603128a0f70c083ee6e0024ef13e1f0191a716811742b19a"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 179,
+          "needle": "config.getOrDefault(\"logs\"",
+          "sha256": "f2e7da4cac4ad4cf17fcf1a15a698b99ff62060e374b74bc02b88575b99a17d5"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcConnectionController.java",
+          "line": 16,
+          "needle": "class PcConnectionController",
+          "sha256": "f1607a16b30422d33e86dfb6437d05d7d51f1ad640a28642cdcd725890881249"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/mcp",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "19.1",
+      "domain": "Skills发现/优先级/批准与加载",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/skill/SkillRegistry.java",
+        "line": 31,
+        "needle": "class SkillRegistry",
+        "sha256": "2a37a580f20b437662c3811ab37fd4d7c88199fcef9ed7bfee28d19e47db152c"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/skill/SkillRegistry.java",
+        "line": 31,
+        "needle": "class SkillRegistry",
+        "sha256": "c9d49cb01aab3fc29f9afea519fcff2d6267d7620e78e3b4936cdc99c74d147a"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生 builtin/user/project扫描，优先级、启停、trust→load_skill→LoadedSkillMessages",
+      "center": "中心SKILL_CONFIG全文+sha校验置manifestApproved/trustHash；NativeTaskExecutor.approvedSkills重新验冻结版本/sha与前文解析→无宿主路径registry.registerApproved→ToolRegistry加载→消息注入；SKILLS_RELOAD结果投影。",
+      "limitations": "网页无独立Skill Trust按钮；保存批准清单是另一种受控信任语义，不应引用MCP TRUST接口证明。中心 /skill trust 无直接兼容动作。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 43,
+          "needle": "manifestApproved",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 144,
+          "needle": "approvedSkills(",
+          "sha256": "c1a8eefd0a068fecb3d24062cb6b2a56edc3eca5181263693b36671e7495cb19"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 48,
+          "needle": "SKILLS_RELOAD",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/LoadedSkillMessages.java",
+          "line": 30,
+          "needle": "class LoadedSkillMessages",
+          "sha256": "76a23ebf5ab12addb9235d5dd7d0066033fff2637b12abfed78a20cc1e8b24de"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcConnectionController.java",
+          "line": 16,
+          "needle": "class PcConnectionController",
+          "sha256": "f1607a16b30422d33e86dfb6437d05d7d51f1ad640a28642cdcd725890881249"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/skill",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/skill",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "19.2",
+      "domain": "Skills references及辅助文本文件",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/skill/SkillReferences.java",
+        "line": 26,
+        "needle": "class SkillReferences",
+        "sha256": "10dec246717cffb9f0a75c2c1cb086e337bb71931d4b14e8c74a01a2e0f5f428"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/skill/SkillReferences.java",
+        "line": 26,
+        "needle": "class SkillReferences",
+        "sha256": "10dec246717cffb9f0a75c2c1cb086e337bb71931d4b14e8c74a01a2e0f5f428"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "load_skill(file)读Skill包内安全相对路径；save_skill_reference写用户overlay",
+      "center": "CenterToolRegistry截获file读取/引用写入→/skill-references/read|write→PcToolService消费绑定→PcSkillReferences按任务/用户/Skill清单受控读取、目录私有overlay写入→绑定file/fingerprint返回；Runner验证所有冻结字段并用fingerprint作afterHash。",
+      "limitations": "不触碰宿主overlay；写入有单文件/总量/文件数上限。中心读取并非只支持references/*.md，也支持清单中其他安全文本文件。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+          "line": 291,
+          "needle": "skill-references/",
+          "sha256": "23ecdeb07c951e28492913ccb489829a0b0486f50200478d25df9a9e6842c882"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcSkillReferences.java",
+          "line": 8,
+          "needle": "class PcSkillReferences",
+          "sha256": "52856cbec3d30c6caf55a17d43c910d9ceac5da2a5ffdfd4260ee63fd22c4215"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcRunnerController.java",
+          "line": 37,
+          "needle": "skill-references/read",
+          "sha256": "cddd68d73d6b3c8915d3a187f672c8e157a7e1dd9b4a5cabe96878627883aa73"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/CenterSkillReferencesTest.java",
+          "line": 29,
+          "needle": "class CenterSkillReferencesTest",
+          "sha256": "81609e8d8dbb4eb922dfb94e025c47024443c47c02c55ff69423a54994d3ff7f"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/skill",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/skill",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "15.1",
+      "domain": "Web检索/网页抓取",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/web/DeepSeekSearchProvider.java",
+        "line": 22,
+        "needle": "implements",
+        "sha256": "a634b948c62ac660713ff6d0f7337307683acf64b0c0e916f61921b46a97cc3a"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/web/DeepSeekSearchProvider.java",
+        "line": 25,
+        "needle": "implements",
+        "sha256": "d5adb041a005c00a628cf335a88384226ea799d8024ec84d3c6a907bc275c26a"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "ToolRegistry search/fetch→provider与网络策略、输出卸载",
+      "center": "中心冻结SearchContext→ManagedSearch每次取中心grant并记预算/usage；ToolRegistry search可达；fetch走webFetcher及网络策略。",
+      "limitations": "发现迁移断点：ManagedSearch仅implements SearchProvider，丢失DeepSeekSearchProvider的PageFetcher接口；ToolRegistry instanceof PageFetcher不成立，中心不能走DeepSeek原生fetch，退为普通直抓。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 770,
+          "needle": "class ManagedSearch",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 1172,
+          "needle": "instanceof PageFetcher",
+          "sha256": "0104b7560173e8d141892fecb1a21e678a2df407bc7767a38a2fb6acd21915c9"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/web/DeepSeekSearchProvider.java",
+          "line": 113,
+          "needle": "fetchPage(",
+          "sha256": "d5adb041a005c00a628cf335a88384226ea799d8024ec84d3c6a907bc275c26a"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/web",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/web",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "18.1",
+      "domain": "Chrome/CDP探测/共享/隔离/工具",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/browser/BrowserSession.java",
+        "line": 12,
+        "needle": "class BrowserSession",
+        "sha256": "ad36f5ddbd66b85dbad4d03e37e5d17d2ba1999c306f03f7622b08efcab21e69"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/browser/BrowserSession.java",
+        "line": 12,
+        "needle": "class BrowserSession",
+        "sha256": "ad36f5ddbd66b85dbad4d03e37e5d17d2ba1999c306f03f7622b08efcab21e69"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生 /browser→session manager/Chrome MCP→browser工具及敏感页面规则",
+      "center": "网页/命令BROWSER_PROBE/CONNECT/TABS/DISCONNECT→审批的loopback endpoint和关联Chrome MCP版本hash→显式modeArgs→controlled Chrome进程+BrowserSession共享/隔离→工具连接与结果投影。",
+      "limitations": "没有执行真实CDP验证；不能由代码可达认定浏览器会话接管完成。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 149,
+          "needle": "browserConfiguration(",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 212,
+          "needle": "browserConnect(",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 48,
+          "needle": "BROWSER_PROBE",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/browser/SensitivePagePolicy.java",
+          "line": 11,
+          "needle": "class SensitivePagePolicy",
+          "sha256": "4769cbae7f0275ee2659379b7c64618d1daa716b8b8cb2b65bf23ca69865e009"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcConnectionController.java",
+          "line": 16,
+          "needle": "class PcConnectionController",
+          "sha256": "f1607a16b30422d33e86dfb6437d05d7d51f1ad640a28642cdcd725890881249"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/browser",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/browser",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "12.1",
+      "domain": "RAG索引/语义检索/AST图",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/rag/CodeIndex.java",
+        "line": 31,
+        "needle": "class CodeIndex",
+        "sha256": "694177f4f73e10436a1ad7e093c54c9f93173a3d0fab9967565db4dfdcb901f1"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag/CodeIndex.java",
+        "line": 31,
+        "needle": "class CodeIndex",
+        "sha256": "ab75852a21ac058836e7336b10a2e09662e3fb6313f070ac8ed2e56ce660492c"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生 /index、repository_search、AST graph→CodeRetriever/CodeIndex/Lucene及JavaSourceParser",
+      "center": "knowledge页面/API→INDEX_BUILD/REPOSITORY_SEARCH/AST_GRAPH→NativeControlExecutor显式私有derivedState/rag→严格索引和检索→INDEX_MANIFEST/SEARCH_RESULT/GRAPH_RESULT；编码ToolRegistry使用同根retriever。",
+      "limitations": "仅Java AST支持Java17解析（原生边界）；派生索引不是中心任务真相。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 144,
+          "needle": "case \"INDEX_BUILD\"",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 162,
+          "needle": "case \"REPOSITORY_SEARCH\"",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag/JavaSourceParser.java",
+          "line": 14,
+          "needle": "class JavaSourceParser",
+          "sha256": "eaff4136d8a9615d9f887f40c2fa492befdba0128ff60b8f026a9e2ed407ece2"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 72,
+          "needle": "setCodeRetrieverFactory",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcKnowledgeController.java",
+          "line": 16,
+          "needle": "class PcKnowledgeController",
+          "sha256": "2368ce85b57e438025f6556d93d2f2926bc8bd4df1a1d8525ffaed560c81853b"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/rag",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "12.2",
+      "domain": "Embedding配置/验证/预算",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/rag/EmbeddingClient.java",
+        "line": 19,
+        "needle": "class EmbeddingClient",
+        "sha256": "6f05e6ee2dbd05cfc9b6747be4b4f2815389f4818055918f80f0e1d64e9bf322"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag/EmbeddingClient.java",
+        "line": 19,
+        "needle": "class EmbeddingClient",
+        "sha256": "ff8216ab5c63187c374f731d159542bff651e63f29eb1def8f0de3468e3ec7f3"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生环境配置embedding→索引/semantic检索",
+      "center": "中心embedding冻结身份/模型/维度/rootfingerprint→受控grant、预算usage与验证身份→EMBEDDING_VERIFY结果核对；索引清单持久化身份，语义检索显式client。",
+      "limitations": "缺配置不静默改用宿主key或不匹配模型；语义功能以批准配置与验证为前提。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 264,
+          "needle": "verifyEmbeddingBinding",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 584,
+          "needle": "EmbeddingClient embedding(",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerService.java",
+          "line": 164,
+          "needle": "recordEmbeddingVerification",
+          "sha256": "150fbbe2b62bc70a603128a0f70c083ee6e0024ef13e1f0191a716811742b19a"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcKnowledgeController.java",
+          "line": 16,
+          "needle": "class PcKnowledgeController",
+          "sha256": "2368ce85b57e438025f6556d93d2f2926bc8bd4df1a1d8525ffaed560c81853b"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/rag",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "23.snapshot",
+      "domain": "快照状态/差异预览/恢复/清理",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/snapshot/SnapshotService.java",
+        "line": 13,
+        "needle": "class SnapshotService",
+        "sha256": "edffc2191a7dee4490ca327dd11340cb9cbad44a510d4701dc3c1b406c303f00"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/snapshot/SnapshotService.java",
+        "line": 13,
+        "needle": "class SnapshotService",
+        "sha256": "edffc2191a7dee4490ca327dd11340cb9cbad44a510d4701dc3c1b406c303f00"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生pre/post turn快照和 /snapshot恢复",
+      "center": "NativeTaskExecutor自动前后快照→NativeSnapshotAdapter事件；手工SNAPSHOT_STATUS/PREVIEW/RESTORE/CLEAN冻结控制→SnapshotService→受控写文件/快照结果→中心快照记录。",
+      "limitations": "本次未运行文件恢复；需区分快照派生缓存与中心审计权威，失败仍需要业务续验。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 103,
+          "needle": "preTurn",
+          "sha256": "c1a8eefd0a068fecb3d24062cb6b2a56edc3eca5181263693b36671e7495cb19"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 47,
+          "needle": "SNAPSHOT_RESTORE",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeSnapshotAdapter.java",
+          "line": 13,
+          "needle": "class NativeSnapshotAdapter",
+          "sha256": "06dfee78fd145551307f234e7e1acd6d9504d694817fef48aed0aec933f0e065"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcKnowledgeService.java",
+          "line": 63,
+          "needle": "snapshots(",
+          "sha256": "8eec10a4fa5e2cd23a5c9c559426feb1e4e9654262617ef08dadf552b4aff9d1"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcKnowledgeController.java",
+          "line": 16,
+          "needle": "class PcKnowledgeController",
+          "sha256": "2368ce85b57e438025f6556d93d2f2926bc8bd4df1a1d8525ffaed560c81853b"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/snapshot",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/snapshot",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "29.1",
+      "domain": "BetterHarness quick/normal/inline",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/harness/BetterHarnessRunner.java",
+        "line": 39,
+        "needle": "class BetterHarnessRunner",
+        "sha256": "9f6ec63200548d525661090e35d7951aa8feb388ef56925612ecf3b40a8567f9"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/harness/BetterHarnessRunner.java",
+        "line": 39,
+        "needle": "class BetterHarnessRunner",
+        "sha256": "46d93283e9860b737f04851ec5d6b7c6cb82316abc6eafee73bb39080451e3ba"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生 /better-harness→多轮证据分析→reconcile→markdown/HTML/JSON持久报告",
+      "center": "中心PcCommandService或audit API→HARNESS_QUICK/NORMAL/INLINE→ServiceLoader CenterHarnessControl→预算LLM+批准Skills+私有cache+ledger→BetterHarnessRunner→HARNESS_RESULT及报告hash/artifact→HARNESS_RUN。",
+      "limitations": "是模型辅助审查，不是确定性测试通过证明；仅注册并非唯一依据，已核实际Extension.execute调用。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/harness/CenterHarnessControl.java",
+          "line": 22,
+          "needle": "execute(",
+          "sha256": "c4210b84ace48b17b0545388f9c3f02851b3f87cc77b5d3c145d0ff685e8fe98"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 30,
+          "needle": "ServiceLoader",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 187,
+          "needle": "harness(",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/harness/BetterHarnessRunner.java",
+          "line": 177,
+          "needle": "writeDurableReport(",
+          "sha256": "46d93283e9860b737f04851ec5d6b7c6cb82316abc6eafee73bb39080451e3ba"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcAuditController.java",
+          "line": 14,
+          "needle": "class PcAuditController",
+          "sha256": "e52f2df19b93ce6182292e1a9fa95b47960cd7669b2c7e4086866111251826db"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/harness",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/harness",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "30.1",
+      "domain": "Judge与位置平衡成对评估",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/eval/LlmJudge.java",
+        "line": 19,
+        "needle": "class LlmJudge",
+        "sha256": "6e37eeeeba33798d04a479c4067b105b9d1223f22f91cc796ee0952116a6ee5b"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/LlmJudge.java",
+        "line": 19,
+        "needle": "class LlmJudge",
+        "sha256": "6e37eeeeba33798d04a479c4067b105b9d1223f22f91cc796ee0952116a6ee5b"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "原生eval库支持阈值评分与位置交换成对judge",
+      "center": "paicli-eval独立库/Coordinator调用；中心不把它注册为普通编码工具；evaluation API仅接受导入未验证报告。",
+      "limitations": "原上游评测完成状态不是由迁移构建证明；本轮未调用模型评分。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/PositionBalancedPairwiseJudge.java",
+          "line": 15,
+          "needle": "class PositionBalancedPairwiseJudge",
+          "sha256": "90d3a4edfa46b14df9f2558bedd558a8a35b25f063a615fb2978d88ca77f6b0f"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 185,
+          "needle": "IMPORT_REPORT",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcAuditController.java",
+          "line": 14,
+          "needle": "class PcAuditController",
+          "sha256": "e52f2df19b93ce6182292e1a9fa95b47960cd7669b2c7e4086866111251826db"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/eval",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "31.1",
+      "domain": "AgentBench/冻结配方/独立评测Worker",
+      "source": {
+        "file": "参考项目/paicli-main/src/main/java/com/paicli/eval/benchmark/BenchmarkCoordinatorMain.java",
+        "line": 45,
+        "needle": "main(",
+        "sha256": "668aee6edf31cbe877d5295d7d424b79ffa5dafd338dcbe5a4344fd2421dde70"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/benchmark/BenchmarkCoordinatorMain.java",
+        "line": 45,
+        "needle": "main(",
+        "sha256": "cd7ae16698910b83bbfa653478b0fc532ed251ee722a30bf8b4f396f8c0f4a77"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "独立Coordinator、候选Worker、Python bridge与冻结配方/fixture",
+      "center": "paicli-eval迁入源码+benchmark资源；worker classpath与模块资源路径已适配；独立执行入口存在，中心仅导入artifact为IMPORTED_UNVERIFIED，不允许正式run/publish。",
+      "limitations": "正式评测按既有政策暂停；不是迁移漏掉评分按钮，也不得把导入记录称正式分数。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/benchmark/FormalBenchmarkCoordinatorMain.java",
+          "line": 16,
+          "needle": "main(",
+          "sha256": "3da7658899d41395b97f8ebf8da81d0a0a435e477e2d0d07a86607532b6696de"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/benchmark/BenchmarkWorkerMain.java",
+          "line": 39,
+          "needle": "main(",
+          "sha256": "6a94b7e16b0a26235ddf4de4cb38ad237b54e960b188d7986638b6278de9e33b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 19,
+          "needle": "IMPORTED_UNVERIFIED",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcAuditController.java",
+          "line": 14,
+          "needle": "class PcAuditController",
+          "sha256": "e52f2df19b93ce6182292e1a9fa95b47960cd7669b2c7e4086866111251826db"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/src/main/java/com/paicli/eval/benchmark",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/benchmark",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "32.1",
+      "domain": "独立配套DSH插件",
+      "source": {
+        "file": "参考项目/paicli-main/demo-deepseek/package.json",
+        "line": 1,
+        "needle": "",
+        "sha256": "6cd1c1f5bd997110eaa1d56c568c4fe820c63b81b4eaef21d244cf3b72f34e0d"
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/reference-tools/plugins/paiwarp-dsh/package.json",
+        "line": 1,
+        "needle": "",
+        "sha256": "0d64ba9fb26ffe9d7654170f2578e86f99e56836398501bf72f0c0b283584561"
+      },
+      "localPublic": "未开放：Main.runStandalone 返回3；private runNative 保留实现但无公共调用者",
+      "retainedNative": "独立paiwarp-dsh JS/Python工具；原工程不是PaiCLI模型工具自动注册",
+      "center": "保留reference-tools/plugins/paiwarp-dsh及creator源码/资源/许可证；不安装、不启用，不进入中心ToolRegistry；安全运行环境与授权需另行装配。",
+      "limitations": "56个来源文件保留与静态语法检查已有证据；reference-only不能称中心插件已完整可用。creator及archive教学代码仍有历史单工程路径，README已明确历史参考。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/reference-tools/README.md",
+          "line": 1,
+          "needle": "",
+          "sha256": "a195ae43a8b5b1969977764c2f9a9798bcafb446706665ac08b33624db17d6d5"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/distribution/README.md",
+          "line": 1,
+          "needle": "",
+          "sha256": "ed8a6d6f5dd40ef97e2fbf103e4d14912d387ef10237007518dbfc9a015911a0"
+        }
+      ],
+      "originalPackage": "参考项目/paicli-main/demo-deepseek",
+      "targetPackage": "ruoyi-backend/ruoyi-paicli/reference-tools/plugins/paiwarp-dsh",
+      "dataOwnership": "中心正式任务/审批/许可/回执/账本/配置归若依；Runner只执行冻结任务并持有可丢弃派生缓存；独立评测与参考插件不产生中心正式分数。"
+    },
+    {
+      "id": "32.2",
+      "domain": "配置样例/工具脚本/benchmark配方/分发资料",
+      "source": {
+        "file": "参考项目/paicli-main/.env.example",
+        "line": 1
+      },
+      "target": {
+        "file": "ruoyi-backend/ruoyi-paicli/distribution/config/.env.example",
+        "line": 1
+      },
+      "localPublic": "分发脚本显式local，但公共Main仍拒绝独立启动",
+      "retainedNative": "原生配置代码保留；不复制来源个人.env或有真实密钥的历史启动脚本",
+      "center": "center/local分发入口显式区分；Maven模块、reference-tools脚本与eval资源已做拆模块路径核对；正式运行切换未执行",
+      "dataOwnership": "配置样例清理credential赋值，不覆盖用户运行配置；中心受控注入优先",
+      "limitations": "不能由源码/分发脚本存在声称独立CLI交付；130个旧环境入口未逐键业务执行，应以原功能表与主对话配置审查共同覆盖。",
+      "evidence": [
+        {
+          "file": "文档/项目/PaiCLI智能编码项目/证据/2026-12-06-双模式重构实施/全量迁移-外围代码核对.json",
+          "line": 1,
+          "field": "runtimePathReview"
+        },
+        {
+          "file": "文档/项目/PaiCLI智能编码项目/证据/2026-12-06-双模式重构实施/全量迁移-来源与目标核对.json",
+          "line": 1
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "EXT-01",
+      "severity": "high",
+      "kind": "公共入口阻断",
+      "title": "local模式未开放，扩展完整native实现不可从公共入口到达",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+          "line": 218,
+          "needle": "Main::runStandalone",
+          "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+          "line": 226,
+          "needle": "private static int runStandalone",
+          "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+          "line": 232,
+          "needle": "private static void runNative",
+          "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/LocalCodingSession.java",
+          "line": 33,
+          "needle": "class LocalCodingSession",
+          "sha256": "2d5c492e4827f1c28d14ef14374325a86bebf1be54c7d0e57265c0cc717c638c"
+        }
+      ],
+      "effect": "不能宣称两模式扩展均交付；所有local条目都受这一共同边界约束。"
+    },
+    {
+      "id": "EXT-02",
+      "severity": "medium",
+      "kind": "迁移适配丢失能力",
+      "title": "中心DeepSeek fetch没有保留PageFetcher能力",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 770,
+          "needle": "class ManagedSearch",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 1172,
+          "needle": "instanceof PageFetcher",
+          "sha256": "0104b7560173e8d141892fecb1a21e678a2df407bc7767a38a2fb6acd21915c9"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/web/DeepSeekSearchProvider.java",
+          "line": 113,
+          "needle": "fetchPage(",
+          "sha256": "d5adb041a005c00a628cf335a88384226ea799d8024ec84d3c6a907bc275c26a"
+        }
+      ],
+      "effect": "Search仍可执行；fetch退为直抓，无法使用原provider抓取路径。",
+      "recommendation": "受控ManagedSearch实现PageFetcher，fetch同样走冻结身份、中心grant、预算和usage，不直接暴露key。"
+    },
+    {
+      "id": "EXT-03",
+      "severity": "medium",
+      "kind": "命令兼容缺口",
+      "title": "中心/mcp trust、/skill trust缺原生命令兼容",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 176,
+          "needle": "private Map<String,Object> connection",
+          "sha256": "f2e7da4cac4ad4cf17fcf1a15a698b99ff62060e374b74bc02b88575b99a17d5"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 142,
+          "needle": "action.equals(\"TRUST\")",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 43,
+          "needle": "manifestApproved",
+          "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+        }
+      ],
+      "effect": "MCP网页审批可达；Skill注册时有受控清单批准，但并无同名独立trust接口/按钮。应给中心命令明确等价操作或提示。"
+    },
+    {
+      "id": "EXT-04",
+      "severity": "info",
+      "kind": "受控模式差异",
+      "title": "中心禁用库自动MCP重启/元数据刷新，必须显式控制任务",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 402,
+          "needle": "automaticLifecycleAllowed",
+          "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/mcp/McpServerManager.java",
+          "line": 605,
+          "needle": "onServerDied",
+          "sha256": "50cc0a49aa251d495d7b4843892360fd9a2665c27bd3be71e9b5dc7304d39455"
+        }
+      ],
+      "effect": "保护中心许可边界；用户文档必须说明自动恢复语义区别。"
+    },
+    {
+      "id": "EXT-05",
+      "severity": "info",
+      "kind": "范围边界",
+      "title": "独立配套插件保留为参考源码，未启用中心产品能力",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/reference-tools/README.md",
+          "line": 1,
+          "needle": "",
+          "sha256": "a195ae43a8b5b1969977764c2f9a9798bcafb446706665ac08b33624db17d6d5"
+        }
+      ],
+      "effect": "源码覆盖与可运行集成分别记录，不能仅文件存在就视为所有插件功能已接通。"
+    }
+  ],
+  "upstreamBoundaries": [
+    "resource subscribe仅McpClient库API，上游无主流程消费入口",
+    "OAuth/sampling上游与目标均未提供完整产品实现，不判迁移新增缺口",
+    "独立插件原本独立运行，目标保留参考源码不代表完成运行集成",
+    "中心正式评测暂停、只允许未验证报告导入，是明确受控策略而非偷偷关掉普通检索/工具"
+  ],
+  "mcpLogsReview": {
+    "conclusion": "存在实际生产→保存→读取链；不是永远空列表占位",
+    "evidence": [
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+        "line": 378,
+        "needle": "payload.set(\"logs\"",
+        "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerService.java",
+        "line": 164,
+        "needle": "\"logs\"",
+        "sha256": "150fbbe2b62bc70a603128a0f70c083ee6e0024ef13e1f0191a716811742b19a"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+        "line": 179,
+        "needle": "config.getOrDefault(\"logs\"",
+        "sha256": "f2e7da4cac4ad4cf17fcf1a15a698b99ff62060e374b74bc02b88575b99a17d5"
+      }
+    ],
+    "freshness": "控制任务返回时快照；不代表持续实时日志流"
+  },
+  "skillTrustReview": {
+    "conclusion": "中心Skill保存校验全文sha并记录manifestApproved/trustHash，Runner再验批准清单；没有独立Skill Trust按钮，MCP TRUST不是Skill证据",
+    "evidence": [
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+        "line": 43,
+        "needle": "manifestApproved",
+        "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+        "line": 144,
+        "needle": "approvedSkills(",
+        "sha256": "c1a8eefd0a068fecb3d24062cb6b2a56edc3eca5181263693b36671e7495cb19"
+      }
+    ]
+  },
+  "validation": {
+    "method": "参考与目标逐域源码追踪、入口/事件/投影交叉查找；未执行业务调用",
+    "runtimeStatus": "未执行",
+    "remaining": "local入口开放、DeepSeek受控fetch适配、命令兼容及真实环境业务验收尚待主对话统一处理"
+  },
+  "summary": {
+    "reviewedDomains": 16,
+    "migrationBreaks": 2,
+    "modeRestrictions": 3,
+    "businessValidated": false,
+    "coverageMeaning": "上述域的配置/入口/执行/事件与保存链已静态交叉核对；每个类中的所有分支未穷举，真实环境业务验收未执行。"
+  },
+  "numberingSource": "设计附录/原功能与目标对应表.md 原功能编号；不是逐模块核对入口中的业务验收章节号"
+}

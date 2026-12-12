@@ -1,0 +1,1255 @@
+{
+  "date": "2026-12-06",
+  "role": "执行核心独立只读链路核对",
+  "scope": "原功能表1–14、22、24、27；补原始账本/恢复；18工具全部列出。未自审此前本人实现的API工具许可/附件服务/Eval。",
+  "method": "从参考源码投影与当前Main/Runner/算法/存储/权限/异步/事件消费者追踪；源文件存在或构建成功仅作辅助；静态问题未伪称动态复现。",
+  "reference": {
+    "projection": "ruoyi-backend/ruoyi-paicli/target/链路审查参考.zip",
+    "zipSha256": "8bd9e6a22359fe5ffaac17c89c06b4bc6204a3865fd24ab31e082d570ffdcfae",
+    "manifestSourceFilesChecked": 797,
+    "sourceShaMismatches": [],
+    "sourceProductionPackageFileCounts": {
+      "agent": 13,
+      "plan": 4,
+      "tool": 20,
+      "hitl": 10,
+      "policy": 4,
+      "memory": 20,
+      "history": 2,
+      "prompt": 6,
+      "llm": 20,
+      "image": 3,
+      "lsp": 5,
+      "rag": 11
+    },
+    "excluded": "原AGENTS、.env/账号、Git、运行产物及启动脚本不在投影。"
+  },
+  "entryVerdict": {
+    "localPublic": {
+      "state": "明确关闭",
+      "chain": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+          "line": 216,
+          "meaning": "Main到RuntimeLauncher"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/RuntimeLauncher.java",
+          "line": 41,
+          "meaning": "分派local"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+          "line": 226,
+          "meaning": "runStandalone仅提示并返回3"
+        }
+      ],
+      "meaning": "不能把private runNative或候选测试视为完整独立CLI交付。"
+    },
+    "localRetainedNative": {
+      "state": "保留实现但无公共调用者",
+      "entry": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+        "line": 232,
+        "meaning": "runNative"
+      },
+      "candidate": "LocalCodingSession只支持受限ReAct白名单、严格账本和不可用记忆存储；没有完整配置/状态目录/Plan-Team/终端装配。"
+    },
+    "center": {
+      "state": "源码入口可达但存在CORE-1/2等装配缺口",
+      "chain": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterGateway.java",
+          "line": 11,
+          "meaning": "center入口"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/RunnerEngine.java",
+          "line": 173,
+          "meaning": "任务claim/取消/租约"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 65,
+          "meaning": "执行宿主与上下文装配"
+        }
+      ],
+      "ui": "workbench/index.vue→会话API；CenterCli→同一session命令/turn；任务/工具/计划/结果通过中心事件及详情供网页和CLI消费。未实际启动。"
+    }
+  },
+  "featureCoverage": [
+    {
+      "originalFeature": 1,
+      "name": "ReAct直接执行",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "网页/CenterCli提交同一中心turn→RunnerEngine领取租约→NativeTaskExecutor.runCoding→Agent.runExplicitTask→模型/工具循环→RunOutcome判定→中心TASK_*及网页/CLI结果。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+          "line": 216,
+          "meaning": "双模式总入口"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/RunnerEngine.java",
+          "line": 173,
+          "meaning": "领取中心任务"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 207,
+          "meaning": "ReAct显式装配"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 228,
+          "meaning": "原循环、预算、历史与结果"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 212,
+          "meaning": "非COMPLETED拒绝整轮成功"
+        }
+      ],
+      "limits": [
+        "存在CORE-1和CORE-2前置记忆调用失败，不能宣称全部正常输入已接通。"
+      ]
+    },
+    {
+      "originalFeature": 2,
+      "name": "计划与依赖执行",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "center mode=plan→PlanExecuteAgent+中心计划审阅→Planner合法DAG→执行依赖批次/重规划→PLAN_PROGRESS与PLAN_STEP→最终结果及状态。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 157,
+          "meaning": "计划装配及中心审阅"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+          "line": 139,
+          "meaning": "结构化历史"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+          "line": 405,
+          "meaning": "审阅/修订"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+          "line": 589,
+          "meaning": "批次独立线程池"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+          "line": 708,
+          "meaning": "恢复历史及任务输入"
+        }
+      ],
+      "limits": [
+        "不承诺外部命令崩溃后任意DAG断点自动续跑；保留源实现限制。"
+      ]
+    },
+    {
+      "originalFeature": 3,
+      "name": "多智能体团队",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "center mode=team→AgentOrchestrator→Planner/Worker/Reviewer→TeamWorkerReport严格completed/blocked→中心计划审阅→TEAM_PROGRESS/PLAN_STEP→RunExited决定整轮。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 176,
+          "meaning": "团队装配"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+          "line": 125,
+          "meaning": "blocked与保留结果"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+          "line": 225,
+          "meaning": "RunObservation最终收尾"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+          "line": 473,
+          "meaning": "步骤私有Reviewer与显式模板注入"
+        }
+      ],
+      "limits": [
+        "静态调用链核对；未执行真实模型、数据库或服务。"
+      ]
+    },
+    {
+      "originalFeature": 4,
+      "name": "18个内置工具",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "三算法共用ToolRegistry工具定义/executeTools；center子类统一proposal→approval→consume→executeAuthorized→证据保全→receipt，具体工具清单单列。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 158,
+          "meaning": "工具注册"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 1476,
+          "meaning": "参数校验与真实执行"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+          "line": 80,
+          "meaning": "中心公共执行边界"
+        }
+      ],
+      "limits": [
+        "本轮避免自审此前本人修改的API/catalogue；该层采用主对话/另一复核者结果。"
+      ]
+    },
+    {
+      "originalFeature": 5,
+      "name": "批量与并发执行",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "原白名单读工具有限并行、输出按输入顺序；写/未知/MCP顺序；center同目录工具读写锁+跨进程PhysicalDirectoryLease。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 1677,
+          "meaning": "批量分派"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 1709,
+          "meaning": "白名单"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/RunnerEngine.java",
+          "line": 187,
+          "meaning": "物理目录租约"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+          "line": 85,
+          "meaning": "同目录读写锁"
+        }
+      ],
+      "limits": [
+        "Plan/Team每批新建线程池并shutdown，取消令牌由创建时继承；不能据此推断所有任意复用线程池安全。"
+      ]
+    },
+    {
+      "originalFeature": 6,
+      "name": "人工确认与单次许可",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "native保留HitlToolRegistry及auto/ask；center不借本地人工确认替代中心批准，实际工具只有consume之后执行。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+          "line": 313,
+          "meaning": "保留本地确认渲染器"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+          "line": 114,
+          "meaning": "等待批准与取消"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+          "line": 135,
+          "meaning": "单次consume确认"
+        }
+      ],
+      "limits": [
+        "静态调用链核对；未执行真实模型、数据库或服务。"
+      ]
+    },
+    {
+      "originalFeature": 7,
+      "name": "路径/命令/审计",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "ToolRegistry的PathGuard/CommandGuard/Sandbox执行，centerResourceFingerprint核实际根和参数，Runner私有状态/目录租约，中心许可与原始证据。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 65,
+          "meaning": "真实项目及私有派生根验证"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/RunnerEngine.java",
+          "line": 185,
+          "meaning": "个人目录证明与选择"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+          "line": 130,
+          "meaning": "执行前意图/消费/重验"
+        }
+      ],
+      "limits": [
+        "Windows联机命令仍须真实REQUIRED隔离证据；ConPTY或候选构建不能代替。"
+      ]
+    },
+    {
+      "originalFeature": 8,
+      "name": "不可信结果与大结果卸载",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "ToolResultBoundary包围工具数据；模型输入经原工具策略；center大结果上传同消费调用产物，完整证据先保全再回执。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolResultBoundary.java",
+          "line": 1,
+          "meaning": "不可信结果边界"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpToolResultOffloader.java",
+          "line": 22,
+          "meaning": "超长结果中心卸载"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+          "line": 149,
+          "meaning": "结果先保全后卸载/网络回执"
+        }
+      ],
+      "limits": [
+        "静态调用链核对；未执行真实模型、数据库或服务。"
+      ]
+    },
+    {
+      "originalFeature": 9,
+      "name": "长期记忆/冲突/核实",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "native LongTermMemoryFile文件锁；center MemoryManager→LongTermMemory(CentralMemoryStore)→HttpCentralMemoryStore；save_memory只在消费绑定内正式写中心。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/LongTermMemory.java",
+          "line": 107,
+          "meaning": "中心/本地写后端区分"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/MemoryRetriever.java",
+          "line": 65,
+          "meaning": "相关记忆检索"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 36,
+          "meaning": "当前列表请求"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 43,
+          "meaning": "正式写要求当前消费绑定"
+        }
+      ],
+      "limits": [
+        "CORE-1 textOnly误请求、CORE-2直接偏好写和CORE-3 global检索遗漏尚未关闭。"
+      ]
+    },
+    {
+      "originalFeature": 10,
+      "name": "自动用户事实与污染防护",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "MemoryManager提取仅用户原话、最多3条待核实；ExternalContextTracker阻止外部污染后自动写；center proposeAutomatic核原任务用户文字。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/MemoryManager.java",
+          "line": 77,
+          "meaning": "提取与污染/取消门槛"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 74,
+          "meaning": "automatic独立提议通道"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 729,
+          "meaning": "MCP展开内容污染标记"
+        }
+      ],
+      "limits": [
+        "Agent显式Chrome偏好捷径绕过正常工具路径，见CORE-2。"
+      ]
+    },
+    {
+      "originalFeature": 11,
+      "name": "长上下文/摘要/工具结果清理",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "各算法对真实结构化历史做清理/摘要并保留tool_call关联，摘要写账本/checkpoint；center固定截止分页→历史/媒体装配→原算法压缩。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/AutoCompactionManager.java",
+          "line": 28,
+          "meaning": "压缩装配配置"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 273,
+          "meaning": "调用前真实history压缩"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+          "line": 24,
+          "meaning": "固定截止分页"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/history/ConversationHistoryView.java",
+          "line": 15,
+          "meaning": "结构化历史完整性"
+        }
+      ],
+      "limits": [
+        "CORE-4中心压缩开关未注入；CORE-5历史累计容量缺门槛。"
+      ]
+    },
+    {
+      "originalFeature": 12,
+      "name": "仓库语义索引与关系图",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "中心控制命令INDEX_BUILD/SEARCH/AST_GRAPH→NativeControlExecutor→CodeIndex严格提交/CodeRetriever→Runner派生索引→中心manifest与事件→网页结果。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 72,
+          "meaning": "注入中心embedding及派生RAG目录"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 148,
+          "meaning": "严格索引"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag/CodeIndex.java",
+          "line": 158,
+          "meaning": "严格索引入口"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag/CodeIndex.java",
+          "line": 223,
+          "meaning": "模型身份绑定后发布"
+        }
+      ],
+      "limits": [
+        "没有真实embedding、向量维度或正式索引结果证据，不能以包存在宣称联机通过。"
+      ]
+    },
+    {
+      "originalFeature": 13,
+      "name": "模型协议与用量",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "原8供应商协议和自研Sub2API Chat/Responses由同LlmClientFactory装配；centre使用限定模型/配置/租约凭据，BudgetedLlmClient记录实际调用身份/usage，结构化responseItems保留。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/llm/LlmClientFactory.java",
+          "line": 43,
+          "meaning": "Sub2API与原供应商分派"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/llm/LlmClientFactory.java",
+          "line": 102,
+          "meaning": "自研Chat/Responses保留"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 232,
+          "meaning": "预算/用量适配"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/llm/Sub2ApiResponsesClient.java",
+          "line": 40,
+          "meaning": "Responses真实请求编码"
+        }
+      ],
+      "limits": [
+        "未进行真实模型/费用验证；协议静态链与已有测试范围分开。"
+      ]
+    },
+    {
+      "originalFeature": 14,
+      "name": "模型列表/添加/刷新/切换",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "native ModelCommands保留但公共入口关闭；center CenterCli命令→PcCommandService model→现有模型配置服务→PROVIDER_REFRESH控制任务/Runner发现→中心配置→会话选择。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 93,
+          "meaning": "模型命令分派"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 106,
+          "meaning": "刷新不切换"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 111,
+          "meaning": "精确模型添加"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 223,
+          "meaning": "真实发现入口"
+        }
+      ],
+      "limits": [
+        "本轮不自审此前本人修改的PcConnectionService；仅追踪调用者/执行者，不替代该服务独立复核。"
+      ]
+    },
+    {
+      "originalFeature": 22,
+      "name": "写后Java语法诊断",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "write/edit完成后ToolRegistry调用LspManager(JavaParser)并保留待注入诊断；Agent/Plan/SubAgent在下一模型迭代注入，相关模型消息/诊断走账本和结果流。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 430,
+          "meaning": "write后诊断"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+          "line": 549,
+          "meaning": "edit后诊断"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/lsp/LspManager.java",
+          "line": 36,
+          "meaning": "语法解析并保存"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 275,
+          "meaning": "下一迭代注入"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+          "line": 923,
+          "meaning": "Plan诊断注入"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/SubAgent.java",
+          "line": 576,
+          "meaning": "Team诊断注入"
+        }
+      ],
+      "limits": [
+        "只承诺JavaParser语法诊断，不是完整LSP或真实编译通过；center写锁串行化共享解析器，不能把native未开放并发路径视为已验。"
+      ]
+    },
+    {
+      "originalFeature": 24,
+      "name": "模板/PAI/每轮提醒",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "native PromptRepository用户/项目层与PAI保留；center approvedPrompts→显式PromptAssembler、centralProjectContext；各run独立TurnReminder与内存模板，Team子线程显式覆盖。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 73,
+          "meaning": "中心模板作用域"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 151,
+          "meaning": "显式模板装配"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 701,
+          "meaning": "中心不读取本机PAI"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/SubAgent.java",
+          "line": 99,
+          "meaning": "中心新Reviewer默认只内置，不读宿主模板"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+          "line": 483,
+          "meaning": "并行Reviewer显式中心模板"
+        }
+      ],
+      "limits": [
+        "静态调用链核对；未执行真实模型、数据库或服务。"
+      ]
+    },
+    {
+      "originalFeature": 27,
+      "name": "图片与剪贴板/历史媒体",
+      "referenceScope": "参考项目ZIP当前源码及映射SHA",
+      "localPublic": "Main:226-228固定退出3；本能力没有可用local公共入口",
+      "localRetainedNative": "Main.runNative保留装配/算法或命令分支，但无公共调用者；只能作为保留实现，不宣称用户可达",
+      "center": "native Main/ImageReferenceParser读取用户本机图片/剪贴板；center前端/CLI附件上传→中心私有产物→Runner按任务取图/校SHA/MIME→UserMessageFactory供三个算法，模型能力不足明确拒绝。",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 122,
+          "meaning": "图片能力与显式user factory"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 351,
+          "meaning": "当前/历史图片装配"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 625,
+          "meaning": "恢复媒体保留"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/image/ImageProcessor.java",
+          "line": 1,
+          "meaning": "媒体处理实现"
+        }
+      ],
+      "limits": [
+        "未访问实际剪贴板、上传真实附件或调用图片模型；不能把本机Runner剪贴板误当浏览器用户输入。"
+      ]
+    }
+  ],
+  "builtinToolCoverage": [
+    {
+      "name": "read_file",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 371,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "PathGuard及原工具实现，必要写后诊断/有界读取",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "write_file",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 395,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "PathGuard及原工具实现，必要写后诊断/有界读取",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "edit_file",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 438,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "PathGuard及原工具实现，必要写后诊断/有界读取",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "list_dir",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 453,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "PathGuard及原工具实现，必要写后诊断/有界读取",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "glob_files",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 472,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "PathGuard及原工具实现，必要写后诊断/有界读取",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "grep_code",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 483,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "PathGuard及原工具实现，必要写后诊断/有界读取",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "execute_command",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 711,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "CommandGuard+REQUIRED隔离，结果/取消状态与进程事实",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "create_project",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 723,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "模板项目创建仍受命令/路径及中心副作用许可",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "search_code",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 783,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "CodeRetriever/中心embedding派生索引",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "web_search",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 819,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "PathGuard及原工具实现，必要写后诊断/有界读取",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "web_fetch",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 830,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "TurnToolPolicy来源URL与NetworkPolicy，外部正文不能授权URL",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "browser_connect",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 843,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "受批准浏览器配置，不接受工具自行选择另一用户CDP",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "browser_disconnect",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 851,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "只当前批准连接",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "browser_status",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 859,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "当前批准浏览器状态",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "load_skill",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 870,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "中心批准Skill正文；带file经中心附件API",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "save_skill_reference",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 881,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "中心受消费许可附件写API，不写宿主overlay",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "save_memory",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 1005,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "MemoryWriter→HttpCentralMemoryStore，需要本调用消费绑定",
+      "state": "静态链路已定位；不是业务验收通过"
+    },
+    {
+      "name": "revert_turn",
+      "registration": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+        "line": 1038,
+        "meaning": "真实注册定义与原executor"
+      },
+      "localPublic": "不可达（local总入口退出3）",
+      "localNative": "runNative→HitlToolRegistry→原工具；保留但无公共入口",
+      "center": "Agent/Plan/SubAgent.executeTools→CenterToolRegistry.executeInvocation→executeToolOutput→proposal/approval/consume→executeAuthorized→原executor或中心专用适配→证据→receipt→模型tool消息/UI",
+      "specialBoundary": "NativeSnapshotAdapter冻结预览与恢复，不按宿主本地序号直接恢复",
+      "state": "静态链路已定位；不是业务验收通过"
+    }
+  ],
+  "historyRecovery": {
+    "source": "参考SessionResume本身仅重放react/agent，保留完整回答及checkpoint；不是任意Plan/Team崩溃恢复。",
+    "target": "ConversationHistoryView确认tool call配对/role并保留媒体与Responses项；center固定endSequence分页后同时注入三算法，Plan/Team不再把历史藏在MCP索引文本开关内。LocalCodingSession会拒绝不完整副作用尾部。",
+    "evidence": [
+      {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/history/SessionResume.java",
+        "line": 147,
+        "meaning": "原恢复仅react"
+      },
+      {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/history/ConversationHistoryView.java",
+        "line": 15,
+        "meaning": "结构化视图校验"
+      },
+      {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+        "line": 164,
+        "meaning": "Plan恢复"
+      },
+      {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+        "line": 185,
+        "meaning": "Team恢复"
+      },
+      {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/LocalCodingSession.java",
+        "line": 145,
+        "meaning": "未确认副作用拒绝恢复"
+      }
+    ],
+    "limits": [
+      "centre账本页/actor摘要/原用户文本投影做静态追踪，不替代真实跨轮/崩溃数据验收；API/Eval自审范围明确排除。"
+    ]
+  },
+  "findings": [
+    {
+      "id": "CORE-1",
+      "severity": "P1",
+      "title": "textOnly普通问答仍发记忆HTTP，被真实API拒绝",
+      "trigger": "本人目录/文件能力未就绪、textOnly=true，发任意普通问答，例如“解释一下编码实践”。",
+      "chain": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 130,
+          "meaning": "仍装HttpCentralMemoryStore"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 250,
+          "meaning": "首轮即检索长期记忆"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/MemoryRetriever.java",
+          "line": 65,
+          "meaning": "检索读getAll"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/LongTermMemory.java",
+          "line": 328,
+          "meaning": "刷新中心list"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 36,
+          "meaning": "发送/memory list"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 61,
+          "meaning": "textOnly对全部memory动作明确拒绝"
+        }
+      ],
+      "impact": "首轮在模型调用前失败，HttpCentralMemoryStore使租约失效；无目录文字助手主链不成立。",
+      "misleadingTest": {
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/NativeTextOnlyTest.java",
+        "line": 33,
+        "meaning": "fixture无条件允许/memory并给空entries，未模拟真实API拒绝。"
+      },
+      "recommendation": "textOnly显式装空只读记忆后端；保持中心无工具/无记忆写边界，不放开真实API。",
+      "status": "只读发现，未修复/未动态运行"
+    },
+    {
+      "id": "CORE-2",
+      "severity": "P1",
+      "title": "联机Chrome记忆偏好捷径在consume之前写正式记忆",
+      "trigger": "新/未污染上下文输入“记住，以后复用已登录的Chrome”。",
+      "chain": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 246,
+          "meaning": "工具及模型之前执行自动偏好捷径"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 744,
+          "meaning": "直接storeFact global"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/MemoryManager.java",
+          "line": 156,
+          "meaning": "转正式长期记忆写"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/LongTermMemory.java",
+          "line": 107,
+          "meaning": "中心存储写"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 48,
+          "meaning": "此时无消费绑定，必定抛IllegalStateException"
+        }
+      ],
+      "impact": "整轮在模型前失败；安全拒绝本身正确，功能装配缺少中心适配。",
+      "recommendation": "中心跳过本地直写捷径，交由受许可save_memory；保留独立模式原语义。",
+      "testScope": "AgentMemoryHintTest仅本地存储，没有该中心装配链。",
+      "status": "只读发现，未修复/未动态运行"
+    },
+    {
+      "id": "CORE-3",
+      "severity": "P2",
+      "title": "中心模型检索不读取本人global长期记忆",
+      "trigger": "通过正常save_memory保存scope=global，后续新任务依赖该用户偏好。",
+      "chain": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 36,
+          "meaning": "list未提供scope"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 88,
+          "meaning": "exchange只添加action"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 61,
+          "meaning": "缺省scope按project"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 62,
+          "meaning": "只返回该scope记忆"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 130,
+          "meaning": "不使用context已给的global+project快照"
+        }
+      ],
+      "impact": "正式个人记忆能保存/界面查看，但模型检索只有project，跨项目global偏好丢失。",
+      "recommendation": "以中心明确scope分别读本人global与当前project并去重；不从宿主本地文件补。",
+      "status": "静态链路缺口，未动态运行"
+    },
+    {
+      "id": "CORE-4",
+      "severity": "P2",
+      "title": "中心压缩策略字段未被执行核心装配消费",
+      "trigger": "中心policy改变autoCompactionEnabled/sessionMemoryEnabled；宿主.env另设PAICLI_SESSION_MEMORY_COMPACTION_ENABLED。",
+      "chain": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 22,
+          "meaning": "context输出两个压缩策略字段"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 130,
+          "meaning": "只注入autoFactExtraction开关"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+          "line": 108,
+          "meaning": "AutoCompactionManager用默认配置构造"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/AutoCompactionManager.java",
+          "line": 132,
+          "meaning": "默认取JVM/ENV/当前cwd及宿主home .env"
+        }
+      ],
+      "impact": "中心关闭/启用开关不等于执行行为；宿主全局配置可改变各用户会话实验压缩方式。",
+      "recommendation": "中心显式注入压缩选项，独立模式才读原本地配置。",
+      "status": "静态配置消费者缺失，未动态运行"
+    },
+    {
+      "id": "CORE-5",
+      "severity": "P2",
+      "title": "历史分页装配只限页数，缺少累计字节/消息/Token门槛",
+      "trigger": "固定截止内包含大量合法大消息；每页仍满足中心单页限制。",
+      "chain": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+          "line": 25,
+          "meaning": "历史在ArrayNode累计"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+          "line": 31,
+          "meaning": "最多10000页"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+          "line": 38,
+          "meaning": "无累计字节检查直接addAll"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+          "line": 41,
+          "meaning": "原账本再次完整累计"
+        }
+      ],
+      "impact": "进入Agent压缩之前就可能分配巨大历史/重复账本，存在内存耗尽风险；单页有界不能证明会话装配有界。",
+      "recommendation": "装配前后同时检查累计消息/UTF8字节/媒体/Token，超限明确拒绝或要求可信压缩。",
+      "status": "静态容量缺口，未做内存压力运行"
+    }
+  ],
+  "explicitNonIssues": [
+    {
+      "topic": "中心新建并行Reviewer并不会回退扫描宿主Prompt目录",
+      "evidence": [
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/SubAgent.java",
+          "line": 99,
+          "meaning": "centralOrBuiltin先提供只内置仓库"
+        },
+        {
+          "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+          "line": 483,
+          "meaning": "显式中心模板随后注入"
+        }
+      ],
+      "reason": "不能仅因PromptRepository使用ThreadLocal就断言已跨用户泄漏。"
+    },
+    {
+      "topic": "Plan/Team各批新建线程池",
+      "reason": "取消token由InheritableThreadLocal随新线程创建继承，批次结束shutdown；当前不能等同旧复用池串令牌问题。"
+    },
+    {
+      "topic": "LspManager不是完整LSP/编译器",
+      "reason": "源实现本身为JavaParser语法诊断；源码迁移不是承诺构建通过。"
+    },
+    {
+      "topic": "未开放local是明确交付缺口，不是中心失败时应自动降级的Bug",
+      "reason": "设计要求两模式显式选定，网页/center不能绕过中心切local。"
+    },
+    {
+      "topic": "同名源Sub2API实现不能覆盖现有Chat/Responses自研协议",
+      "reason": "当前Factory仍明确分派两协议；保留responseItems/usage/cancel的实现是必要自研差异。"
+    }
+  ],
+  "artifact": {
+    "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/target/paicli-cli-3.9.2.jar",
+    "sha256": "6036b56d2c3ffb496cb41361fdfdd086837d6042591eb3064d0fb55759fdd407",
+    "meaning": "候选JAR；不证明当前安装/运行版已切换",
+    "scopeCoreClassesSameAsTarget": 322,
+    "scopeMissing": [],
+    "scopeByteDifferences": []
+  },
+  "verificationBoundary": {
+    "executed": "只读源码/zip/JAR与SHA、现有测试代码/日志检查；仅新写本JSON",
+    "notExecuted": [
+      "模型或网络调用",
+      "真实DB/业务数据",
+      "服务/Runner/浏览器启动",
+      "Maven/正式评测",
+      "产品或文档正文修改"
+    ],
+    "existingTests": "仅说明已有技术证据范围；NativeTextOnlyTest的/mock memory成功不可替代真实API边界。"
+  },
+  "fileFingerprints": [
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+      "sha256": "f2e7da4cac4ad4cf17fcf1a15a698b99ff62060e374b74bc02b88575b99a17d5"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+      "sha256": "45aa861050f224a3ff5efa3c5d1c546b7297b88c12662fbb1ec1d71bf2d919e1"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+      "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+      "sha256": "0c8b59912d1e5555cd35abe0ad84e4883ea8f48c20449f01476d7cc830a7ab8a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+      "sha256": "6d93baa218f19c1e0d5897894f7df5cdfb1ba090899473781f94f096088f3b79"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+      "sha256": "220b96191bae50834a490d31b436a3ac7bf4518cb6c880a04d21b22a26f00d25"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/SubAgent.java",
+      "sha256": "a2bd85a19fc755ed4567afa5219f0a471f82e06aacb8b01738ff17d30b441574"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/history/ConversationHistoryView.java",
+      "sha256": "b68fb82873d8acdf216bc6e8339b6c934870c0f36b96214603db0cc0ce268441"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/image/ImageProcessor.java",
+      "sha256": "5eafda62ac9ac63126e54db3eda82f7c7dfc38997a607bf752a47e36fa50b71b"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/llm/LlmClientFactory.java",
+      "sha256": "dab0bc4b27ed6a3ef5616d2a6f66e66670c9e64dc8628fe60e7fb99c4a8cbed2"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/llm/Sub2ApiResponsesClient.java",
+      "sha256": "6f165ca251a095a71c928d938606dc0ab94e2a265ca2f600cfb17c7dd51df5e7"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/lsp/LspManager.java",
+      "sha256": "0e80b1378c16d3010f2e467dd6bfcad30f30c9df723a5c033708593abc655b66"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/AutoCompactionManager.java",
+      "sha256": "8fa82b79a6b5f3930225dfd33bcd371f7692d24c710367da10e9859ab480d798"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/LongTermMemory.java",
+      "sha256": "fabb04d52f538470888d84689d111e2b3924cfc5f690733a4f4798435a21c1bc"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/MemoryManager.java",
+      "sha256": "28ae63c1614153d202d1eaf2fce78fabec0a40e5ed5165db2cf990a8829b6add"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/MemoryRetriever.java",
+      "sha256": "8c209af4ff691c55bb25a06bb572ae437c3883facc80ae441d246bfd6c7c467a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/rag/CodeIndex.java",
+      "sha256": "ab75852a21ac058836e7336b10a2e09662e3fb6313f070ac8ed2e56ce660492c"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+      "sha256": "0104b7560173e8d141892fecb1a21e678a2df407bc7767a38a2fb6acd21915c9"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolResultBoundary.java",
+      "sha256": "88c92412c5c5ed479e0b2009218948e9357621a59794e4b5f24df347bbcb9590"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+      "sha256": "23ecdeb07c951e28492913ccb489829a0b0486f50200478d25df9a9e6842c882"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+      "sha256": "d9104c46941740f8294f27f7d743846da8a23587e20e86e171e5b3f0f0d12c5c"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpToolResultOffloader.java",
+      "sha256": "ff372096fa780e8f3cfbcefa6c3da2b9c54a4159631fc731b68547074864be68"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+      "sha256": "7120de55ac0dd92bd91e4c335576b7c69dca7ac6c9578f3b99ff6ba2c2f3b1bc"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+      "sha256": "efe3f0454b494991c4e81efd4f49c89351b0428a62b5b53be1187a7589d0880e"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+      "sha256": "c1a8eefd0a068fecb3d24062cb6b2a56edc3eca5181263693b36671e7495cb19"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/RunnerEngine.java",
+      "sha256": "6124bae4b401e5ff0d19032e7cb96ad5d65e84664474621ce2dc294ae1687782"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "jar": "ruoyi-backend/ruoyi-paicli/paicli-cli/target/paicli-cli-3.9.2.jar",
+  "sha256": "cdcb08e8a77ca4b75c2a3f20be31c7c5cec69edffa51dadf94f2b9773d6a4258",
+  "size": 39868127,
+  "classCount": 650,
+  "classMismatches": [],
+  "cases": [
+    {
+      "case": "help",
+      "args": [],
+      "expectedExit": 0,
+      "exit": 0,
+      "stdout": "PaiCLI 运行方式：\r\n  java -jar paicli-cli.jar --runtime local   独立命令行（当前安全装配尚未开放）\r\n  java -jar paicli-cli.jar --runtime center  若依联机（中心身份、权限与记录）\r\nWindows paicli.ps1 是固定联机入口，不需要再传 --runtime。\r\n任务方式 /mode auto|plan|ask 与运行方式无关。联机失败不会自动切换本地。\r\n",
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "case": "explicit-help",
+      "args": [
+        "--help"
+      ],
+      "expectedExit": 0,
+      "exit": 0,
+      "stdout": "PaiCLI 运行方式：\r\n  java -jar paicli-cli.jar --runtime local   独立命令行（当前安全装配尚未开放）\r\n  java -jar paicli-cli.jar --runtime center  若依联机（中心身份、权限与记录）\r\nWindows paicli.ps1 是固定联机入口，不需要再传 --runtime。\r\n任务方式 /mode auto|plan|ask 与运行方式无关。联机失败不会自动切换本地。\r\n",
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "case": "center-help",
+      "args": [
+        "--runtime",
+        "center",
+        "--help"
+      ],
+      "expectedExit": 0,
+      "exit": 0,
+      "stdout": "PaiCLI 个人智能编码终端\n用法: paicli [--session <id>] [--directory <目录ID>] [--prompt <文本>|--command <命令>]\n未选目录和模型时沿用中心本人默认设置，执行宿主由中心路由。登录凭证沿用若依；中心不可用时不会回退本机执行。\n原斜杠命令、@image:<路径> 和 @clipboard 均保留。PAICLI_RENDERER=inline|lanterna|plain。\r\n",
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "case": "local-unready",
+      "args": [
+        "--runtime",
+        "local"
+      ],
+      "expectedExit": 3,
+      "exit": 3,
+      "stdout": "",
+      "stderr": "独立命令行的安全装配尚未完成，本版本未启动本地执行。请使用 --runtime center，或等待独立模式交付。\r\n",
+      "pass": true
+    },
+    {
+      "case": "legacy-rejected",
+      "args": [
+        "runner",
+        "--once"
+      ],
+      "expectedExit": 2,
+      "exit": 2,
+      "stdout": "PaiCLI 运行方式：\r\n  java -jar paicli-cli.jar --runtime local   独立命令行（当前安全装配尚未开放）\r\n  java -jar paicli-cli.jar --runtime center  若依联机（中心身份、权限与记录）\r\nWindows paicli.ps1 是固定联机入口，不需要再传 --runtime。\r\n任务方式 /mode auto|plan|ask 与运行方式无关。联机失败不会自动切换本地。\r\n",
+      "stderr": "请在命令开头明确指定 --runtime local 或 --runtime center。\r\n",
+      "pass": true
+    },
+    {
+      "case": "duplicate-rejected",
+      "args": [
+        "--runtime",
+        "center",
+        "--runtime",
+        "local"
+      ],
+      "expectedExit": 2,
+      "exit": 2,
+      "stdout": "",
+      "stderr": "--runtime 只能在参数开头指定一次\r\n",
+      "pass": true
+    },
+    {
+      "case": "hosted-local-rejected",
+      "args": [
+        "--runtime",
+        "local"
+      ],
+      "expectedExit": 2,
+      "exit": 2,
+      "stdout": "",
+      "stderr": "网页终端只允许若依联机模式\r\n",
+      "pass": true
+    }
+  ],
+  "unexpectedFilesInSmokeHome": []
+}

@@ -1,0 +1,57 @@
+{
+  "title": "验收会员脚本独立复核",
+  "script": "scripts/mixun/prepare_uat_members.py",
+  "scriptSha256": "b364f2bd94e558f9825b61f28d3e6fc94140fe44885d29beab7a2d6372b9a2d1",
+  "result": "当前受审版本可按一次性3个合成业务会员范围执行",
+  "tests": 5,
+  "failures": 0,
+  "evidenceScript": "验收会员脚本独立检查.py",
+  "evidenceLog": "验收会员脚本独立检查.log",
+  "realMetadata": "5表均InnoDB；所有必填无默认主键均自增，w_user.create_time已填写；password255足bcrypt60位；状态及余额类型吻合。只读结构，无业务行读取。",
+  "guardColumnsFromMetadata": 84,
+  "excludedMetadataColumns": [
+    {
+      "table": "w_user",
+      "column": "uid",
+      "type": "int"
+    },
+    {
+      "table": "w_user_cancel_record",
+      "column": "op_uid",
+      "type": "bigint"
+    },
+    {
+      "table": "w_user_cancel_record",
+      "column": "audit_uid",
+      "type": "bigint"
+    },
+    {
+      "table": "w_user_complain_info",
+      "column": "admin_uid",
+      "type": "int"
+    },
+    {
+      "table": "w_mini_app_info",
+      "column": "creator_id",
+      "type": "bigint"
+    },
+    {
+      "table": "w_product",
+      "column": "creator_id",
+      "type": "bigint"
+    },
+    {
+      "table": "w_product_rewards",
+      "column": "creator_id",
+      "type": "bigint"
+    }
+  ],
+  "fixedFindings": [
+    "全局原子执行标记拒绝pending/committed重复，不重置",
+    "精确IN与完整集合/3行回读，取消LIKE通配",
+    "同一事务GET_LOCK与NOT NULL guard保护账户及孤儿关联",
+    "五直接关联表和数字会员引用图guard在关联写前",
+    "bcrypt随机凭据仅ACL私有JSON；公开报告/控制台无明文，失败不公开SQL正文"
+  ],
+  "scopeBoundary": "仅替身执行分支；没有调用真实DB写入、备份、ACL。平台账号/角色/认证记录不写，旧账号0更新，profile未实名/关闭，四余额及会员等级0。实际建样本后需另回读。"
+}

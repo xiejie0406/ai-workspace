@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-06",
+  "scope": "九项缺口中的4/9：受控网页抓取与中心历史装配容量",
+  "implementationStatus": "代码及契约测试已实现，等待主对话统一Maven运行",
+  "changes": [
+    {
+      "gap": 4,
+      "behavior": "DeepSeek受控搜索以ManagedPageSearch暴露PageFetcher；ToolRegistry选择原生provider抓取；其他provider仍用HTTP fallback。抓取先检查租约、URL策略、正容量与已绑定预算，再external预留、每次从ManagedProviderGrant取当前key、执行、消费usage并复核租约。失败计为UNCERTAIN；供应商未提供usage时保留估算，不把未知费用记零。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 811,
+          "needle": "class ManagedPageSearch",
+          "sha256": "e72743aa99cd88943aea2f417ccef0e94c0192d174a711b0b144deb7b51770a3"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 748,
+          "needle": "class BudgetedSearch",
+          "sha256": "e72743aa99cd88943aea2f417ccef0e94c0192d174a711b0b144deb7b51770a3"
+        }
+      ]
+    },
+    {
+      "gap": 9,
+      "behavior": "history视图与ledgerEntries共享累计容量，初始页与后续页在深复制/append前检查。32MiB UTF-8序列化字节、20000消息或账本条目、128媒体、1000000估算Token；既有10000页及游标前进约束保留。超限IOException，不返回局部结果、不截断，不修改初始对象。媒体按4096Token保守估算；原账本与历史重复内容按实际同时持有计入。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+          "line": 15,
+          "needle": "DEFAULT_CAPACITY",
+          "sha256": "a15036dca5056b3074121b15aee4adf051188100884bae623153511077c5dd81"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+          "line": 79,
+          "needle": "class CapacityCounter",
+          "sha256": "a15036dca5056b3074121b15aee4adf051188100884bae623153511077c5dd81"
+        }
+      ]
+    }
+  ],
+  "contractTests": [
+    {
+      "test": "ManagedPageSearchTest",
+      "cases": 6,
+      "method": "真实configureDerivedState/configureSearchBudget和BudgetedLlmClient；MockWebServer刷新grant HTTP；ToolRegistry私有fetcher选择返回同一PageFetcher；仅最终供应商HTTP由Mockito构造mock替代。",
+      "assertions": [
+        "轮换key而非旧key/宿主key，固定provider-context路径",
+        "正例取回markdown并保留input/output/cached与SEARCH身份",
+        "URL/credentials/private host、无预算、预算不足、失效租约均阻止供应商调用",
+        "刷新配置漂移invalidate、网络失败和返回前丢租约均拒绝成功结果并保留uncertain预留",
+        "供应商无usage保留非零估算，非DeepSeek不暴露PageFetcher"
+      ],
+      "evidence": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/ManagedPageSearchTest.java",
+        "line": 27,
+        "needle": "class ManagedPageSearchTest",
+        "sha256": "836e18cd52dd72dced2d8fdfa6dad066390a1476204799719a0a4d05de4f0d58"
+      }
+    },
+    {
+      "test": "NativeContextCapacityTest",
+      "cases": 6,
+      "method": "真实history/read与ledger/read MockWebServer分页响应；package-private小容量夹具仅用于边界测试，生产调用固定DEFAULT_CAPACITY。",
+      "assertions": [
+        "四维累计超限仅请求首个失败页，不继续分页",
+        "原账本不得重新获取一份容量",
+        "初始页超限不发送HTTP",
+        "容量内全部记录保留且返回对象修改不污染原始派发"
+      ],
+      "evidence": {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/NativeContextCapacityTest.java",
+        "line": 14,
+        "needle": "class NativeContextCapacityTest",
+        "sha256": "c61a11d227a67d8de9088285602a5db3c0ec9c12423cde701e848d91594a1f43"
+      }
+    }
+  ],
+  "validation": {
+    "testsRun": false,
+    "reason": "依主对话要求避免并发Maven与共享target写入，由主对话统一验证",
+    "suggestedSelection": "ManagedPageSearchTest,NativeContextCapacityTest,NativeContextAssemblerTest",
+    "static": "补丁范围与现有API人工核对，证据JSON解析及源码锚点核对",
+    "excluded": "未访问真实供应商、数据库、CDP或MCP；未部署或更新运行版本"
+  },
+  "limitations": [
+    "装配Token是容量保守估计，不冒称供应商精确tokenizer；模型自身上下文压缩和请求预算仍由现有Agent/预算层负责",
+    "本证据先记录已实现与待运行，不能视作契约测试已通过"
+  ]
+}

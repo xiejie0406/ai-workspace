@@ -1,0 +1,41 @@
+{
+  "scope": "本人本地上传实现与技术自查，不计独立审查/真实UI/真实目录上传通过",
+  "implementation": "复用若依profile/upload/mixun/validateduid和FileUploadUtils UUID；10MB/图片扩展/文件名边界；会员认证先于file读取；无OSS调用；url/fileName绝对URL+resourcePath",
+  "publicResourceBoundary": "沿用/profile公开GET，不能宣称私密图片ACL；设计§3.7",
+  "firstTestEvidence": {
+    "log": ".runtime/mixun-database-compat/talk-privacy-test.log",
+    "upload": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0
+    },
+    "statusFilter": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0
+    },
+    "wholeRun": "28tests中privacy夹具4error，非整轮通过"
+  },
+  "realWriteScope": "本代理只@TempDir真实文件写，无生产profile/业务DB/服务/HTTP操作；实际上传只主授权测试会员",
+  "sources": [
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/FileController.java",
+      "sha256": "43602bd3ef9672b3beab1f0e1488f30abe2bad4ec29f04c7f3ffdf25abfaa33a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/test/java/com/ruoyi/mixun/integration/MixunLocalUploadTest.java",
+      "sha256": "758bc19337cc98bd68f19523ee33125aaf0ce7d77313679a5621773c048ea6f9"
+    }
+  ],
+  "finalTestEvidence": {
+    "log": ".runtime/mixun-database-compat/talk-privacy-retest.log",
+    "finishedAt": "2026-12-06T15:29:36+08:00",
+    "sameRunTotal": 29,
+    "uploadCases": 4,
+    "statusFilterCases": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "testIsolation": "FileUploadUtils defaultBaseDir及RuoYiConfig.profile均恢复，最终测试已包含"
+}

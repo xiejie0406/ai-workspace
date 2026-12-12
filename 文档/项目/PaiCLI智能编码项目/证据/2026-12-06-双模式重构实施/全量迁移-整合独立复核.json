@@ -1,0 +1,320 @@
+{
+  "date": "2026-12-06",
+  "reviewer": "/root/core_extensions",
+  "reviewType": "独立只读代码整合复核；未参与所列API/Runner/执行核心/Eval整合实现",
+  "status": "所列七项发现已最终回读修正；未知字段回归的技术复验等待主对话结果，不替代业务验收。",
+  "reviewedFiles": [
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcSkillReferences.java",
+      "sha256": "52856cbec3d30c6caf55a17d43c910d9ceac5da2a5ffdfd4260ee63fd22c4215"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcToolService.java",
+      "sha256": "0ddc2159251d256d2e3e33e3967ab0ccc88b17c2e7da852b5187a712c43cd7f0"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+      "sha256": "999746a690deb04c4901e9bd2944fa66de1b9a54438072a3405d9c8f60b6cdc7"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/controller/PcRunnerController.java",
+      "sha256": "cddd68d73d6b3c8915d3a187f672c8e157a7e1dd9b4a5cabe96878627883aa73"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/resources/paicli/tools-v1.json",
+      "sha256": "a37f5d84cac1d5ebbd9b698046f6beb1122f7361701bf1ea8fcff3fb8152f628"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/CenterToolRegistry.java",
+      "sha256": "23ecdeb07c951e28492913ccb489829a0b0486f50200478d25df9a9e6842c882"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+      "sha256": "c1a8eefd0a068fecb3d24062cb6b2a56edc3eca5181263693b36671e7495cb19"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/history/ConversationHistoryView.java",
+      "sha256": "b68fb82873d8acdf216bc6e8339b6c934870c0f36b96214603db0cc0ce268441"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/prompt/PromptRepository.java",
+      "sha256": "2ab0f813c3d18ed874c1f7e87d401a1de97d204a212041033c4e93e10295e314"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/Agent.java",
+      "sha256": "0c8b59912d1e5555cd35abe0ad84e4883ea8f48c20449f01476d7cc830a7ab8a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/SubAgent.java",
+      "sha256": "a2bd85a19fc755ed4567afa5219f0a471f82e06aacb8b01738ff17d30b441574"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+      "sha256": "6d93baa218f19c1e0d5897894f7df5cdfb1ba090899473781f94f096088f3b79"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/PlanExecuteAgent.java",
+      "sha256": "220b96191bae50834a490d31b436a3ac7bf4518cb6c880a04d21b22a26f00d25"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/benchmark/relay/BenchmarkRelayProtocol.java",
+      "sha256": "eac7668ca3c90bb20d624823726d2a4de1a4888ebdf6759a69dc6fd5f57647c4"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-eval/src/main/java/com/paicli/eval/benchmark/relay/RelayWireConversions.java",
+      "sha256": "799f235ed6b1f095df05f3a952d2ce543cddf75fb25e37c99e58ba135b021321"
+    }
+  ],
+  "findings": [
+    {
+      "topic": "自带参考资料被误限为Markdown",
+      "initial": "base references与overlay共用写路径校验，原可读txt/json/yaml无法登记",
+      "final": "closed",
+      "evidence": "PcSkillReferences.files(raw,false)校验base安全相对路径，overlay仍仅references/*.md"
+    },
+    {
+      "topic": "中心读取回执未核对实际正文",
+      "initial": "读取仅比较资源指纹，篡改正文仍可记完成",
+      "final": "closed",
+      "evidence": "PcToolService.validateSkillReceiptText精确比较实际正文；大正文核对同owner/目录/session/task/call的已验证中心产物sha、UTF8大小和完整canonical卸载提示"
+    },
+    {
+      "topic": "Runner未核对冻结附件路径",
+      "initial": "返回file不同仍可接受同name/fingerprint响应",
+      "final": "closed",
+      "evidence": "CenterToolRegistry.executeSkillReference核对binding.arguments.file与result.file"
+    },
+    {
+      "topic": "原Skill附属文件读取覆盖缺失",
+      "initial": "中心仅允许references/与SKILL.md，原scripts/assets等安全相对文件未接",
+      "final": "closed",
+      "evidence": "PcSkillReferences.path支持base安全相对路径与只列登记条目的根目录；overlay写限制不变，不扫描宿主目录"
+    },
+    {
+      "topic": "恢复历史图片在执行前被剥离",
+      "initial": "Agent/SubAgent接入结构化history后仍无条件prune旧图",
+      "final": "closed",
+      "evidence": "Agent记忆已确认恢复媒体并从prune中排除；SubAgent跳过confirmedHistory媒体；Plan结构化历史直接投递"
+    },
+    {
+      "topic": "Team并行审查者账本模板与实际模板不一致",
+      "initial": "localReviewer先绑定账本再setPromptAssembler，先写fallback系统文本",
+      "final": "closed",
+      "evidence": "AgentOrchestrator并行reviewer先恢复历史/设置显式模板，再setConversationLedger"
+    },
+    {
+      "topic": "新版字段同步覆盖中心禁止未知字段硬限制",
+      "initial": "API完整回归toolsRejectUnregisteredFieldsBeforePersistingApproval发现stealToken未登记却未抛异常；独立回读确认18个工具根schema的additionalProperties=false均被漏掉。此前复核只比较字段集合/类型/required，未覆盖此中心硬限制。",
+      "final": "closed-at-code-review",
+      "evidence": "最终回读18个中心工具根inputSchema均显式additionalProperties=false；stealToken未登记；PcToolCatalogue.validateValue在未知字段上拒绝，propose在写TOOL_CALL/APPROVAL前调用此校验；原负例未降低或改写。保留新版grep分页、load_skill附件及save_skill_reference字段。",
+      "compatibilityBoundary": "该限制只恢复中心API登记schema；不将local内置工具原兼容schema放宽到center，也不因center限制改写本地原松模式。",
+      "technicalValidation": "统一API回归由主对话执行；本记录只确认最终源码和原负例，不提前宣称回归通过。"
+    }
+  ],
+  "verifiedAssertions": [
+    "API资料端点通过runner.lease和consumedTool要求已消费许可；task/lease/fence/version/argsHash/resourceHash/policyVersion/planVersion/rootFingerprint均按冻结提案比对。",
+    "实际参数取cp.arguments；approvedSkillRow锁定本人目录及生效Skill并核owner，写入只落中心SKILL_CONFIG.referenceOverlay。",
+    "资料变更、审计及同调用skillReferenceExecution在同事务保存；同调用换幂等键也返回原实际结果，不重复append。",
+    "Runner只在消费确认后调用资料端点；绑定或结果不明即使租约失效，保留已消费证据，不自动重放或发普通失败回执清除。",
+    "原18内置工具与API目录名称、字段集合、字段类型和必填集合逐项静态核对一致，capability元数据仍在。",
+    "普通ThreadLocal模板作用域在执行finally清理；Agent构造显式提供模板，Plan任务与Team异步reviewer使用捕获模板。",
+    "历史投递保留role/tool关联/媒体/Responses协议项，Plan/Team不再把history作为MCP索引开关控制的纯文本附加。",
+    "Eval WireMessage与WireChatResponse及双向转换保留responseItems与turnReminder；旧构造缺省参数保持兼容，新增纯转换测试覆盖两条往返。",
+    "新增闭环：18个中心内置工具均保留additionalProperties=false，未知字段在正式提案及审批持久化前拒绝；local原兼容语义独立。"
+  ],
+  "catalogueComparison": {
+    "sourceCount": 18,
+    "apiCount": 18,
+    "comparison": "参数名称集合、JSON类型、required集合，以及中心独有additionalProperties=false硬限制；本地兼容schema不作为放宽中心的依据。",
+    "rows": [
+      {
+        "name": "read_file",
+        "sourceParameters": {
+          "path": "string",
+          "offset": "integer",
+          "limit": "integer"
+        },
+        "capability": "files",
+        "errors": []
+      },
+      {
+        "name": "write_file",
+        "sourceParameters": {
+          "path": "string",
+          "content": "string"
+        },
+        "capability": "files",
+        "errors": []
+      },
+      {
+        "name": "edit_file",
+        "sourceParameters": {
+          "path": "string",
+          "old_text": "string",
+          "new_text": "string",
+          "replace_all": "boolean"
+        },
+        "capability": "files",
+        "errors": []
+      },
+      {
+        "name": "list_dir",
+        "sourceParameters": {
+          "path": "string"
+        },
+        "capability": "files",
+        "errors": []
+      },
+      {
+        "name": "glob_files",
+        "sourceParameters": {
+          "pattern": "string",
+          "path": "string",
+          "max_results": "integer"
+        },
+        "capability": "files",
+        "errors": []
+      },
+      {
+        "name": "grep_code",
+        "sourceParameters": {
+          "pattern": "string",
+          "path": "string",
+          "glob": "string",
+          "regex": "boolean",
+          "case_sensitive": "boolean",
+          "context_lines": "integer",
+          "max_results": "integer",
+          "output_mode": "string",
+          "offset": "integer",
+          "head_limit": "integer",
+          "max_chars": "integer"
+        },
+        "capability": "files",
+        "errors": []
+      },
+      {
+        "name": "execute_command",
+        "sourceParameters": {
+          "command": "string"
+        },
+        "capability": "command",
+        "errors": []
+      },
+      {
+        "name": "create_project",
+        "sourceParameters": {
+          "name": "string",
+          "type": "string"
+        },
+        "capability": "command",
+        "errors": []
+      },
+      {
+        "name": "search_code",
+        "sourceParameters": {
+          "query": "string",
+          "top_k": "integer"
+        },
+        "capability": "rag",
+        "errors": []
+      },
+      {
+        "name": "web_search",
+        "sourceParameters": {
+          "query": "string",
+          "top_k": "integer"
+        },
+        "capability": "web",
+        "errors": []
+      },
+      {
+        "name": "web_fetch",
+        "sourceParameters": {
+          "url": "string",
+          "max_chars": "integer"
+        },
+        "capability": "web",
+        "errors": []
+      },
+      {
+        "name": "browser_connect",
+        "sourceParameters": {},
+        "capability": "browser",
+        "errors": []
+      },
+      {
+        "name": "browser_disconnect",
+        "sourceParameters": {},
+        "capability": "browser",
+        "errors": []
+      },
+      {
+        "name": "browser_status",
+        "sourceParameters": {},
+        "capability": "browser",
+        "errors": []
+      },
+      {
+        "name": "load_skill",
+        "sourceParameters": {
+          "name": "string",
+          "file": "string",
+          "offset": "integer",
+          "limit": "integer"
+        },
+        "capability": "skills",
+        "errors": []
+      },
+      {
+        "name": "save_skill_reference",
+        "sourceParameters": {
+          "name": "string",
+          "file": "string",
+          "content": "string",
+          "overwrite": "boolean"
+        },
+        "capability": "skills",
+        "errors": []
+      },
+      {
+        "name": "save_memory",
+        "sourceParameters": {
+          "fact": "string",
+          "scope": "string",
+          "replace_id": "string",
+          "keep_both": "boolean"
+        },
+        "capability": "memory",
+        "errors": []
+      },
+      {
+        "name": "revert_turn",
+        "sourceParameters": {
+          "offset": "integer"
+        },
+        "capability": "snapshot",
+        "errors": []
+      }
+    ],
+    "rootAdditionalPropertiesFalseCount": 18,
+    "unregisteredStealTokenAllowed": false
+  },
+  "separateSelfCheck": {
+    "scope": "StdioTransportTest六个受影响跨进程场景；本部分属于自身修复检查，不冒充独立复核",
+    "result": "6/6实际JUnit方法经独立javac/java执行通过；保留原3秒恶意输出/实际停止断言，增加独立启动握手，无新增平台跳过",
+    "log": "ruoyi-backend/ruoyi-paicli/paicli-core/target/stdio-diag/six-fixture-diagnostic.log",
+    "maven": "主对话正在统一复验，不能将该手动诊断累加为另一份完整Maven通过数"
+  },
+  "limits": [
+    "未启动真实若依业务通道、真实模型、真实MCP、微信、正式评测或数据库业务写入。",
+    "复核只覆盖本文件明确列出的整合边界，不是对自身扩展实现的独立安全复核或全模块发布许可。",
+    "NativeContextAssembler仍有既有累计字节/媒体预算待加强处；当前页数上限不能证明所有恢复容量边界通过。"
+  ],
+  "integrationTechnicalVerification": {
+    "executor": "主对话",
+    "result": "原未知字段负例、审批前无持久化断言及18项硬约束检查已在6项定向复验中通过；不扩充独立代码复核范围",
+    "log": "全量迁移-中心失败项复验与候选打包.log",
+    "summary": "全量迁移-最终整合核对.json"
+  }
+}

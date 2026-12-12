@@ -1,0 +1,209 @@
+{
+  "time": "2026-12-06T12:11:35.849684+08:00",
+  "scope": "medical-test-v1只读SQL独立聚合后比对医疗GET；无业务写入，无UI结论",
+  "queries": {
+    "doctors": "SELECT id,dept_id,is_deleted FROM doctor_info ORDER BY id",
+    "departments": "SELECT id,name,is_deleted FROM dept ORDER BY id",
+    "nucleic": "SELECT IFNULL(week,\"<NULL>\") FROM nucleic",
+    "appointments": "SELECT IFNULL(time,\"<NULL>\"),is_deleted,IFNULL(status,\"<NULL>\"),IFNULL(h_id,\"<NULL>\") FROM appointment_info",
+    "packages": "SELECT id,title,price,is_deleted FROM physicalexamination ORDER BY id"
+  },
+  "rows": {
+    "doctors": [
+      [
+        "1",
+        "3",
+        "0"
+      ]
+    ],
+    "departments": [
+      [
+        "1",
+        "MEDICAL-UAT-CONTENT-20261206-KEEP-科室",
+        "0"
+      ],
+      [
+        "2",
+        "MEDICAL-UAT-CONTENT-20261206-DELETE-科室",
+        "1"
+      ],
+      [
+        "3",
+        "医疗验收-内科",
+        "0"
+      ]
+    ],
+    "nucleic": [],
+    "appointments": [
+      [
+        "2026-12-08",
+        "0",
+        "1",
+        "1"
+      ],
+      [
+        "2026-12-07",
+        "0",
+        "1",
+        "<NULL>"
+      ]
+    ],
+    "packages": [
+      [
+        "1",
+        "医疗验收-主流程-体检套餐",
+        "56.78",
+        "0"
+      ]
+    ]
+  },
+  "independentExpected": {
+    "doctor": [
+      {
+        "deptId": "3",
+        "name": "医疗验收-内科",
+        "count": 1
+      }
+    ],
+    "nucleic": {},
+    "appointments": [
+      {
+        "weeks": "2026-12-08",
+        "counts": 1
+      },
+      {
+        "weeks": "2026-12-07",
+        "counts": 1
+      }
+    ],
+    "packages": [
+      {
+        "id": "1",
+        "title": "医疗验收-主流程-体检套餐",
+        "price": "56.78"
+      }
+    ]
+  },
+  "apiResponses": {
+    "/echarts/getDoctor": {
+      "code": 200,
+      "data": {
+        "names": [
+          "医疗验收-内科"
+        ],
+        "counts": [
+          1
+        ]
+      },
+      "message": "成功"
+    },
+    "/echarts/getNucleic": {
+      "code": 200,
+      "data": {
+        "names": [],
+        "counts": []
+      },
+      "message": "成功"
+    },
+    "/echarts/getAppointment": {
+      "code": 200,
+      "data": {
+        "weeks": [
+          "2026-12-08",
+          "2026-12-07"
+        ],
+        "counts": [
+          1,
+          1
+        ]
+      },
+      "message": "成功"
+    },
+    "/physicalexamination/findAll": {
+      "code": 200,
+      "data": [
+        {
+          "applicablePeople": "合成验收对象，不代表医学适用建议",
+          "createTime": "2026-12-06 11:30:03",
+          "description": "医疗验收-主流程-合成描述",
+          "detail": "医疗验收-主流程-合成体检详情",
+          "id": 1,
+          "imageUrl": "/static/logo.png",
+          "isDeleted": 0,
+          "param": {},
+          "price": 56.78,
+          "reservedQuantity": 0,
+          "title": "医疗验收-主流程-体检套餐",
+          "type": "合成测试",
+          "updateTime": "2026-12-06 11:30:03"
+        }
+      ],
+      "message": "成功"
+    }
+  },
+  "staticCards": {
+    "用户总数": 100,
+    "销售总量": 1000000,
+    "收益总额": 300000,
+    "门店总数": 20
+  },
+  "caveats": [
+    "医生原统计不排逻辑删除且仅前6组，数量相同无稳定第二排序",
+    "核酸统计按原week分组、不排删除、不限日期；控制器去除NULL组，前端固定7项",
+    "挂号按完整time分组倒序7组，不是近7日、不排逻辑删除/取消/HPV，前端截取月日",
+    "体检只显示服务list前5条、饼图数值为价格不是销量或人数；无显式排序"
+  ],
+  "checks": [
+    {
+      "name": "医生分组与SQL独立聚合一致",
+      "passed": true
+    },
+    {
+      "name": "核酸分组与SQL独立聚合一致",
+      "passed": true
+    },
+    {
+      "name": "预约时间分组与SQL独立聚合一致",
+      "passed": true
+    },
+    {
+      "name": "有效体检套餐价格与SQL独立回读一致",
+      "passed": true
+    }
+  ],
+  "sourceComparison": {
+    "originalRoot": "D:\\1粤嵌毕设\\2第三阶段项目\\02项目2\\uni-app\\上线版本h5\\medical-v1\\gec-service-systemdemo\\src\\main",
+    "rulesUnchanged": [
+      "resources/mapper/DoctorInfoMapper.xml#getDoctorCount",
+      "resources/mapper/NucleicMapper.xml#getNucleicCount",
+      "resources/mapper/AppointmentInfoMapper.xml#getAppointmentInfoCounts"
+    ],
+    "activeRoot": "ruoyi-backend/ruoyi-medical/src/main",
+    "page": "frontend/admin-web/src/views/medical/echarts/list.vue",
+    "note": "核酸表没有is_deleted列；原统计也不按cancel/status过滤。核对只证明旧统计数据管线，不证明标题表达的近7日有效业务含义。"
+  },
+  "uiExpected": {
+    "doctorLabels": [
+      "医疗验收-内科"
+    ],
+    "doctorCounts": [
+      1
+    ],
+    "nucleic": "无有效分组；当前前端固定7槽可能空标签/空值，不可按7天0人认定",
+    "packageSlices": [
+      {
+        "name": "医疗验收-主流程-体检套餐",
+        "value": 56.78,
+        "percent": 100.0
+      }
+    ],
+    "appointmentLabels": [
+      "12-08",
+      "12-07"
+    ],
+    "appointmentCounts": [
+      1,
+      1
+    ]
+  }
+}

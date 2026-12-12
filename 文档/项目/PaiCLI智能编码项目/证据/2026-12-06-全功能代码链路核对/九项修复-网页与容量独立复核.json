@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-06",
+  "reviewer": "migration_gaps（未参与ManagedPageSearch/NativeContextAssembler修复实现）",
+  "scope": [
+    "NativeControlExecutor.ManagedPageSearch",
+    "ToolRegistry.webFetcher选择",
+    "ManagedProviderGrant刷新失败",
+    "BudgetedLlmClient.external预算结果",
+    "NativeContextAssembler容量/分页失败",
+    "对应ManagedPageSearchTest与NativeContextCapacityTest"
+  ],
+  "conclusion": "本轮只读独立复核未发现这些修复新增的确定性产品缺陷；待主对话统一测试。",
+  "checks": [
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+      "lines": [
+        89,
+        742,
+        780,
+        811,
+        817,
+        832
+      ],
+      "result": "deepseek显式装配同时实现SearchProvider和PageFetcher的ManagedPageSearch；配置预算复用实例；fetch先租约/网络/容量/预算检查，再预算预留后currentProvider刷新固定secret，返回前再检查租约；不支持fetch供应商仍走普通HTTP原路径。"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/tool/ToolRegistry.java",
+      "lines": [
+        1169,
+        1172,
+        1301
+      ],
+      "result": "webFetcher保留PageFetcher能力，没有再退化为无供应商预算的通用抓取。"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/ManagedProviderGrant.java",
+      "lines": [
+        15,
+        23,
+        35,
+        38
+      ],
+      "result": "刷新核验冻结搜索配置/secretRef/secretVersion/HTTP根许可；错误invalidate租约，预算external把预留计为UNCERTAIN而非自动重试。"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeContextAssembler.java",
+      "lines": [
+        15,
+        17,
+        36,
+        38,
+        58,
+        59,
+        71,
+        72,
+        82,
+        89,
+        90,
+        99,
+        114
+      ],
+      "result": "32MiB/20000记录/128媒体/100万估算Token四维累计限额；初始页、后续history和ledger共享计数；每条JSON流式UTF8计数，先核限额再追加；失败不返回局部context且不改原对象；分页固定end及单调前进；最终租约检查。"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/ManagedPageSearchTest.java",
+      "result": "已读6个离线测试：真实装配/ToolRegistry选择、grant刷新HTTP、计费用量、网络/租约/预算拒绝、未绑预算、grant变化、供应商异常及返回后丢租约、无usage估算及其他供应商fallback。供应商网络由mock替换，不声称真实联网。"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/test/java/com/paicli/runner/NativeContextCapacityTest.java",
+      "result": "已读4维参数化超限、ledger共享限额、初始页拒绝及临界记录数通过；断言停止下一HTTP请求、原始派发对象未改、成功时保留完整条目。"
+    }
+  ],
+  "nonIssues": [
+    "history与ledger重复估算会保守计费容量，但两份视图都实际占内存，共享限额属于预期，未静默截断。",
+    "会话手动压缩与自动压缩关闭的逻辑不同属于明确策略，不应将手动compact禁用。",
+    "NetworkPolicy拒绝私网/localhost和凭据URL保留；测试使用数字公网地址避免外部DNS。"
+  ],
+  "limits": [
+    "只读代码/离线测试范围核对；本代理未运行Maven或真实网络。",
+    "供应商HTTP异常可在external预算中保留预留而标记UNCERTAIN；这不是免费重试许可。",
+    "初始上下文其他配置的容量不在历史/原账本计数域，本次核对不声称全响应进程内存上界。"
+  ]
+}

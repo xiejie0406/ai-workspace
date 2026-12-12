@@ -1,0 +1,34 @@
+{
+  "scope": "独立复核根实现的本次102后台测试凭据修复；无真实DB/登录/私有明文读取",
+  "result": "限定一次性修复无保留阻断，可由root执行；真实登录仍需正常验证码",
+  "cause": "原token_urlsafe24产生32字符，实际UserConstants/SysLoginService限定5至20字符，前置拒绝；生成器已改15字节→20字符并保留重入拒绝",
+  "guards": [
+    "localhost3306 ry-vue固定连接",
+    "uid102+精确用户名/create_by/status/del_flag/未登录+私有旧密码bcrypt匹配",
+    "同ACL私有目录atomic pending含同次恢复密码先于首SQL写",
+    "单UPDATE仅密码/审计时间字段，同SQL再校全部条件及BINARY旧hash；no-force事务ROW_COUNT1及密码回读",
+    "角色/菜单/关联零写；同目录临时文件replace原凭据，文件bcrypt回读后pending清明文",
+    "未知提交或文件失败保留pending，不自动重置/重发；成功后公共记录无明文"
+  ],
+  "mockCases": 6,
+  "cases": [
+    "默认0写",
+    "成功1条件更新且20字符/文件DB一致、public不泄密",
+    "ROW_COUNT0拒绝，pending保留",
+    "未知提交保留新密码可核对，拒重入",
+    "文件replace失败保留pending可恢复",
+    "已登录账号0写拒绝"
+  ],
+  "fixture": "证据/后端兼容检查/后台凭据修复独立夹具.py",
+  "limits": "纯mock不验证真实Windows ACL或实际DB；复用已核受限父目录，不更改验证码/安全配置/角色，真实执行由主唯一进行",
+  "hashes": [
+    {
+      "path": "scripts/mixun/repair_admin_uat_credentials.py",
+      "sha256": "c49e8c6fcb77e8e31ad65dce4d05644922b43b5f5118aaf284ad62ad979f53a6"
+    },
+    {
+      "path": "scripts/mixun/prepare_admin_uat.py",
+      "sha256": "c5c400af8113be15d37388e7a04817aea3b0446bee10c47563066207c0998d08"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "fixtureOnly": true,
+  "elapsedSeconds": 0.625,
+  "exit": 1,
+  "junctionExists": false,
+  "sameResolvedTarget": false,
+  "stdout": "",
+  "stderr": "The filename, directory name, or volume label syntax is incorrect.\r\n",
+  "originalFailure": "waitFor(3,SECONDS) false before assertions reached production API",
+  "productionChanged": false,
+  "pythonProbeMeaning": "Python subprocess的Windows引号序列化与Java ProcessBuilder不同，exit1属于诊断调用自身，不作为原夹具失效原因。",
+  "javaProcessBuilderProbe": {
+    "sameCommandAsFixture": true,
+    "waitSeconds": 30,
+    "exited": true,
+    "exit": 0,
+    "elapsedMilliseconds": 1949,
+    "directoryExists": true,
+    "sameFileAsTarget": true,
+    "temporaryFixtureRemoved": true
+  },
+  "diagnosis": "完整回归失败发生在waitFor(3秒)超时，尚未执行目标产物拒绝断言。相同Java启动方式可创建真实junction，未观察到生产边界失败；3秒对当前Windows启动耗时缺余量。",
+  "fix": {
+    "testOnly": true,
+    "waitSeconds": 30,
+    "timeoutTerminationSeconds": 5,
+    "captureDiagnosticOutput": true,
+    "assertActualJunction": true,
+    "businessAssertionsUnchanged": [
+      "upload returns503",
+      "redirected outside stays empty",
+      "redirected existing artifact read returns503"
+    ],
+    "productionChanged": false,
+    "mavenRun": "未并发启动，等待主对话定向复验"
+  },
+  "testSourceSha256": "309db2517a0b245e78d04be1558012e8328eb43418e71cb39b29af2d79e808ce"
+}

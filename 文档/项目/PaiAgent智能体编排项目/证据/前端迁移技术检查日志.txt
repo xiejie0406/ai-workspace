@@ -1,0 +1,38 @@
+PaiAgent 前端迁移技术检查（2026-12-06）
+环境：Windows，本工作区 frontend/admin-web；仅离线构建及测试，不连接业务数据库、不调用收费模型、不操作真实用户会话。
+本文件保存实际工具结果的摘要与关键输出，不冒充完整原始终端转储。
+
+1. npm run typecheck:paiagent
+首次发现 NodeConfig.vue 模板直接使用 crypto 的 TS2339，已将条件新增操作移到 script 函数。
+修复后第二轮及包含新增测试的最新一轮均退出 0。
+
+2. npm run build:prod
+退出 0；Vite 6.4.3，3297 modules transformed，完成 rendering chunks、computing gzip size 及 gzip 插件输出。
+产物包含 PaiAgent 五页面及 FlowCanvas 分块。
+全管理端已有大体积分块，构建不代表页面或业务功能验收通过。
+
+3. npm run test:unit:paiagent -- --pool=threads --reporter=verbose
+首轮可观察结果：3 个文件、6 个用例通过。
+- stream.spec.ts：跨CRLF、UTF8逐字节分块、多data行合并、Header认证与POST正文；断流未完成不伪造成功。
+- workflowCompatibility.spec.ts：旧供应商类型、坐标、扩展字段、参数引用保存还原；ReAct与供应商识别。
+- validation.spec.ts：模型/提示词参数缺失拒绝；固定值0被保留。
+其余发现：editor.spec.ts 公共路径pi.svg被Vitest转换成Windows无效file URL；已将模板图片地址改为动态绑定。
+llmConfig.spec.ts worker 启动响应超时，不是业务用例断言失败，未计通过。
+本轮退出 1，不能称全测试通过。
+为避免无依据重复运行，针对上述原因将纯逻辑用例显式切到 node 环境，组件用例保留 jsdom，并单 worker 顺序复跑。
+复跑（forks，单 worker，纯逻辑用例 node 环境）观察到 3 文件 6 用例通过；llmConfig 组件实际挂载耗时 10941ms，超过 Vitest 默认 5000ms；editor worker 启动响应超时。该轮退出1，1用例超时、6通过、1 worker错误。
+按实际环境耗时将两个组件用例的执行时限配置为30000ms，业务断言不变，已定向复跑这两个组件。
+已核对本地 Vitest 4.1.11：worker响应等待60000ms和runner启动90000ms为工具内置常量，未修改node_modules或绕过检查。
+最终组件定向复跑：llmConfig.spec.ts 1例通过，耗时5520ms；editor.spec.ts 仍未能启动worker，工具在60000ms内未收到响应，未进入业务断言。该命令因worker错误退出1，不记为全量通过。
+合并已明确的定向结果：stream 2例、workflowCompatibility 2例、validation 2例、llmConfig 1例，共7例通过；editor 1例受工具worker启动限制未完成。
+已保留最初资源导入错误、执行超时和修正记录，不把缺失用例改记通过。不再对同一worker启动原因重复尝试；当前无挂起或重复Vitest任务。
+
+4. 新增依赖
+Vue Flow core 1.48.2、background 1.3.2、controls 1.1.3、minimap 1.5.4，均精确版本并更新 package-lock.json。
+未新增 React 活跃前端，未更改若依主导航、登录或权限真相。
+
+5. 证据边界
+目前没有浏览器实际操作、真实模型调用、数据库迁移、页面截图或用户接受证据。
+
+6. 最终源码检查
+冻结NodeConfig深层dirty监听、动态pi.svg及stream reader释放后，npm run typecheck:paiagent 退出0。随后串行执行最终构建，完整终端输出见前端最终构建日志.txt；最终 npm run build:prod 已退出0，输出 PaiAgent final build exit: 0。该构建覆盖冻结后的最终源码。

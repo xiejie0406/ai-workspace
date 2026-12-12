@@ -1,0 +1,188 @@
+{
+  "date": "2026-12-06",
+  "reviewer": "migration_gaps",
+  "independence": "未参与本轮四篇文档正文修改；只读审查，仅写此一次性JSON。",
+  "scope": [
+    "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+    "文档/项目/PaiCLI智能编码项目/完整迁移设计.md",
+    "文档/项目/PaiCLI智能编码项目/页面使用说明.md",
+    "文档/项目/PaiCLI智能编码项目/开发记录/2026-10-03-完整迁移实施记录.md"
+  ],
+  "checks": [
+    {
+      "item": "结构与功能覆盖",
+      "result": "checked",
+      "evidence": "设计与对应表各五章；对应表32组原功能1–32连续；工具表18行；原command_matrix51项仍引用保留；原Phase0–7完整保留。"
+    },
+    {
+      "item": "五Maven工程及前后端包",
+      "result": "checked-with-findings",
+      "evidence": "core/runner/cli/api/eval职责、Vue页面/API/类型/状态装配均在对应表；发现功能9组件位置错误，见finding3。"
+    },
+    {
+      "item": "local公开门禁与阶段",
+      "result": "checked",
+      "evidence": "Main.runStandalone:226–228明确返回3，旧runNative仍保留私有，不解除门禁；四文档均不称local完整可用，Phase未用编译数量代替业务完成。"
+    },
+    {
+      "item": "命令语法",
+      "result": "checked",
+      "evidence": "PcCommandService.help:252及trust/resume分派、CenterCli:312/316/320与文档一致：resume候选→精确version；trust预览→hash/version批准；非交互不默认批准，网页绑定终端不可换session。原命令族保留来源和原生local门禁，新增中心approval命令单列。"
+    },
+    {
+      "item": "记忆作用域及资源版本",
+      "result": "checked",
+      "evidence": "功能9/修复3与HttpCentralMemoryStore.list和PcRunnerContextService:59–79一致：project/global双读取，PERSONAL规范global；顶层version属于task，verify/delete memoryVersion比冻结arguments.version并CAS，clear不覆盖任务identity。"
+    },
+    {
+      "item": "API解析器单源",
+      "result": "checked",
+      "evidence": "API POM:18只以test引runner；:23 generate-sources仅复制唯一core SkillFrontmatterParser.java；:24 build-helper只加该生成目录。API/src无第二份Parser，target/generated-sources解析源与core源码字节相同；本文不预判最终JAR产物验证。"
+    },
+    {
+      "item": "真实验证边界",
+      "result": "checked",
+      "evidence": "当前节和对应表均明确最终API/CLI/候选仍收口、图稿/HTTP夹具/H2属于技术证据，不记真实模型/业务库/PTY/发布/用户接受通过；旧691/282结果位于各自已结束历史范围，不混为当前九项最终结果。"
+    }
+  ],
+  "findings": [
+    {
+      "id": 1,
+      "severity": "文档事实一致性",
+      "path": "文档/项目/PaiCLI智能编码项目/完整迁移设计.md",
+      "lines": [
+        61,
+        65,
+        74
+      ],
+      "problem": "能力表标题仍为当前变化，写Plan/Team目前拼接文本；下一段还称原功能表旧工具数量/缺口。与已修结构化历史及对应表v2.1/18工具矛盾。",
+      "recommended": "将1.4明确标为重构前调研基线；当前完整能力追溯段指向最新对应表，不把新表称为旧工具数量。",
+      "status": "closed-by-parent-and-independently-reread",
+      "resolution": "主对话原位修改；已回读当前正文与实际代码。"
+    },
+    {
+      "id": 2,
+      "severity": "实际UI入口",
+      "paths": [
+        "文档/项目/PaiCLI智能编码项目/完整迁移设计.md",
+        "文档/项目/PaiCLI智能编码项目/页面使用说明.md"
+      ],
+      "lines": [
+        88,
+        70
+      ],
+      "problem": "写高级设置→Skills，实际connections/index.vue:4按钮为高级能力，打开后Skills页签。",
+      "recommended": "使用模型与设置→高级能力→Skills。",
+      "status": "closed-by-parent-and-independently-reread",
+      "resolution": "主对话原位修改；已回读当前正文与实际代码。"
+    },
+    {
+      "id": 3,
+      "severity": "组件包对应",
+      "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+      "lines": [
+        60
+      ],
+      "problem": "功能9写knowledge/index.vue内PersonalKnowledgeConfig，但该组件仅由connections/index.vue:6/45引入，走personal.ts保存搜索/向量设置。真实记忆管理在knowledge长期记忆与冲突页签/MemoryEditor/MemoryVerification。",
+      "recommended": "功能9改为真实记忆管理页面/组件；检索配置的组件与personal.ts归到对应搜索/向量功能。",
+      "status": "closed-by-parent-and-independently-reread",
+      "resolution": "主对话原位修改；已回读当前正文与实际代码。"
+    },
+    {
+      "id": 4,
+      "severity": "功能10实际开关归属",
+      "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+      "lines": [
+        61
+      ],
+      "problem": "自动事实列当前标个人知识设置/knowledge.ts；实际三开关位于connections/index.vue:12 高级能力→预算、策略与保留，并由:35 workspaces.ts getPolicy/savePolicy及:150保存个人策略。",
+      "recommended": "功能10前端列明确上述入口/workspaces.ts，knowledge.ts仅用于记忆管理。",
+      "status": "closed-by-parent-and-independently-reread",
+      "resolution": "功能10改为connections高级能力→预算、策略与保留及workspaces.ts；功能11并注相同policy来源；已回读实际行并核对组件导入/保存方法。"
+    },
+    {
+      "id": 5,
+      "severity": "依赖边界措辞",
+      "path": "文档/项目/PaiCLI智能编码项目/完整迁移设计.md",
+      "lines": [
+        123
+      ],
+      "problem": "API当前不依赖core/runner未区分生产与test；API POM已引test-scope runner，实际目标是不引原生core/runner运行依赖。",
+      "recommended": "限定生产/运行依赖；test-scope仅契约回归，纯Parser按唯一源码生成。",
+      "status": "closed-by-parent-and-independently-reread",
+      "resolution": "设计限定paicli-api生产/运行依赖不引core/runner，test-scope回归与Parser单源生成单列；已回读实际POM和正文。"
+    }
+  ],
+  "limits": [
+    "没有修改正文或产品代码、运行模型/真实DB/外部服务/Maven。",
+    "图稿6项浏览器检查由主对话给定，本代理未重复认领页面验收。",
+    "最终九项修复JSON尚待主对话汇总，允许该引用暂为待生成；未提前写Java或候选检查通过。"
+  ],
+  "readFileSha256": [
+    {
+      "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+      "sha256": "6cb7147ed2fbee20b5c92e52c748737e831d34d48bc3e5baae2f8784debeaada"
+    },
+    {
+      "path": "文档/项目/PaiCLI智能编码项目/完整迁移设计.md",
+      "sha256": "aadb6eb23d4860e0d8970064892fe126f91d354f0937bb4b82ff015ed9b17d46"
+    },
+    {
+      "path": "文档/项目/PaiCLI智能编码项目/页面使用说明.md",
+      "sha256": "639db16458591e7e22581767e42e4a1b39d1edcda6c3c7e2dda5c5348b71cdcd"
+    },
+    {
+      "path": "文档/项目/PaiCLI智能编码项目/开发记录/2026-10-03-完整迁移实施记录.md",
+      "sha256": "5158b3711b05190de0e07173cd7f4d6df9d4f57b54f1049fe687ec1cdfcfaba0"
+    }
+  ],
+  "conclusion": "本轮5项确定静态文档问题已由主对话原位修正并独立回读关闭；结构/数量/包与入口/命令/记忆契约/解析单源/阶段与验证边界检查完成。最终测试和候选产物结论只引用主对话最终核对JSON，不在此记业务或发布通过。",
+  "verificationStatus": "static-review-closed; final-tests-and-candidate-results-defer-to-final-evidence",
+  "finalEvidence": "九项修复-最终核对.json（主对话统一汇总；允许待生成自链，不提前认定）",
+  "finalReviewedSourceSha256": [
+    {
+      "path": "frontend/admin-web/src/views/paicli/connections/index.vue",
+      "sha256": "991ccfa8bafe9e8efca993c35cb62ce8cec629b8d8c1b4db943dfd7cef602ff5"
+    },
+    {
+      "path": "frontend/admin-web/src/views/paicli/knowledge/index.vue",
+      "sha256": "fcae1f45ea5a24e21eb51e47e23889198fbc58e3b0c793020295b9d211bab355"
+    },
+    {
+      "path": "frontend/admin-web/src/api/paicli/workspaces.ts",
+      "sha256": "237517b206de3075763ea918de113370ad689506a28a5c96b65a1aff18d6d7da"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/pom.xml",
+      "sha256": "d0a691f13715b42f58bc8779c6a0140b264a2e1ab4ad73c58d91c05682cd13f7"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/skill/SkillFrontmatterParser.java",
+      "sha256": "fdcb4b003d1f564767aba6f227e99d198dce33ee6a4e37b50b6d0a29fc3e2667"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+      "sha256": "3b4d2f289efe24784c3fc2ae5eedd055740c791f06fa92dda0dafa148d4522d3"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+      "sha256": "22eed6b83c179ca06984870f05ad4a097b019f673ef50fa5b6068c6ead5aac81"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+      "sha256": "3f728c9ed1c57712ad4eaea44e1d605570b9cbac08a2d117d556087776b73c2d"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/Main.java",
+      "sha256": "65a7a28899fb7bfe8734dcd808564626e13994fbf2fe4f72f9d5d6880fc9ed87"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/CenterCli.java",
+      "sha256": "aec7ea5291ec32f82383557a960c674a9122b7fe2a06b079614d35709c43453b"
+    },
+    {
+      "path": "contracts/paicli/runner-v1.openapi.yaml",
+      "sha256": "e2b6c82dc8b47caf6eecf4affe8957cf5529d42e4c04459c6b63f254b23bd031"
+    }
+  ]
+}

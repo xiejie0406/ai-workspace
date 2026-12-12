@@ -1,0 +1,52 @@
+{
+  "scope": "密询私有HTTP CORS和WebSocket预检；不修改共享平台安全、真实握手或业务权限",
+  "source": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/integration/MixunApiSecurityConfiguration.java",
+  "sourceSha256": "84bf80ee62af011f2d4f19a8c66ac185a3924710e1cb683da96810993a156019",
+  "test": "ruoyi-backend/ruoyi-mixun/src/test/java/com/ruoyi/mixun/integration/MixunLocalCorsSecurityTest.java",
+  "testSha256": "2cda1e709e4fae7e6965dde83c01f32feae65cd06142bf986193f8340860f31d",
+  "before": {
+    "probe": "本轮子执行者本机OPTIONS只读复现",
+    "path": "/mixun/api/qa/list",
+    "origin": "http://127.0.0.1:9096",
+    "requestMethod": "POST",
+    "requestHeaders": [
+      "content-type",
+      "x-app-common",
+      "x-app-token",
+      "authorization"
+    ],
+    "httpStatus": 401,
+    "corsHeadersPresent": false,
+    "diagnosis": "密询独立SecurityFilterChain未接入CORS，预检在业务HandlerInterceptor前被会员认证拒绝"
+  },
+  "technicalValidation": {
+    "log": "ruoyi-backend/ruoyi-mixun/local-cors-test.log",
+    "mainJavaCompiled": 998,
+    "corsTests": 7,
+    "existingHandshakeTests": 4,
+    "failures": 0,
+    "errors": 0,
+    "result": "BUILD SUCCESS",
+    "completedAt": "2026-12-06T13:19:49+08:00",
+    "evidenceLimits": "MockMvc使用隔离fallback链和合成身份，只证明私有来源/头/方法及链范围；真实RuoYi后台与Upgrade结果由根联机记录证明。测试fallback OPTIONS 401不是实际平台OPTIONS预期。"
+  },
+  "origins": [
+    "http://127.0.0.1:9096",
+    "http://localhost:9096"
+  ],
+  "methods": [
+    "GET",
+    "POST",
+    "OPTIONS"
+  ],
+  "headers": [
+    "Content-Type",
+    "X-App-Common",
+    "X-App-Token",
+    "Authorization"
+  ],
+  "websocketBoundary": "只有新增预检使用这两个9096来源，真实GET仍用既有5173/8080/servicewechat等显式握手白名单和会员token/status检查",
+  "independentReview": "主协调的前端代理已独立只读审查条件通过；实现者自测不替代独立复核",
+  "deployedValidationReference": "文档/项目/密询社交项目/证据/后端兼容检查/本地跨域联机.json",
+  "deployedValidationOwnership": "根独占执行、停启和记录；子执行者不重复探测或复制当前运行状态。"
+}

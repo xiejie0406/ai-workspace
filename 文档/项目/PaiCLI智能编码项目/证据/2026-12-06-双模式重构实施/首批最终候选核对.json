@@ -1,0 +1,68 @@
+{
+  "artifact": "ruoyi-backend/ruoyi-paicli/paicli-cli/target/paicli-cli-3.9.2.jar",
+  "sha256": "55175c4cf77018b3b2185a8b24c2e116369938cd873ee0201acdd34e5d5141ab",
+  "size": 39890319,
+  "classesCompared": 656,
+  "mismatches": [],
+  "entryChecks": [
+    {
+      "name": "help",
+      "args": [],
+      "expected": 0,
+      "exit": 0,
+      "passed": true,
+      "stdout": "PaiCLI 运行方式：\r\n  java -jar paicli-cli.jar --runtime local   独立命令行（当前安全装配尚未开放）\r\n  java -jar paicli-cli.jar --runtime center  若依联机（中心身份、权限与记录）\r\nWindows paicli.ps1 是固定联机入口，不需要再传 --runtime。\r\n任务方式 /mode auto|plan|ask 与运行方式无关。联机失败不会自动切换本地。\r\n",
+      "stderr": ""
+    },
+    {
+      "name": "center-help",
+      "args": [
+        "--runtime",
+        "center",
+        "--help"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "passed": true,
+      "stdout": "PaiCLI 个人智能编码终端\n用法: paicli [--session <id>] [--directory <目录ID>] [--prompt <文本>|--command <命令>]\n未选目录和模型时沿用中心本人默认设置，执行宿主由中心路由。登录凭证沿用若依；中心不可用时不会回退本机执行。\n原斜杠命令、@image:<路径> 和 @clipboard 均保留。PAICLI_RENDERER=inline|lanterna|plain。\r\n",
+      "stderr": ""
+    },
+    {
+      "name": "local-closed",
+      "args": [
+        "--runtime",
+        "local"
+      ],
+      "expected": 3,
+      "exit": 3,
+      "passed": true,
+      "stdout": "",
+      "stderr": "独立命令行的安全装配尚未完成，本版本未启动本地执行。请使用 --runtime center，或等待独立模式交付。\r\n"
+    },
+    {
+      "name": "legacy-rejected",
+      "args": [
+        "runner",
+        "--once"
+      ],
+      "expected": 2,
+      "exit": 2,
+      "passed": true,
+      "stdout": "PaiCLI 运行方式：\r\n  java -jar paicli-cli.jar --runtime local   独立命令行（当前安全装配尚未开放）\r\n  java -jar paicli-cli.jar --runtime center  若依联机（中心身份、权限与记录）\r\nWindows paicli.ps1 是固定联机入口，不需要再传 --runtime。\r\n任务方式 /mode auto|plan|ask 与运行方式无关。联机失败不会自动切换本地。\r\n",
+      "stderr": "请在命令开头明确指定 --runtime local 或 --runtime center。\r\n"
+    },
+    {
+      "name": "hosted-local-rejected",
+      "args": [
+        "--runtime",
+        "local"
+      ],
+      "expected": 2,
+      "exit": 2,
+      "passed": true,
+      "stdout": "",
+      "stderr": "网页终端只允许若依联机模式\r\n"
+    }
+  ],
+  "limitation": "Candidate only, local public launch closed; not installed or switched; no real model call."
+}

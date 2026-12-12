@@ -1,0 +1,947 @@
+{
+  "version": 1,
+  "date": "2026-12-06",
+  "purpose": "按功能与代码包对照，对报价/销售草稿、采购、制造/齐套/排产做只读业务逻辑核对；本文件为该分工唯一机器证据",
+  "scope": {
+    "business_code_modified": false,
+    "real_database_connected": false,
+    "models_or_external_network_called": false,
+    "maven_or_services_started": false,
+    "business_acceptance_executed": false,
+    "review_method": "实读前端/请求/Controller/Service/SQL调用，沿具体样本作静态路径推演；未执行来源代码；相关来源逐文件差异复核"
+  },
+  "expectation_precedence": "用户本次只读授权与迁移范围优先；来源规格仅建立候选业务预期。排产以2026-05-14简化MVP spec解释现有范围，早期生产级要求单列差距，不伪造审批要求。",
+  "summary": {
+    "modules": 3,
+    "confirmed_findings": 8,
+    "source_existing": 8,
+    "migration_introduced_confirmed": 0,
+    "module_business_or_java_tests_run": 0
+  },
+  "core_flow_coverage": [
+    {
+      "module": "询报价与销售草稿",
+      "flows": [
+        "客户有效性→创建报价→RFQ上传/粘贴→商品匹配/人工候选→成本/价格/折扣→风险/审批→导出→接受锁定→销售草稿→确认→订单池",
+        "前端QuoteList/RfqInquiries/SalesOrders/SalesOrderDrafts/DeliveryTracking与API包装；审批/编辑API可直接调用"
+      ],
+      "checked_boundaries": [
+        "customer active/product matching/cost guard",
+        "价格修改与审批一致性",
+        "单据状态转移/版本锁定",
+        "canonical草稿推单事务/串行重复请求",
+        "替代推单入口、来源/交期交接"
+      ],
+      "concurrency_limit": "canonical push有事务和order_no唯一键，但读取状态非CAS；未做并发/故障注入，不把串行重复检查当并发已验证。",
+      "findings": [
+        "QSP-01",
+        "QSP-02",
+        "QSP-03",
+        "QSP-04"
+      ]
+    },
+    {
+      "module": "采购",
+      "flows": [
+        "助手解析→确认匹配→询价待办→供应商/平台选择→采购草稿→持久化/重载",
+        "独立采购需求→订单→到货→对账及供应商价的本地mock路径"
+      ],
+      "checked_boundaries": [
+        "ID生成/重启唯一性",
+        "全量重建SQL原子性/吞错",
+        "失败反馈/本地演示",
+        "草稿来源选择与PRD差距"
+      ],
+      "findings": [
+        "QSP-05",
+        "QSP-06"
+      ]
+    },
+    {
+      "module": "制造/齐套/排产",
+      "flows": [
+        "生产资料BOM/工艺/资源/日历维护→订单池→齐套→BOM展开/现存锁定安全库存/在途→模拟排程→调整/锁定/撤销→发布四类草稿",
+        "生产订单→工单→报工→完工入库为本地mock路径，未与发布草稿接通"
+      ],
+      "checked_boundaries": [
+        "共享物料供应分配",
+        "同物料多订单备料交接",
+        "双推单入口状态/交期/来源",
+        "日历与启发式引擎输入边界",
+        "发布事务和默认草稿状态"
+      ],
+      "findings": [
+        "QSP-04",
+        "QSP-07",
+        "QSP-08"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "QSP-01",
+      "module": "询报价与销售草稿",
+      "title": "审批角色由客户端正文决定，缺省直接视作管理员",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 2373,
+          "end_line": 2376
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 1038,
+          "end_line": 1052
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/controller/QuoteAssistantController.java",
+          "line": 33,
+          "end_line": 35
+        }
+      ],
+      "entry": "POST /knowflow/erp-ai/quote/quotes/{id}/approve",
+      "trigger_sample": "已登录、仅获knowflow:access的普通用户，对pending_approval报价提交{}；无需真实sales_manager身份。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/02-报价助手/PRD（主）.md",
+          "line": 291,
+          "rule": "毛利过低需要主管审批；权限由真实身份决定",
+          "source_line_text": "| 毛利过低 | 需要主管审批 |"
+        },
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/接口文档/AI报价助手接口文档.md",
+          "line": 138,
+          "rule": "审批治理需要admin/sales_manager角色",
+          "source_line_text": "| **使用场景** | 第四阶段治理面板的\"审批与客户协作\"Tab；配置审批触发条件（低毛利阈值、阻断/非阻断）。需要 admin/sales_manager 角色。 |"
+        }
+      ],
+      "actual": "Controller只检查模块访问权并原样转发body；requireAnyRole读取operatorRole/role且缺省admin，故{}通过，审批写入approved。",
+      "impact": "模块访问权等同审批权；审批人与审计身份也可由正文伪造。",
+      "minimal_suggestion": "从SecurityContext取得当前用户和平台角色/权限，审批端点设独立权限；拒绝客户端声明身份。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "source_sha256": "985bf57a81f919bc76c684a5abb33f09107309f76a590f0da9dab248545a00ac",
+          "active_sha256": "d402d1d48dd06544996bbc07f8bba83997e9afc09cca655de4df3936c3d72aca",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    },
+    {
+      "id": "QSP-02",
+      "module": "询报价与销售草稿",
+      "title": "改单价或折扣不重算毛利、不撤销审批，旧审批可导出新价格",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 659,
+          "end_line": 668
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 1920,
+          "end_line": 1933
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 2060,
+          "end_line": 2089
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 1057,
+          "end_line": 1079
+        }
+      ],
+      "entry": "PUT /knowflow/erp-ai/quote/quotes/{id}/lines/{lineId} → POST .../export",
+      "trigger_sample": "已审批且未accepted锁定的报价，成本80、单价100、marginRate20、lineStatus=priced；PUT {unitPrice:70}，随后export {format:\"csv\"}。另仅增discountRate也会改变实收金额。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/02-报价助手/PRD（主）.md",
+          "line": 196,
+          "rule": "修改数量或实际单价时联动行金额、折扣和毛利",
+          "source_line_text": "5. 用户修改数量或实际单价时，页面实时计算行金额、折扣率和毛利率。"
+        },
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/00-product/erp-mvp-prd/04-quote-prd.md",
+          "line": 107,
+          "rule": "低毛利必须审批，价格依据可核对",
+          "source_line_text": "- 低毛利必须审批。"
+        }
+      ],
+      "actual": "updateLine/fillLine只改输入与金额；recalculateTotals汇总已有marginRate，没有重新赋值marginRate/lineStatus，没有撤销quoteStatus=approved；export只检查状态。70售价的实际毛利应约-14.29%，返回仍可显示20%。",
+      "impact": "旧的毛利风险与审批结论套用到已变更/亏本价格，正式输出可绕过重新审批。",
+      "minimal_suggestion": "后端统一按折后净单价重算毛利/风险，实质价格变更使审批失效并清理旧快照关联；导出重新校验审批覆盖的版本。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "source_sha256": "985bf57a81f919bc76c684a5abb33f09107309f76a590f0da9dab248545a00ac",
+          "active_sha256": "d402d1d48dd06544996bbc07f8bba83997e9afc09cca655de4df3936c3d72aca",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    },
+    {
+      "id": "QSP-03",
+      "module": "询报价与销售草稿",
+      "title": "直接审批可把成本缺失或未匹配报价转为可正式导出状态",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 1038,
+          "end_line": 1065
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "line": 2308,
+          "end_line": 2347
+        }
+      ],
+      "entry": "POST .../quotes/{id}/approve → POST .../quotes/{id}/export",
+      "trigger_sample": "即使使用真实主管身份：创建有未匹配或成本缺失明细的草稿，跳过submit-approval，直接approve，再export csv。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/00-product/erp-mvp-prd/04-quote-prd.md",
+          "line": 105,
+          "rule": "未匹配商品、成本缺失不得正式报价",
+          "source_line_text": "- 未匹配商品不能正式报价。"
+        },
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/02-报价助手/PRD（主）.md",
+          "line": 290,
+          "rule": "成本缺失只能草稿，不能生成正式报价",
+          "source_line_text": "| 成本缺失 | 不允许自动生成正式报价，只能草稿 |"
+        }
+      ],
+      "actual": "approveQuote不要求pending_approval、不校验明细或blocking策略，审批记录可为空仍写approved；export无重新风险校验。策略blocking字段仅保存，createLineApprovals没有据其阻断。",
+      "impact": "主管审批通道也能违反硬性阻断，不能只修复角色来源。",
+      "minimal_suggestion": "审批操作要求合法前态与待审批记录，成本/匹配为不可批准的硬阻断；正式导出集中校验当前业务不变量。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+          "source_sha256": "985bf57a81f919bc76c684a5abb33f09107309f76a590f0da9dab248545a00ac",
+          "active_sha256": "d402d1d48dd06544996bbc07f8bba83997e9afc09cca655de4df3936c3d72aca",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    },
+    {
+      "id": "QSP-04",
+      "module": "询报价与销售草稿/制造与排产",
+      "title": "排产页另一个推单入口绕过草稿确认并丢失交期和来源",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "line": 140,
+          "end_line": 190
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/SalesOrderDraftService.java",
+          "line": 90,
+          "end_line": 120
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/SalesOrderDraftService.java",
+          "line": 183,
+          "end_line": 200
+        },
+        {
+          "file": "frontend/admin-web/src/views/knowflow/pages/ErpPlanning.vue",
+          "line": 514,
+          "end_line": 527
+        }
+      ],
+      "entry": "排产页“从销售草稿推入” → POST /knowflow/erp/planning/orders/from-sales-draft/{draftId}",
+      "trigger_sample": "报价accepted后产生draft状态销售草稿，明细交期2026-12-20。尚未confirm，在排产页输入该草稿ID推入。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/00-product/erp-mvp-prd/05-sales-order-draft-prd.md",
+          "line": 96,
+          "rule": "推入订单池前必须确认草稿；交接应保留客户、商品、数量、交期、来源",
+          "source_line_text": "- 推入订单池前必须确认草稿。"
+        }
+      ],
+      "actual": "PlanningService允许draft/sales_order_draft，拒绝canonical confirmed；due_date固定“-”，不写source_type/source_id/source_line_id，最终状态pushed_to_planning。相反canonical入口要求confirmed、保留交期/来源并写pushed_to_pool；listDrafts允许的状态不含pushed_to_planning。",
+      "impact": "用户可绕过确认；该草稿随后从草稿/销售订单列表消失，交期排序与来源追溯丢失，两个入口互不兼容。",
+      "minimal_suggestion": "该兼容入口委托唯一SalesOrderDraftService推单规则，统一状态与来源字段，避免第二套SQL。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "source_sha256": "4a85f3b9314e59c0acedd7097c7542db5ff5057bd250a5401f4e3ba0ff2e6a88",
+          "active_sha256": "b36e14fdb913838518aaeb8a79f8bac835cc1ec3e666059142e2c6867d583f31",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        },
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/SalesOrderDraftService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/SalesOrderDraftService.java",
+          "source_sha256": "8062fcd60f863a6ce53df998ff33c658773b80fbebbcb2e8aab23df83b93a084",
+          "active_sha256": "feb004012e2ce2d092a453d51468c834723dfb3332f5c4ae7c878944c301a0eb",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    },
+    {
+      "id": "QSP-05",
+      "module": "采购",
+      "title": "全量重写采购状态未置于事务内且吞掉持久化异常，仍返回已保存",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "line": 146,
+          "end_line": 151
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "line": 348,
+          "end_line": 437
+        },
+        {
+          "file": "frontend/admin-web/src/components/knowflow/business/PurchaseAiWorkbench.vue",
+          "line": 351,
+          "end_line": 360
+        },
+        {
+          "file": "frontend/admin-web/src/components/knowflow/business/PurchaseAiWorkbench.vue",
+          "line": 455,
+          "end_line": 460
+        }
+      ],
+      "entry": "采购助手保存草稿 → POST /knowflow/erp-ai/purchase/tasks/{taskId}/draft",
+      "trigger_sample": "已有任务带明细/报价/草稿；执行保存，假设数据库在六表DELETE成功后、任一明细重建INSERT时失败（约束异常或连接中断）。此条件未在真实DB执行。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/06采购助手/ai-procurement-assistant-prd.md",
+          "line": 367,
+          "rule": "选择报价生成可保存、可追溯来源快照的采购单草稿",
+          "source_line_text": "- 用户选择报价后，系统生成采购单草稿，并保留报价来源快照。"
+        },
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/06采购助手/ai-procurement-assistant-prd.md",
+          "line": 717,
+          "rule": "审计记录应可追溯",
+          "source_line_text": "- 谁创建了采购需求。"
+        }
+      ],
+      "actual": "persistState没有@Transactional，JdbcTemplate逐句执行；六表先清空再重建，catch(Exception ignored)不反馈。saveDraft不检查持久化结果，正常返回“已保存”；前端也将异常转换成成功演示提示。",
+      "impact": "失败可导致旧明细/草稿/审计已删除而新记录不完整，用户无从知道保存失败；内存成功不等于持久化成功。",
+      "minimal_suggestion": "将一次任务更新作为同一erpTransactionManager事务、失败向上传递；演示缓存状态与正式保存反馈明确区分，禁止把真实失败提示成功。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "source_sha256": "b2f569e94239e8858c6657898c882aa73c06bee4e94505f2135dc52c6bf89617",
+          "active_sha256": "bfa9c29333622eff06b3152cf236fa6d122569f0730b3f7f78eaf5b04636be6b",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    },
+    {
+      "id": "QSP-06",
+      "module": "采购",
+      "title": "任务编号进程重启后从1重用，同日新需求会覆盖旧任务",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "line": 45,
+          "end_line": 46
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "line": 246,
+          "end_line": 250
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "line": 354,
+          "end_line": 368
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-purchase-assistant-schema.sql",
+          "line": 1,
+          "end_line": 14
+        }
+      ],
+      "entry": "POST /knowflow/erp-ai/purchase/parse",
+      "trigger_sample": "同日进程A首次parse生成PUR-20261206-1并保存；重启进程，首次parse另一需求仍生成PUR-20261206-1。无需并发，双实例首单也同样冲突。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/06采购助手/ai-procurement-assistant-prd.md",
+          "line": 717,
+          "rule": "采购任务、来源报价和人工确认必须可追溯，不能被新任务覆盖",
+          "source_line_text": "- 谁创建了采购需求。"
+        }
+      ],
+      "actual": "AtomicLong初始化为1；taskId仅日期+本地序号。task_id/inquiry_no唯一键碰撞后on duplicate key update更新旧任务正文，紧接着DELETE重建旧任务全部子表。",
+      "impact": "新采购需求覆盖同日首个旧任务及报价/草稿/审计；不是单纯编号报错。",
+      "minimal_suggestion": "使用数据库分配的序列或全局唯一ID，创建用INSERT并区分创建/更新，重试不得upsert覆盖另一任务。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+          "source_sha256": "b2f569e94239e8858c6657898c882aa73c06bee4e94505f2135dc52c6bf89617",
+          "active_sha256": "bfa9c29333622eff06b3152cf236fa6d122569f0730b3f7f78eaf5b04636be6b",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    },
+    {
+      "id": "QSP-07",
+      "module": "制造/齐套/排产",
+      "title": "多个订单共用物料时在途量被逐行重复抵扣",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "line": 754,
+          "end_line": 797
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "line": 1537,
+          "end_line": 1550
+        }
+      ],
+      "entry": "MaterialReadiness/ErpPlanning勾选两订单 → POST /knowflow/erp/planning/readiness-check",
+      "trigger_sample": "订单A/B各需物料M100，qtyPer=1、lossRate=0；现存可用/锁定/安全库存均0，M仅有在途100。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/工作区补充/docs/superpowers/specs/2026-05-14-scheduler-mvp-design.md",
+          "line": 16,
+          "rule": "按BOM展开，扣减库存/在途/安全库存",
+          "source_line_text": "| PLAN-002 | BOM 齐套检查 | 按 BOM 展开、扣减库存/在途/安全库存、替代料提示 |"
+        },
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/03-排产助手/第三阶段生产级落地方案.md",
+          "line": 420,
+          "rule": "同批需求应使用有限的物料供应，不能重复分配",
+          "source_line_text": "毛需求 = 订单数量 * BOM 单位用量 * (1 + 损耗率)"
+        }
+      ],
+      "actual": "每行重新loadInboundSupply得100；reservedByMaterial只从可用库存扣，Math.max把负值截0，再对每行都减相同onOrder100，所以两行shortage=0。",
+      "impact": "总需求200供应100仍显示两行齐套，漏报100缺料，后续采购催料草稿也可能缺失。",
+      "minimal_suggestion": "按物料建立现货+在途的共享供应余额并逐行分配；同时对预计到货时间做与计划窗口一致的处理。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "source_sha256": "4a85f3b9314e59c0acedd7097c7542db5ff5057bd250a5401f4e3ba0ff2e6a88",
+          "active_sha256": "b36e14fdb913838518aaeb8a79f8bac835cc1ec3e666059142e2c6867d583f31",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    },
+    {
+      "id": "QSP-08",
+      "module": "制造/齐套/排产",
+      "title": "备料草稿按物料去重保留首条，后续订单需求被丢弃",
+      "severity": "P1",
+      "status": "静态确定可达；未联机复现",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "line": 1377,
+          "end_line": 1395
+        }
+      ],
+      "entry": "POST /knowflow/erp/planning/plans/{planId}/publish → 仓储草稿",
+      "trigger_sample": "方案齐套明细：订单A的M.requiredQty=10；订单B的M.requiredQty=20，单位均PCS且无BOM缺失。",
+      "expected_sources": [
+        {
+          "file": "参考项目/KnowFlow-用户改版/工作区补充/docs/superpowers/specs/2026-05-14-scheduler-mvp-design.md",
+          "line": 30,
+          "rule": "发布生成基于所选方案的仓储备料草稿",
+          "source_line_text": "| 发布草稿 | 点击发布后自动生成四类草稿单据（生产任务、采购催料、仓储备料、销售交期提醒），无需审批 |"
+        },
+        {
+          "file": "参考项目/KnowFlow-用户改版/docs/03-排产助手/PRD（主）.md",
+          "line": 38,
+          "rule": "计划应把真实影响同步给仓储",
+          "source_line_text": "6. 发布计划前展示影响范围，经人工确认后同步给生产、采购、仓储和销售。"
+        }
+      ],
+      "actual": "collectors.toMap(materialCode,item,(a,b)->a)保留第一条，之后仅按该条requiredQty生成备料草稿，因此M只备10、order_no只留A。",
+      "impact": "同物料多订单时备料少于方案需求，跨订单关联丢失；若20先出现则备20，结果还依赖列表顺序。",
+      "minimal_suggestion": "按订单+物料逐行交接，或按物料/单位求和并保存全部来源订单；禁止静默首条去重。",
+      "confidence": "高",
+      "origin": "用户改版来源原有；本轮迁移保留，不是迁移新增",
+      "origin_comparison": [
+        {
+          "active": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "source": "参考项目/KnowFlow-用户改版/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+          "source_sha256": "4a85f3b9314e59c0acedd7097c7542db5ff5057bd250a5401f4e3ba0ff2e6a88",
+          "active_sha256": "b36e14fdb913838518aaeb8a79f8bac835cc1ec3e666059142e2c6867d583f31",
+          "normalized_equal": true,
+          "normalization": "仅归一空白、AI私有包名和getFirst→get(0)，不忽略业务控制语句"
+        }
+      ]
+    }
+  ],
+  "source_gaps_and_scope_decisions": [
+    {
+      "module": "采购",
+      "type": "来源已有Mock/TODO差距",
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+      "lines": [
+        64,
+        91,
+        125,
+        270,
+        281
+      ],
+      "detail": "parse不论原文固定办公电脑+学习桌；上传不解析真实文件；runPlatformCompare明确模拟。不能将演示报价视为真实采购依据。",
+      "next_check": "先决定真实解析/商品供应商数据接入范围，再按采购PRD补实现与验收。"
+    },
+    {
+      "module": "采购",
+      "type": "来源已有功能差距",
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+      "lines": [
+        146,
+        154,
+        562
+      ],
+      "detail": "saveDraft不要求每行已选报价，toDraftLine自动用最低供应商报价补全；UI说按供应商拆单，SQL实为每task一个头+多供应商明细。与PRD第698-710行的用户确认/按供应商拆单不同；讨论稿规则尚需用户确定。"
+    },
+    {
+      "module": "采购",
+      "type": "来源已有UI演示差距",
+      "file": "frontend/admin-web/src/components/knowflow/business/PurchaseAiWorkbench.vue",
+      "lines": [
+        351,
+        357,
+        463,
+        464
+      ],
+      "detail": "runRemote把任何失败转成带“本地演示”的success；saveProgress仅弹toast不保存。清楚归入原型/未实现，不记录真实保存通过。"
+    },
+    {
+      "module": "采购/制造",
+      "type": "来源已有前后端缺口",
+      "files": [
+        "frontend/admin-web/src/components/knowflow/mock/erpPurchase.js",
+        "frontend/admin-web/src/components/knowflow/mock/erpProduction.js"
+      ],
+      "detail": "独立采购5页及生产订单/工单/报工/完工入库4页直接修改本地reactive状态，未见对应业务API写入；发布草稿、正式采购、库存/应付、MES工单闭环尚未接通。"
+    },
+    {
+      "module": "制造/齐套/排产",
+      "type": "来源已有简化算法能力差距",
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/engine/HeuristicScheduleEngine.java",
+      "lines": [
+        29,
+        48,
+        85,
+        243
+      ],
+      "detail": "引擎Context仅含订单、资源、工序及规则，不含维护的Calendar slots；start只避开08点前/22点后，end直接加持续时间，不剔除停机、维护、节假日；资源fallback可选维护/停机资源。MVP保留日历/产线状态读取的预期尚未实际参与排程。",
+      "next_check": "先确认是只演示还是承诺可执行计划；若后者必须接入日历窗口与资源可用状态。"
+    },
+    {
+      "module": "询报价与销售草稿",
+      "type": "来源文档范围冲突",
+      "detail": "报价主PRD含手工MVP-Lite不走审批的路径，也保留完整RFQ审批路径；本报告审批缺陷仅针对已存在的完整QuoteAssistantService审批/导出接口，不把Lite无审批本身判错。"
+    },
+    {
+      "module": "制造/齐套/排产",
+      "type": "范围决定，明确不判bug",
+      "file": "参考项目/KnowFlow-用户改版/工作区补充/docs/superpowers/specs/2026-05-14-scheduler-mvp-design.md",
+      "lines": [
+        5,
+        30,
+        38,
+        98,
+        155
+      ],
+      "detail": "简化spec明确删除审批门禁，发布仅生成四类草稿；资料缺失允许按默认策略模拟。因此不以早期第三阶段要求将当前无审批、缺BOM可生成草稿判为新增缺陷。"
+    }
+  ],
+  "pending_decisions": [
+    "确认报价Lite与完整审批流各自产品边界及真正主管/审批权限映射",
+    "确认采购助手保留演示还是接真实需求、供应商/报价与正式采购；确定按供应商拆单规则",
+    "确认排产MVP只生成协作草稿而非可执行计划；若进入生产，明确日历、到货时点、资源状态与风险门禁",
+    "统一两个销售草稿推单入口的状态/来源规则，不应由页面入口决定确认要求",
+    "真实数据库事务/并发/故障恢复和用户权限联调，必须后续在明确测试样本/授权下验证"
+  ],
+  "reviewed_files": [
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/controller/QuoteAssistantController.java",
+      "sha256": "b7db31505b2ea17e6aef587256b4a213b39f5f3d081dca8394241fbc9c4eec30",
+      "lines": 212,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/controller/SalesOrderDraftController.java",
+      "sha256": "a84b24c8f884e0115fe7f57fcbbca2993c4d0493af32c296d4bb35e543a62457",
+      "lines": 64,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/QuoteAssistantService.java",
+      "sha256": "d402d1d48dd06544996bbc07f8bba83997e9afc09cca655de4df3936c3d72aca",
+      "lines": 2781,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/service/SalesOrderDraftService.java",
+      "sha256": "feb004012e2ce2d092a453d51468c834723dfb3332f5c4ae7c878944c301a0eb",
+      "lines": 240,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/quote/model/QuoteAssistantModels.java",
+      "sha256": "b83e6e0ca82808adb6b9caa030818fde37b0215667c58cb1e6bec635853ee609",
+      "lines": 186,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/controller/PurchaseAssistantController.java",
+      "sha256": "5169ddce9f83d5293876ecf1ed77d3408cc779b00e03feeee60a7f742c034504",
+      "lines": 122,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/service/PurchaseAssistantService.java",
+      "sha256": "bfa9c29333622eff06b3152cf236fa6d122569f0730b3f7f78eaf5b04636be6b",
+      "lines": 678,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/purchase/model/PurchaseAssistantModels.java",
+      "sha256": "d5c36380671a4bf83a059b49f7290cd21b839845cd616a2881eef9fedeece0f3",
+      "lines": 142,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/controller/ManufacturingDataController.java",
+      "sha256": "c3b803b42cb92ad0995a7712189cba440861b757c5147a20fa6e87ad3be8400a",
+      "lines": 114,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/controller/PlanningController.java",
+      "sha256": "8beddf8ad5f27086e29b6d40cd9e1e05c8f3ff5b454be1c9717483f9b355f040",
+      "lines": 152,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/ManufacturingDataService.java",
+      "sha256": "f051a49bdd9583776ea75e1f510c005302a2c4786297707656135907bdeb9b69",
+      "lines": 403,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/service/PlanningService.java",
+      "sha256": "b36e14fdb913838518aaeb8a79f8bac835cc1ec3e666059142e2c6867d583f31",
+      "lines": 1871,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/model/PlanningModels.java",
+      "sha256": "819c26590177298e067c2c3cda4054560566d55669b2a74ae401d6b5a4bab541",
+      "lines": 310,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/engine/HeuristicScheduleEngine.java",
+      "sha256": "85db1d90e22467217a0b135c91fc073471b26e93d3aefcbaac8a712a24e8a7ce",
+      "lines": 276,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/engine/ResourceMatchRule.java",
+      "sha256": "ff2fe8d5367e4645fc6bad5cfeae630f11289482aa694106f7ce4bfff6b19fc3",
+      "lines": 10,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/engine/ScheduleContext.java",
+      "sha256": "09ef58c5b13d4f9b1742b2d9c4aefa9714b367675ac0cdcf46bab9aca231d035",
+      "lines": 23,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/engine/ScheduleEngine.java",
+      "sha256": "df6914b273a1075b0763e98f36bd0d689da2645e9297cda18a096eb69cc77c53",
+      "lines": 10,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/planning/engine/ScheduleStrategy.java",
+      "sha256": "85a93214f0de064e233d8f220d5d8e554fc3cc1b34fb48836ed8f6c211963390",
+      "lines": 25,
+      "review_depth": "Controller/API与DTO全体结构；服务定向精读公开写入流程及其金额/状态/SQL/校验/持久化调用；不声称所有解析器/导出渲染分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/QuoteList.vue",
+      "sha256": "2f7a88d469f97e766ddc7f0882b9479c01be39de38a930d42e283a9c8b0016aa",
+      "lines": 1168,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/RfqInquiries.vue",
+      "sha256": "60d53882c614ad2e22b60f4ce24d89407a12edf6027313c9395ad45684b503e8",
+      "lines": 379,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/SalesOrderDrafts.vue",
+      "sha256": "0f86db8228f3204c6e2119f73749baaec4d97ed38c417a3629c8734678269bcb",
+      "lines": 461,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/SalesOrders.vue",
+      "sha256": "e7be355464fbb86ce9d6180360fa3ada30dcbc1710c4a44f223b7b0d5a4a4159",
+      "lines": 598,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/DeliveryTracking.vue",
+      "sha256": "97cf13b17c95f08276c77ce888262b078e1c3952bd688cd2ebe20155d33d5e3a",
+      "lines": 368,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/PurchaseRequests.vue",
+      "sha256": "9cceed7fe016961fca0544cf95cc51b9d6383573a30d6ea54ea7fedaaf5b0e86",
+      "lines": 467,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/PurchaseOrders.vue",
+      "sha256": "86e4c5832e941342a2f1507c97cfb6fb0038e9a8856a01d011c5e323e88bb4fa",
+      "lines": 502,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/PurchaseReceipts.vue",
+      "sha256": "1a9f0b9b1cd759a1ed31d8dd60d7f15d8bfacb683e7f66c09109e9364798d79a",
+      "lines": 479,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/PurchaseReconciliation.vue",
+      "sha256": "1d1f00fbdc7f908ed9c474dc878490d576997495a5994e9c34ecd727ed41b24b",
+      "lines": 492,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/SupplierPrices.vue",
+      "sha256": "7f7a7ace58bcb0cfd5e04860d2aa061931d93bfda1aa2c1184e7864fa6ff446b",
+      "lines": 416,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/ErpPlanning.vue",
+      "sha256": "8b67081a81926d8711de05294729f7e52e76818cfc38046c1bf72c66f7fb77cd",
+      "lines": 1060,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/ManufacturingMasterData.vue",
+      "sha256": "873d81554f1eaec45f214e6f4383a8763b8878ce00c377e0b1047a28998563f3",
+      "lines": 514,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/MaterialReadiness.vue",
+      "sha256": "4b79223ee2205cb58b2ef0b5ecdb3d2d53dab99ca6676bd713ffaf294ae6273a",
+      "lines": 711,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/ProductionOrders.vue",
+      "sha256": "62c744f7c60d842a50fb37b70ef3217340733f7c12477f6c33bbde7a599f652d",
+      "lines": 460,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/WorkOrders.vue",
+      "sha256": "dab0a91648ab2d682761e22293a254d61ec4c4722014130ddaa0b500544b07de",
+      "lines": 423,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/OperationReports.vue",
+      "sha256": "e377120234c9dc0fac4394ee0c5875ad6cbef7b51922ce8d121a9a769c9c52e1",
+      "lines": 464,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/FinishedGoodsReceipt.vue",
+      "sha256": "6e61b4224c4c3d0f6114d82eb555f43e7719e6ce2b91f0810d4cc715e58a8d00",
+      "lines": 478,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+      "sha256": "f720c502f0d374e1c915ffb23905904f57c1b25de981196276d82611f7ddc82a",
+      "lines": 5452,
+      "review_depth": "页面script、业务按钮/禁用条件/接口调用与跳转定向核对；ErpAiAssistant仅本任务涉及报价/采购分支"
+    },
+    {
+      "file": "frontend/admin-web/src/api/knowflow/erpQuoteAssistant.js",
+      "sha256": "e9588740498c40b5c06f0523db8caeaa894f8ecc87cf57aa1a6210b989e723eb",
+      "lines": 112,
+      "review_depth": "实际请求方法/URL/正文与fallback逻辑"
+    },
+    {
+      "file": "frontend/admin-web/src/api/knowflow/erpSalesOrderDraft.js",
+      "sha256": "7d844c67f0655b70ab6bc97427a7baeee7def97c193dfb6a594c5dad92c8e6f1",
+      "lines": 23,
+      "review_depth": "实际请求方法/URL/正文与fallback逻辑"
+    },
+    {
+      "file": "frontend/admin-web/src/api/knowflow/erpSalesManagement.js",
+      "sha256": "fc5b5db19cd9e35f91c32cbdab5a9b6f7af536cc1b330ba19ca78e48d31bc854",
+      "lines": 388,
+      "review_depth": "实际请求方法/URL/正文与fallback逻辑"
+    },
+    {
+      "file": "frontend/admin-web/src/api/knowflow/erpPurchaseAssistant.js",
+      "sha256": "74c9fc3b3481ce623190e2bc650ce68319f7960b85560d045818a144ffdac8ab",
+      "lines": 58,
+      "review_depth": "实际请求方法/URL/正文与fallback逻辑"
+    },
+    {
+      "file": "frontend/admin-web/src/api/knowflow/erpPlanning.js",
+      "sha256": "2b11254662e95f9872052d5cc016509efd8c5bcb9ea389b5b630fb735c005ad6",
+      "lines": 114,
+      "review_depth": "实际请求方法/URL/正文与fallback逻辑"
+    },
+    {
+      "file": "frontend/admin-web/src/components/knowflow/business/PurchaseAiWorkbench.vue",
+      "sha256": "bbc5412be896e214932fc4abbee59297965b1b83f0d965c5fd31afd0a692bde4",
+      "lines": 813,
+      "review_depth": "采购工作台事件/失败反馈及mock本地状态所有权；mock不当作已接后端"
+    },
+    {
+      "file": "frontend/admin-web/src/components/knowflow/mock/erpPurchase.js",
+      "sha256": "4e8484b23fde4073c9ebdc2610db350dd2fdc19eefc4c07898f76737e3bbb647",
+      "lines": 329,
+      "review_depth": "采购工作台事件/失败反馈及mock本地状态所有权；mock不当作已接后端"
+    },
+    {
+      "file": "frontend/admin-web/src/components/knowflow/mock/erpProduction.js",
+      "sha256": "ecab43f9882e6ea72a0e5406d7fe4dd32f618d62a55625c8eb3e65b277979825",
+      "lines": 423,
+      "review_depth": "采购工作台事件/失败反馈及mock本地状态所有权；mock不当作已接后端"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-quote-assistant-schema.sql",
+      "sha256": "6a4fd11a59a5205a3539504d0a550cd093d96d6b4800991f9e3cd5da75746473",
+      "lines": 599,
+      "review_depth": "相关表、金额/来源字段、状态默认值、唯一键与事务存储引擎"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-purchase-assistant-schema.sql",
+      "sha256": "63e434d55d1e869974f42e554bf99c8d923b4fba567b2741a22e4190e54a2eed",
+      "lines": 139,
+      "review_depth": "相关表、金额/来源字段、状态默认值、唯一键与事务存储引擎"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/resources/erp-planning-schema.sql",
+      "sha256": "58c7593483f2c8888edd111f7373d41fd09477d426c901bf6a04a36d9527d66b",
+      "lines": 560,
+      "review_depth": "相关表、金额/来源字段、状态默认值、唯一键与事务存储引擎"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/docs/00-product/erp-mvp-prd/04-quote-prd.md",
+      "sha256": "194e1fcc007ad99e902f5a5deebb6d27d035ffcde736e0ce5ceb7c9d73e8fa79",
+      "lines": 191,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/docs/00-product/erp-mvp-prd/05-sales-order-draft-prd.md",
+      "sha256": "68e41f45eb4f929a3d7cd5ad5c9ebc9424c5aa93c7528b226036ede6b3ce569e",
+      "lines": 161,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/docs/02-报价助手/PRD（主）.md",
+      "sha256": "d3fae1aba8911342f1202d1285a719014be543bb1af3c4c7c9ec12a5f7c1a848",
+      "lines": 400,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/docs/接口文档/AI报价助手接口文档.md",
+      "sha256": "b8d166a5636a18f2608810d09bb28be150420320f08cc3b823e457626daf108f",
+      "lines": 589,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/docs/06采购助手/ai-procurement-assistant-prd.md",
+      "sha256": "7773bdfef161ec8316eefd6cfa2acf9ab639bd3fb478b743bdb05daa6f0be4c1",
+      "lines": 927,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/docs/03-排产助手/PRD（主）.md",
+      "sha256": "d4afc3e86598c727736d9c73e1f7a48fc65022cb21ad8a48e9bed9b65b014824",
+      "lines": 446,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/docs/03-排产助手/第三阶段生产级落地方案.md",
+      "sha256": "ab0fd3bfd2451a670bf5053468d2f6c882bb6e8bda78adb3160288ba6580ab56",
+      "lines": 943,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    },
+    {
+      "file": "参考项目/KnowFlow-用户改版/工作区补充/docs/superpowers/specs/2026-05-14-scheduler-mvp-design.md",
+      "sha256": "1cf2a3ec861b35a5eaa3e8985d5c0a835152840631dae5287298bd63bb74b7fd",
+      "lines": 164,
+      "review_depth": "预期与范围依据；历史/讨论方案不能自动视作现行已批准要求"
+    }
+  ],
+  "not_exhaustively_reviewed": [
+    "所有RFQ/OCR/文件解析器及各导出模板渲染分支",
+    "全部Mapper映射字段逐列与已有真实数据库DDL漂移",
+    "大模型输出质量、RPA真实外发、桌面采集、正式采购付款/库存影响",
+    "并发多实例/重启和SQL故障注入实际运行；本报告只依据明确代码路径证明条件下行为"
+  ],
+  "evidence_validation": {
+    "citation_path_and_line_errors": [],
+    "reviewed_file_count": 55,
+    "note": "行号为本次源码/保全文件位置；写入证据不修改业务代码"
+  }
+}

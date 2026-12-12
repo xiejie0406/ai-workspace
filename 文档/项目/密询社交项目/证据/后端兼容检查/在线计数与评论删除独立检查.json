@@ -1,0 +1,49 @@
+{
+  "scope": "只独立复核他人本轮presence/ID前界/单条删除增量；不计本人原聊天/上传/状态筛选实现为独立审查",
+  "result": "限定增量无保留阻断，父子并发与级联规则不在本轮完整证明内",
+  "review": [
+    "在线仅既有open WS+90秒lastSeen+当前token/账号有效，房间正UID去重成员Set取交集；旧群查询委托同presence，无新在线状态或HTTP Map冒充在线",
+    "pageByMsg先页/size验证、原始输入最多100/正ID校验、去重后再查目标和进入Pager，原无界预循环缺口已修",
+    "本人comment行与关联talk锁，remove=false明确失败；命名事务保证计数/通知失败异常回滚，计数原子减一，缓存提交后清",
+    "新comment同talk行锁串行计数，不宣称所有旧写路由/父子树并发均覆盖"
+  ],
+  "tests": {
+    "log": ".runtime/mixun-database-compat/presence-comment-boundary-retest.log",
+    "finishedAt": "2026-12-06T16:14:35+08:00",
+    "sameRun": 68,
+    "presence": 7,
+    "deletion": 4,
+    "privacy": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "remaining": [
+    "回复父评论在talk锁前预查，父可并发被删；需进一步当前读/锁顺序方案，不因计数锁声称父子有效性已全审",
+    "保持原单条删除语义，不新增级联/墓碑规则；带子回复删除不以叶子样本泛化通过",
+    "真实删除/在线人数/账号切换及图文同记录仍由主操作验证",
+    "已发生圈子样本STATE保留，不重跑/改msgId或覆盖旧审定guard"
+  ],
+  "sourceHashes": [
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/NearbyTalkApi.java",
+      "sha256": "e9ca412dfe0580ae2a09aa20df5c2619948a952b0dbe3dd159b7d21dcde5de5a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/ChatMsgApi.java",
+      "sha256": "160e135d626c88631b7c3a8b41b3a879cfceb839085604a2830e24a7da70d45c"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/chat/websocket/MixunSocketHandler.java",
+      "sha256": "2f785c314749d41760b01da599c8b3957f3952e90df0be20916cb717b91016d5"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/service/business/impl/UserOnlineServiceImpl.java",
+      "sha256": "957e620216d2cf7a770dad688e1a7b3a3a39129ee6559655b20fab9767b2212a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/integration/MixunVisibleTalkPager.java",
+      "sha256": "b8a644a23a897283dc40500aa3ddbaa079e45e3d0dc6d98b4bd536144ac401d0"
+    }
+  ]
+}

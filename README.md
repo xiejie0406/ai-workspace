@@ -10,6 +10,7 @@
 
 | 分类 | 唯一入口 | 说明 |
 |---|---|---|
+| 智慧医疗项目 | [智慧医疗项目文档](文档/项目/智慧医疗项目/README.md) | 毕设医疗业务完整迁入、管理端和患者 H5／小程序兼容 |
 | 若依框架 | [若依框架资料](文档/若依框架/README.md) | 上游基线、共享工程入口和各项目若依集成导航；不维护业务项目状态 |
 | 面试项目 | [面试项目文档](文档/项目/面试项目/README.md) | Java 转 AI / Agent 岗位的题库、文字面试、语音面试和评测规划 |
 | 智能选品项目 | [智能选品项目文档](文档/项目/智能选品项目/README.md) | 服装商品库、智能搭配、图片生成、销售报价和演示文稿交付 |
@@ -24,7 +25,7 @@
 |---|---|
 | `ruoyi-backend/` | 活跃的若依 Java / Maven 主工程；聚合九个业务项目的 Java 模块，装配方式见[统一启动说明](文档/若依框架/Java业务模块统一装配.md) |
 | `frontend/` | Web 与桌面前端：`admin-web/`、`portal-web/`、`desktop/aden-desktop/`，以及前端共享包 |
-| `miniapp/` | 面试小程序 `interview-mobile/` |
+| `miniapp/` | 面试移动端 `interview-mobile/`、医疗患者端 `medical-mobile/`；各端实际构建与验证范围见所属记录 |
 | `python/` | 智能选品 AI Runtime、Aden Agent Runtime 和 Runner，各自独立运行 |
 | `contracts/` | 共享机器契约；具体所有权由子目录和项目文档说明 |
 | `prototype/` | 各项目可运行原型；它是工程资产，不是当前需求或验证的默认事实源 |

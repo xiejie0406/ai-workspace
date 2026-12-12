@@ -1,0 +1,486 @@
+{
+  "date": "2026-12-06",
+  "role": "独立只读复核",
+  "scope": "未由本执行者实现的九项修复：memory/压缩策略、HttpCentralMemoryStore/NativeTaskExecutor、CLI resume+trust、SkillRegistration.vue及wrapper",
+  "excluded": "未自审本执行者ManagedPageSearch/NativeContextAssembler容量实现；未修改产品；未运行Maven/模型/DB/CDP/MCP。",
+  "method": "从实际入口到配置/权限/执行/结果交叉阅读当前差异与代码；现有测试仅作夹具和覆盖参考，不把schema存在/构建通过视作功能完成。",
+  "findings": [
+    {
+      "id": "INDEPENDENT-01",
+      "severity": "high",
+      "kind": "注册成功而执行拒绝的校验断点",
+      "title": "Skill保存/信任未执行与Runner相同的frontmatter/name校验",
+      "status": "修复实现与最终技术契约检查已通过；真实外部业务验收不在本结论内",
+      "reproduction": "网页登记name=java-review，content=普通说明（或完整frontmatter中的name=other），按实际正文计算正确sha并确认批准。保存仅校验非空/name/sha及references，会标记manifestApproved；下一次同目录编码时approvedSkills遍历启用清单并因warnings或name不符抛IOException。",
+      "impact": "成功登记的Skill使整个目录后续编码失败，而非在保存入口给出字段错误。",
+      "recommendation": "保存和trust入口从唯一纯Java SkillFrontmatterParser源复用校验，拒绝warnings、声明name不符及空body；保持Runner严格拒绝。API不引入整个core运行依赖。",
+      "originalReviewEvidence": [
+        {
+          "file": "frontend/admin-web/src/views/paicli/components/SkillRegistration.vue",
+          "line": 28,
+          "needle": "const canSave",
+          "sha256": "52d530e450052bdeae46385416d4074ff0c9188e6f416ac8ca3d0db8b26e0091"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 60,
+          "needle": "Skill名称、全文与SHA-256哈希须一致",
+          "sha256": "fbc8b70585b237a624a5f8603f7386381b13c1d1805634522736c5d55f0ce2cd"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcSkillReferences.java",
+          "line": 38,
+          "needle": "static void validateConfiguration",
+          "sha256": "ea553abe74859af026fb9dc86c936cbdedda6b02d80f7e221479b3ac12dc4ed5"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 442,
+          "needle": "SkillFrontmatterParser.parse",
+          "sha256": "076309ae6117f9b3cdf911c8d1f2b3e426d35477d11e3c2325db0786785e0e7b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/skill/SkillFrontmatterParser.java",
+          "line": 38,
+          "needle": "缺少 frontmatter 起始标记",
+          "sha256": "fdcb4b003d1f564767aba6f227e99d198dce33ee6a4e37b50b6d0a29fc3e2667"
+        }
+      ],
+      "fix": "PcSkillReferences.validateContent从唯一core SkillFrontmatterParser解析，拒绝warnings和声明name不符；PcConnectionService保存与trust均调用。API POM精确复制一个纯Java解析类到generated-sources/skill-contract并仅加入该源目录；core/runner只作API test范围依赖，API运行包是否仅含解析器待最终打包核对。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcSkillReferences.java",
+          "line": 43,
+          "needle": "static void validateContent",
+          "sha256": "ea553abe74859af026fb9dc86c936cbdedda6b02d80f7e221479b3ac12dc4ed5"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 22,
+          "needle": "validateContent(PcJson.text(data",
+          "sha256": "fbc8b70585b237a624a5f8603f7386381b13c1d1805634522736c5d55f0ce2cd"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 60,
+          "needle": "validateContent(PcJson.text(p",
+          "sha256": "fbc8b70585b237a624a5f8603f7386381b13c1d1805634522736c5d55f0ce2cd"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/pom.xml",
+          "line": 23,
+          "needle": "shared-skill-frontmatter",
+          "sha256": "d0a691f13715b42f58bc8779c6a0140b264a2e1ab4ad73c58d91c05682cd13f7"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/pom.xml",
+          "line": 24,
+          "needle": "skill-contract-source",
+          "sha256": "d0a691f13715b42f58bc8779c6a0140b264a2e1ab4ad73c58d91c05682cd13f7"
+        }
+      ],
+      "verificationEvidence": "九项修复-最终核对.json"
+    },
+    {
+      "id": "INDEPENDENT-02",
+      "severity": "high",
+      "kind": "已有但相关的真实Runner/API契约冲突",
+      "title": "记忆控制version覆盖租约任务version",
+      "status": "修复实现与最终技术契约检查已通过；真实外部业务验收不在本结论内",
+      "reproduction": "MEMORY_VERIFY或MEMORY_DELETE控制任务的lease.version与冻结arguments.version（记忆行CAS版本）不相等。HttpCentralMemoryStore从lease.identity建立body后又用controlArguments.version覆盖；API先按该version校验任务，随后用同一字段校验记忆行。两种不同CAS版本不能同时满足。",
+      "impact": "NativeControlExecutor的实际MEMORY_*控制执行入口在常见不同版本下失败。当前CLI部分memory命令直接使用knowledge服务，不能证明Runner控制链可用。",
+      "recommendation": "顶层version固定为任务租约版本，记忆行使用独立memoryVersion字段并与冻结arguments.version比对；补真实API与Runner HTTP跨边界不同版本正例及篡改负例。",
+      "originalReviewEvidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 112,
+          "needle": "for (String field : List.of(\"scope\", \"version\", \"id\"))",
+          "sha256": "5f5c696bbbda8687a12439d801d2d6a419bfbe4ec5da85860c7daf4e9ccebe64"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeControlExecutor.java",
+          "line": 191,
+          "needle": "withControlArguments(args)",
+          "sha256": "e72743aa99cd88943aea2f417ccef0e94c0192d174a711b0b144deb7b51770a3"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 13,
+          "needle": "PcRecord task=runner.lease(actor,input,false)",
+          "sha256": "23d0e379dec685415829973884a3861cc4dc1de8877a6636582b90867f81893a"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerService.java",
+          "line": 46,
+          "needle": "if(!allowCancel){store.version(task",
+          "sha256": "150fbbe2b62bc70a603128a0f70c083ee6e0024ef13e1f0191a716811742b19a"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 79,
+          "needle": "store.version(row,PcJson.number(input,\"version\"))",
+          "sha256": "23d0e379dec685415829973884a3861cc4dc1de8877a6636582b90867f81893a"
+        }
+      ],
+      "fix": "HttpCentralMemoryStore保留lease/consumed顶层任务version，冻结记忆版本独立为memoryVersion；API将memoryVersion和冻结arguments.version匹配后再按记忆行CAS校验。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 114,
+          "needle": "request.set(\"memoryVersion\"",
+          "sha256": "3f728c9ed1c57712ad4eaea44e1d605570b9cbac08a2d117d556087776b73c2d"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 112,
+          "needle": "List.of(\"scope\", \"id\")",
+          "sha256": "3f728c9ed1c57712ad4eaea44e1d605570b9cbac08a2d117d556087776b73c2d"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 79,
+          "needle": "long memoryVersion=PcJson.number(input,\"memoryVersion\")",
+          "sha256": "22eed6b83c179ca06984870f05ad4a097b019f673ef50fa5b6068c6ead5aac81"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerService.java",
+          "line": 46,
+          "needle": "if(!allowCancel){store.version(task",
+          "sha256": "150fbbe2b62bc70a603128a0f70c083ee6e0024ef13e1f0191a716811742b19a"
+        }
+      ],
+      "verificationEvidence": "九项修复-最终核对.json"
+    }
+  ],
+  "checks": [
+    {
+      "domain": "本人项目与全局记忆读取",
+      "chain": "NativeTaskExecutor.memoryStore → textOnly使用EmptyReadOnlyMemoryStore，否则HttpCentralMemoryStore.list分别请求project/global → PcRunnerContextService按task owner+scope检索 → Runner逐条验证owner/directory/scope并规范化PERSONAL→global → LongTermMemory → TurnReminder上下文",
+      "result": "除上述MEMORY控制CAS冲突外，未发现此次scope修复把全局误当project或纯问答请求记忆端点的断点。格式/身份响应错误仍拒绝进入提示。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 51,
+          "needle": "public static com.paicli.memory.CentralMemoryStore memoryStore",
+          "sha256": "076309ae6117f9b3cdf911c8d1f2b3e426d35477d11e3c2325db0786785e0e7b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 38,
+          "needle": "for (String requestedScope",
+          "sha256": "3f728c9ed1c57712ad4eaea44e1d605570b9cbac08a2d117d556087776b73c2d"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/HttpCentralMemoryStore.java",
+          "line": 50,
+          "needle": "expectedDirectory",
+          "sha256": "3f728c9ed1c57712ad4eaea44e1d605570b9cbac08a2d117d556087776b73c2d"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcRunnerContextService.java",
+          "line": 68,
+          "needle": "if(action.equals(\"list\"))",
+          "sha256": "22eed6b83c179ca06984870f05ad4a097b019f673ef50fa5b6068c6ead5aac81"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/EmptyReadOnlyMemoryStore.java",
+          "line": 8,
+          "needle": "class EmptyReadOnlyMemoryStore",
+          "sha256": "52cee734d99749234d5687eec0c534e4e95517c893930df3e45c16b411f0530b"
+        }
+      ]
+    },
+    {
+      "domain": "显式中心压缩策略及并发/取消",
+      "chain": "NativeTaskExecutor.compactionPolicy → Agent/Plan/Team.setCompactionPolicy → AutoCompactionManager.Policy构造（不读宿主自动压缩/sessionMemory标志）；Team planner/workers/reviewer及并行localReviewer同样注入；SessionMemoryCompactor后台任务包CancellationContext.wrapSupplier、generation清除旧快照。",
+      "result": "未发现策略丢到Team worker或仍以宿主开关覆盖中心Policy的新增断点；后台LLM仍使用原预算client。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-runner/src/main/java/com/paicli/runner/NativeTaskExecutor.java",
+          "line": 58,
+          "needle": "compactionPolicy(JsonNode",
+          "sha256": "076309ae6117f9b3cdf911c8d1f2b3e426d35477d11e3c2325db0786785e0e7b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/AutoCompactionManager.java",
+          "line": 38,
+          "needle": "public AutoCompactionManager(LlmClient llmClient, Policy",
+          "sha256": "e50e6fc64c5e257871803b6aeadc31009e2effe966a98efb1eda6089b3d3d004"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+          "line": 87,
+          "needle": "workers.forEach(worker -> worker.setCompactionPolicy",
+          "sha256": "d4926d66d64160e17edc3690af6ca5684a7f43d13a994c19a156c84db0bf2781"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/agent/AgentOrchestrator.java",
+          "line": 490,
+          "needle": "localReviewer.setCompactionPolicy",
+          "sha256": "d4926d66d64160e17edc3690af6ca5684a7f43d13a994c19a156c84db0bf2781"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-core/src/main/java/com/paicli/memory/SessionMemoryCompactor.java",
+          "line": 144,
+          "needle": "CancellationContext.wrapSupplier",
+          "sha256": "c0891f05b4b65b367bfe1f53d1a8ef3b9f7ac1766fc3d9461de9c6ca9ccc9c88"
+        }
+      ]
+    },
+    {
+      "domain": "CLI resume同一本账本恢复",
+      "chain": "CenterCli dispatch/resume → PcCommandService本人当前目录列表/锁目标/可选version/ACTIVE模式及model完整性/当前与目标无活动任务 → sessions.detail → CLI验证回执id/目录/mode/model/eventCursor，切session对象与事件游标；网页终端不允许跨绑定会话切换。",
+      "result": "实际H2反例发现旧activeTasks漏ENQUEUED，当前已改hasPendingTask：同owner/session全部非terminal状态均阻止恢复；Mapper.list不含隐式limit，未漏排队态。源/目标会话均调用。其余权限/版本/原账本链未见新断点。最终相关技术契约结果已通过，见最终核对。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 10,
+          "needle": "private Map<String,Object> resume(",
+          "sha256": "3b4d2f289efe24784c3fc2ae5eedd055740c791f06fa92dda0dafa148d4522d3"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 28,
+          "needle": "目标会话仍有活动任务",
+          "sha256": "3b4d2f289efe24784c3fc2ae5eedd055740c791f06fa92dda0dafa148d4522d3"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/CenterCli.java",
+          "line": 323,
+          "needle": "result.data().get(\"resumeSession\")",
+          "sha256": "aec7ea5291ec32f82383557a960c674a9122b7fe2a06b079614d35709c43453b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/CenterCli.java",
+          "line": 327,
+          "needle": "网页终端不能切换其绑定会话",
+          "sha256": "aec7ea5291ec32f82383557a960c674a9122b7fe2a06b079614d35709c43453b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 32,
+          "needle": "private boolean hasPendingTask",
+          "sha256": "3b4d2f289efe24784c3fc2ae5eedd055740c791f06fa92dda0dafa148d4522d3"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/resources/mapper/paicli/PcLedgerMapper.xml",
+          "line": 21,
+          "needle": "<select id=\"list\"",
+          "sha256": "47e1a872ac9f6ed3578cd17e799bd5179175a87315db6afa58a211d1670a3192"
+        }
+      ]
+    },
+    {
+      "domain": "MCP/Skill trust精确批准",
+      "chain": "CenterCli获取trustConfirmationRequired定义/摘要/版本并明确确认 → 显式 --hash/--version 命令 → PcCommandService权限、本人当前目录、记录hash、version → MCP action TRUST / Skill trustSkill再验正文hash并审计；批准不自行启动/扩权。",
+      "result": "除Skill内容格式入口问题外，未发现hash/version确认被绕过、MCP和Skill误共用批准接口的新增断点。",
+      "evidence": [
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-cli/src/main/java/com/paicli/cli/CenterCli.java",
+          "line": 315,
+          "needle": "trustConfirmationRequired",
+          "sha256": "aec7ea5291ec32f82383557a960c674a9122b7fe2a06b079614d35709c43453b"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcCommandService.java",
+          "line": 33,
+          "needle": "private Map<String,Object> trustConnection",
+          "sha256": "3b4d2f289efe24784c3fc2ae5eedd055740c791f06fa92dda0dafa148d4522d3"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 14,
+          "needle": "public Map<String,Object> trustSkill",
+          "sha256": "fbc8b70585b237a624a5f8603f7386381b13c1d1805634522736c5d55f0ce2cd"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/main/java/com/ruoyi/paicli/service/PcConnectionService.java",
+          "line": 159,
+          "needle": "action.equals(\"TRUST\")",
+          "sha256": "fbc8b70585b237a624a5f8603f7386381b13c1d1805634522736c5d55f0ce2cd"
+        }
+      ]
+    },
+    {
+      "domain": "Skill登记更新UI与API wrapper",
+      "chain": "connections页权限按钮→SkillRegistration.open/getSkill；摘要异步generation守卫，内容变化取消确认，目录变化关闭；submit冻结正文/sha再算digest并复核目录、确认、权限→saveSkill POST带If-Match与Idempotency-Key→中心owner/目录/CAS配置保存。",
+      "result": "格式入口问题代码及相关技术契约已闭合。更新读取configuredEnabled??enabled，保留本层开关，避免名称关闭的enabled投影误写回配置。异步目录切换/摘要确认/服务端CAS链未发现新确定断点。",
+      "evidence": [
+        {
+          "file": "frontend/admin-web/src/views/paicli/components/SkillRegistration.vue",
+          "line": 57,
+          "needle": "async function submit()",
+          "sha256": "c4afbd3c764afd27ef98a767683a47cb4ef71afb19c55e3489921de8d10a5954"
+        },
+        {
+          "file": "frontend/admin-web/src/views/paicli/components/SkillRegistration.vue",
+          "line": 38,
+          "needle": "watch(() => props.directoryContextId",
+          "sha256": "c4afbd3c764afd27ef98a767683a47cb4ef71afb19c55e3489921de8d10a5954"
+        },
+        {
+          "file": "frontend/admin-web/src/api/paicli/connections.ts",
+          "line": 4,
+          "needle": "export const saveSkill",
+          "sha256": "e7265cf8aafdf8669b102387c9fa4b3ad97fd91664bdd78b265f0d136e2ad52e"
+        },
+        {
+          "file": "frontend/admin-web/src/views/paicli/components/SkillRegistration.vue",
+          "line": 51,
+          "needle": "enabled = value.configuredEnabled ?? value.enabled",
+          "sha256": "c4afbd3c764afd27ef98a767683a47cb4ef71afb19c55e3489921de8d10a5954"
+        }
+      ]
+    }
+  ],
+  "runtimeValidation": "已读取并核对主对话最终技术结果，未重跑Maven；Java379去重为376通过+3Redis跳过。API/CLI/Eval候选包SHA及当前业务class字节已只读核对；真实外部业务未验。",
+  "reuseDesignAdvice": "API不依赖整个原生core时，从同一源SkillFrontmatterParser单文件generate-sources是小范围复用；精确include解析器与嵌套record，避免compiler sourcepath隐式引入其他core类；验证API包不含工具/LLM类。",
+  "closureReview": {
+    "date": "2026-12-06",
+    "result": "两项原发现实现及相关最终技术契约已闭合；排队态恢复、Skill本层开关及真实HTTP桥修正已复核。真实外部业务与完整local交付不在此结论内。",
+    "regressionEvidence": [
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+        "line": 49,
+        "needle": "for(String invalid:List.of",
+        "sha256": "31a8f34cd76a39ec18f9a255a45b56a6941183559c8338c1b2ed3bbe610f17bf"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+        "line": 100,
+        "needle": "tampered.put(\"id\"",
+        "sha256": "31a8f34cd76a39ec18f9a255a45b56a6941183559c8338c1b2ed3bbe610f17bf"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+        "line": 922,
+        "needle": "resume-target-busy",
+        "sha256": "31a8f34cd76a39ec18f9a255a45b56a6941183559c8338c1b2ed3bbe610f17bf"
+      },
+      {
+        "file": "ruoyi-backend/ruoyi-paicli/paicli-api/src/test/java/com/ruoyi/paicli/service/PcCenterPersistenceTest.java",
+        "line": 118,
+        "needle": "var actualContext=new PcRunnerContextService",
+        "sha256": "31a8f34cd76a39ec18f9a255a45b56a6941183559c8338c1b2ed3bbe610f17bf"
+      }
+    ],
+    "fixtureCorrection": "RunnerMemoryHttpBridge现使用实际PcKnowledgeService及实际PcRunnerContextService；旧contextService() Mock只保留历史测试，不作为本轮真实HTTP证明。日期按实际生产序列化返回再由Runner解析。",
+    "remaining": [
+      "真实模型/外部供应商/MCP/CDP/iLink/真实MySQL与Redis业务验收",
+      "完整独立local装配与运行版切换"
+    ],
+    "additionalTestReview": "Skill正例使用生产skillsConfigs字段；此前夹具错误、真实桥Mock及日期格式/事务代理调整保留原失败，最终相关case按最终核对去重。"
+  },
+  "finalVerification": {
+    "evidence": "文档/项目/PaiCLI智能编码项目/证据/2026-12-06-全功能代码链路核对/九项修复-最终核对.json",
+    "sha256": "93f4fe24c680d2a04e13722981242fab3bea973ff2f081cb3ea148ee9722964c",
+    "java": {
+      "unique": 379,
+      "passed": 376,
+      "skipped": 3,
+      "byModule": {
+        "paicli-api": {
+          "passed": 209,
+          "failed": 0,
+          "skipped": 3
+        },
+        "paicli-core": {
+          "passed": 43,
+          "failed": 0,
+          "skipped": 0
+        },
+        "paicli-runner": {
+          "passed": 38,
+          "failed": 0,
+          "skipped": 0
+        },
+        "paicli-cli": {
+          "passed": 86,
+          "failed": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "frontend": {
+      "fullSuite": "九项修复-前端回归.log",
+      "fullSuitePassed": 229,
+      "finalFormSuite": "九项修复-Skill表单单线程复验.log",
+      "finalFormPassed": 6,
+      "note": "后补名称禁用保护用例后定向复验表单；运行次数不累加",
+      "typecheck": "九项修复-前端最终类型.log",
+      "browserEvidence": "九项修复-Skill浏览器检查.json"
+    },
+    "browser": {
+      "passed": 6,
+      "pageErrors": [],
+      "requestErrors": []
+    },
+    "checkedCurrentSourceHashes": "productionChangedSinceAudit所有当前SHA一致；Central guard、memoryVersion、hasPendingTask、共享Parser、configuredEnabled保护及CenterCli Objects import已重新回读",
+    "artifacts": [
+      {
+        "module": "paicli-api",
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-api/target/paicli-api-3.9.2.jar",
+        "sha256": "fe97f125d0e30cbf166d6cf967d8357658052ecc53ef28174f4c0c410844520b",
+        "ownClassBytecodeMatches": 104
+      },
+      {
+        "module": "paicli-cli",
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-cli/target/paicli-cli-3.9.2.jar",
+        "sha256": "f72451936a0d827f4b682563d48b0c17c0faf4804b3f0dfb2f59144c62b1028c",
+        "ownClassBytecodeMatches": 695
+      },
+      {
+        "module": "paicli-eval",
+        "path": "ruoyi-backend/ruoyi-paicli/paicli-eval/target/paicli-eval-3.9.2.jar",
+        "sha256": "6e62d61eb653c9f4d5884519b280eec395ac456c2e6a84b94ffb7b6ed4fca469",
+        "ownClassBytecodeMatches": 985
+      }
+    ],
+    "artifactScope": "API104业务class、CLI695及Eval985 com/paicli命名空间class按最终核对与当前编译输出同字节；当前CLI/Eval无com/example成员，额外示例类包装观察已关闭。",
+    "sharedParser": "生成源码与唯一core源字节相同；API JAR只含SkillFrontmatterParser和ParseResult两类，不含其他core类。",
+    "originalFailures": "最终证据originalFailures保留初始HTTP/夹具/编译等失败；全回归Skill夹具事务改实际Spring代理后定向重验、CLI补Objects import后86例及打包成功，未删除原失败。",
+    "noNewBuildRun": true,
+    "repackagingReview": {
+      "reason": "仅排除保留示例源码的class分发，不改业务执行代码；原技术契约结果沿用",
+      "verification": [
+        {
+          "module": "paicli-cli",
+          "sha256": "f72451936a0d827f4b682563d48b0c17c0faf4804b3f0dfb2f59144c62b1028c",
+          "ownClassBytecodeMatches": 695,
+          "comExampleMembers": []
+        },
+        {
+          "module": "paicli-eval",
+          "sha256": "6e62d61eb653c9f4d5884519b280eec395ac456c2e6a84b94ffb7b6ed4fca469",
+          "ownClassBytecodeMatches": 985,
+          "comExampleMembers": []
+        }
+      ],
+      "entryChecks": "九项修复-候选入口检查.json",
+      "status": "已核对当前最终JSON和候选包，未重跑测试"
+    }
+  },
+  "additionalPackagingObservation": {
+    "status": "已关闭：源码保留，产品包排除示例类并重新核对",
+    "file": "ruoyi-backend/ruoyi-paicli/paicli-core/target/classes/com/example/Demo.class",
+    "size": 1016,
+    "effect": "该非com/paicli类进入CLI/Eval候选包；自有类校验仍正确，但总class数分别多一。",
+    "action": "未运行Maven、未修改产品或候选包。",
+    "rootCause": "Demo.java在原参考源中也存在，非测试产物污染；core打包配置排除com/example/**，保留来源源码。",
+    "resolution": "maven-jar-plugin精确exclude并forceCreation，CLI/Eval在业务源码未变条件下skipTests重建；本复核只读核对当前两包均无com/example成员，业务class字节与当前编译输出一致。",
+    "verification": [
+      {
+        "module": "paicli-cli",
+        "sha256": "f72451936a0d827f4b682563d48b0c17c0faf4804b3f0dfb2f59144c62b1028c",
+        "ownClassBytecodeMatches": 695,
+        "comExampleMembers": []
+      },
+      {
+        "module": "paicli-eval",
+        "sha256": "6e62d61eb653c9f4d5884519b280eec395ac456c2e6a84b94ffb7b6ed4fca469",
+        "ownClassBytecodeMatches": 985,
+        "comExampleMembers": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,1569 @@
+{
+  "日期": "2026-12-06",
+  "类型": "接口、结构和运行兼容性技术检查；不计为页面验收或用户接受",
+  "执行说明": "由参与后端实现的执行者完成技术自查，不替代独立复核",
+  "凭据处理": "未读取private文件用于证据；报告中不包含密码、token或验证码",
+  "原历史库恢复": false,
+  "测试环境": "用户明确批准的同名源码推导开发库与合成样本",
+  "通过证据沿用": "未受本批修改影响的既有技术检查保留；日期、标题筛选、医生科室关系仅定向复验",
+  "首批运行修复已验证业务包": "da746bf48b54d800b6017f233a872db89237219a538a0ebf931ff3db209f0e21",
+  "检查记录": {
+    "最终包冷启动首登与业务回验": {
+      "pid": 36056,
+      "artifactSha256": "3510afe910369efdfd4dd1ee4b16852f4949fc351ea37d3aa4303b1f836a0764",
+      "technicalOnly": true,
+      "startupOrderedLog": [
+        "11:55:16.023 [main] INFO  c.r.m.c.MedicalRuntimeWarmup - [afterPropertiesSet,32] - 医疗通道共享客户端解析器启动预热已完成，耗时7368毫秒",
+        "11:55:22.592 [main] INFO  o.a.c.h.Http11NioProtocol - [log,168] - Starting ProtocolHandler [\"http-nio-127.0.0.1-18103\"]",
+        "11:55:22.811 [main] INFO  c.r.RuoYiApplication - [logStarted,60] - Started RuoYiApplication in 76.669 seconds (process running for 82.848)"
+      ],
+      "firstLogin": {
+        "kind": "medical-final-process-first-credential-login",
+        "loginHttpStatus": 200,
+        "loginCode": 200,
+        "loginElapsedMilliseconds": 2797.0,
+        "getInfoCode": 200,
+        "medicalMeCode": 200,
+        "expectedLegacyUserId": 9000012,
+        "actualLegacyUserId": 9000012,
+        "businessWrites": 0,
+        "captchaHelper": "approved-exact-uuid-private-record",
+        "secretsIncluded": false
+      },
+      "runtimeBoundaries": {
+        "kind": "final-medical-live-synthetic-boundary-check",
+        "actor": "患者乙",
+        "businessWritesAuthorizedByParent": true,
+        "xinguan": [
+          {
+            "name": "MEDICAL-UAT-B-X-0",
+            "code": 200,
+            "expectedPhone": "00000000003",
+            "expectedIdCard": "UAT-B-0001",
+            "actualRows": [
+              [
+                "1",
+                "9000012",
+                "00000000003",
+                "UAT-B-0001"
+              ]
+            ],
+            "passed": true
+          },
+          {
+            "name": "MEDICAL-UAT-B-X-1",
+            "code": 200,
+            "expectedPhone": "00000000004",
+            "expectedIdCard": "11010119900101001X",
+            "actualRows": [
+              [
+                "2",
+                "9000012",
+                "00000000004",
+                "11010119900101001X"
+              ]
+            ],
+            "passed": true
+          },
+          {
+            "name": "MEDICAL-UAT-B-X-2",
+            "code": 200,
+            "expectedPhone": "2",
+            "expectedIdCard": "123",
+            "actualRows": [
+              [
+                "3",
+                "9000012",
+                "2",
+                "123"
+              ]
+            ],
+            "passed": true
+          }
+        ],
+        "existingRegistrationDepartment": {
+          "code": 200,
+          "record": [
+            {
+              "createTime": "2026-12-06 11:30:29",
+              "dId": 1,
+              "dept": "医疗验收-内科",
+              "doctor": "医疗验收-医生甲",
+              "hId": null,
+              "id": 2,
+              "introduction": "本机合成验收医生",
+              "isDeleted": 0,
+              "money": "待统计",
+              "name": "医疗验收甲-就诊人",
+              "number": "1人",
+              "pId": 1,
+              "param": {},
+              "status": 1,
+              "time": "2026-12-07",
+              "type": "普通门诊",
+              "updateTime": "2026-12-06 11:30:29",
+              "userId": 9000011
+            }
+          ],
+          "passed": true
+        },
+        "newExamination": {
+          "code": 200,
+          "rows": [
+            [
+              "2",
+              "9000012",
+              "2",
+              "1",
+              "医疗验收乙-就诊人",
+              "56.78",
+              "未支付"
+            ]
+          ],
+          "passed": true
+        },
+        "allPassed": true
+      },
+      "sourceSchemaAlreadyConvertedByParent": ".runtime/medical-live-xinguan-schema-applied.json"
+    },
+    "最终整合包与定向测试": {
+      "kind": "medical-final-consolidated-local-build",
+      "technicalOnly": true,
+      "tests": {
+        "log": ".runtime/medical-live-final-consolidated-tests.log",
+        "run": 15,
+        "failures": 0,
+        "errors": 0,
+        "scope": [
+          "患者归属与原删除/状态语义",
+          "体检姓名与项目金额来源",
+          "新冠标识文本保留",
+          "HPV未提供与显式零更新",
+          "独立数据源与默认关闭",
+          "医疗预热生命周期"
+        ]
+      },
+      "packageLog": ".runtime/medical-live-final-medical-package.log",
+      "artifact": {
+        "operation": "replace-verified-medical-nested-library-only",
+        "baseArtifact": "D:\\2025Ai\\26-05-23\\java-workspace\\.runtime\\medical-live\\releases\\da746bf48b54d800b6017f233a872db89237219a538a0ebf931ff3db209f0e21\\ruoyi-admin.jar",
+        "baseSha256": "da746bf48b54d800b6017f233a872db89237219a538a0ebf931ff3db209f0e21",
+        "artifact": "D:\\2025Ai\\26-05-23\\java-workspace\\.runtime\\medical-live\\releases\\3510afe910369efdfd4dd1ee4b16852f4949fc351ea37d3aa4303b1f836a0764\\ruoyi-admin.jar",
+        "sha256": "3510afe910369efdfd4dd1ee4b16852f4949fc351ea37d3aa4303b1f836a0764",
+        "bytes": 305610924,
+        "replacementEntry": "BOOT-INF/lib/ruoyi-medical-3.9.2.jar",
+        "medicalLibrarySha256": "aea2f9d0e6f713d240ab2512d84a5b152d0d9908124d78c679b4c3ea0bc8f50a",
+        "zipEntryCount": 630,
+        "unchangedEntryCount": 629,
+        "otherEntryContentsByteIdentical": true,
+        "nestedLibraryStored": true,
+        "started": false,
+        "databaseWrites": 0
+      },
+      "sources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/app/MedicalPatientService.java",
+          "sha256": "d3ae2fb191005b67fdbe8a01ae1749287afb3879d691faa0d52b12c5a29e5960"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/config/MedicalRuntimeWarmup.java",
+          "sha256": "b2679875d6a47ccccfac753e6772813f5504a06566daed9517009a62376608ad"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+          "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+          "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0"
+        },
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/AppointmentInfoMapper.xml",
+          "sha256": "bed95761c4490ef637a2c46e0854dcc563c4119e438df5304798d8bf435ae797"
+        }
+      ],
+      "runtimeRecheck": "等待根对话切换自有进程后定向检查，不能把构建当运行通过",
+      "databaseWritesByThisAgent": 0
+    },
+    "患者甲优惠券领取回读": {
+      "kind": "h5-patient-a-voucher-claim-db-readback",
+      "orders": [
+        {
+          "id": "2129416060570288129",
+          "user_id": "9000011",
+          "voucher_id": "1",
+          "status": "1",
+          "pay_type": null,
+          "create_time": "2026-12-06 11:22:06"
+        }
+      ],
+      "voucherStock": [
+        [
+          "1",
+          "4"
+        ]
+      ],
+      "databaseWrites": 0,
+      "paymentTriggered": false
+    },
+    "患者甲HPV预约回读": {
+      "kind": "h5-patient-a-hpv-registration-db-readback",
+      "columns": [
+        "id",
+        "user_id",
+        "p_id",
+        "h_id",
+        "money",
+        "time",
+        "status",
+        "name",
+        "number"
+      ],
+      "rows": [
+        [
+          "1",
+          "9000011",
+          "1",
+          "1",
+          "123",
+          "2026-12-08",
+          "1",
+          "医疗验收甲-就诊人",
+          "NULL"
+        ]
+      ],
+      "databaseWrites": 0
+    },
+    "患者甲挂号回读": {
+      "kind": "h5-patient-a-registration-department-db-readback",
+      "columns": [
+        "id",
+        "user_id",
+        "p_id",
+        "d_id",
+        "money",
+        "time",
+        "status",
+        "number",
+        "stored_dept_name",
+        "canonical_dept_name"
+      ],
+      "rows": [
+        [
+          "2",
+          "9000011",
+          "1",
+          "1",
+          "待统计",
+          "2026-12-07",
+          "1",
+          "1人",
+          "NULL",
+          "医疗验收-内科"
+        ]
+      ],
+      "databaseWrites": 0
+    },
+    "患者甲体检回读": {
+      "kind": "h5-patient-a-examination-db-readback",
+      "columns": [
+        "id",
+        "user_id",
+        "pid",
+        "examination_id",
+        "name",
+        "time",
+        "price",
+        "status",
+        "payment_status",
+        "image_url"
+      ],
+      "rows": [
+        [
+          "1",
+          "9000011",
+          "1",
+          "1",
+          "医疗验收-主流程-体检套餐",
+          "2026-12-08",
+          "56.78",
+          "1",
+          "未支付",
+          "/static/logo.png"
+        ]
+      ],
+      "databaseWrites": 0
+    },
+    "新冠标识结构修复前": {
+      "kind": "xinguan-identifier-schema-review",
+      "database": "medical-test-v1",
+      "businessWrites": 0,
+      "rowCount": [
+        [
+          "0"
+        ]
+      ],
+      "owners": [],
+      "columns": [
+        [
+          "phone",
+          "bigint",
+          "YES",
+          "NULL"
+        ],
+        [
+          "id_card",
+          "bigint",
+          "YES",
+          "NULL"
+        ]
+      ]
+    },
+    "新冠标识结构修复后": {
+      "operation": "approved-synthetic-development-identifier-compatibility",
+      "database": "medical-test-v1",
+      "rowCountBefore": 0,
+      "rowCountAfter": 0,
+      "columnsAfter": [
+        [
+          "id_card",
+          "varchar(64)",
+          "YES",
+          "<NULL>"
+        ],
+        [
+          "phone",
+          "varchar(32)",
+          "YES",
+          "<NULL>"
+        ]
+      ],
+      "alteredColumns": 2,
+      "businessWrites": 0,
+      "otherTablesAltered": false,
+      "rollbackCondition": "仅当前空表可无损回BIGINT；新增文本后须逐值另审"
+    },
+    "问诊私有附件与回复回读": {
+      "kind": "consultation-synthetic-owner-and-private-attachment-readonly",
+      "databaseWrites": 0,
+      "record": {
+        "c.record_id": "1",
+        "c.user_id": "1",
+        "p.id": "9000011",
+        "c.doctor_id": "1",
+        "c.consultation_content": "医疗验收-图文咨询，不含真实病情",
+        "c.response_content": "医疗验收-合成回复，仅用于系统联调，不构成诊疗意见",
+        "c.consultation_img": "/medical/app/uploads/image/9e994f07589048969b9df712d46b586f.png",
+        "c.is_deleted": "0"
+      },
+      "adminAttachment": {
+        "httpStatus": 200,
+        "contentType": "image/png",
+        "bytes": 4023,
+        "sha256": "46719607502ebe256abff3ee000121c761708258187fb2bd6dac8443845ef32e"
+      },
+      "patientBForeignAttachment": {
+        "httpStatus": 200,
+        "body": {
+          "msg": "附件不存在或不属于当前账号",
+          "code": 404
+        }
+      },
+      "patientBManagementRecord": {
+        "httpStatus": 200,
+        "code": 403
+      },
+      "patientAAllowedEvidence": "根对话实际H5上传与Blob预览，不重登患者A",
+      "secretsIncluded": false
+    },
+    "实际开发结构核对": {
+      "kind": "actual-development-schema-vs-mp-source-contract",
+      "sourceHistoricalSchemaRestored": false,
+      "database": "medical-test-v1",
+      "tableCount": 22,
+      "businessTablesCompared": 21,
+      "columnsCompared": 191,
+      "differences": [],
+      "bindingTablePresent": true,
+      "businessRowsRead": 0,
+      "databaseWrites": 0
+    },
+    "合成账号长度问题": {
+      "kind": "synthetic-login-fixture-precheck-failure",
+      "actor": "patient-b",
+      "loginAttempts": 1,
+      "privateCredentialMatchesStoredBcrypt": true,
+      "accountActive": true,
+      "usernameLength": 21,
+      "platformUsernameMaximum": 20,
+      "passwordWithinPlatformLengthRange": false,
+      "rejectionSource": "SysLoginService.loginPreCheck:149",
+      "enteredPasswordAuthentication": false,
+      "tokenIssued": false,
+      "credentialsOrDigestPersisted": false,
+      "requiredCorrection": "仅修正合成测试账号名称/密码生成规则，不放宽平台鉴权规则"
+    },
+    "患者乙只读接口": {
+      "kind": "readonly-http-technical-check",
+      "actor": "患者B合成测试账号",
+      "loginSuccessful": true,
+      "credentialsPersisted": false,
+      "businessWritesPerformed": 0,
+      "results": [
+        {
+          "path": "/getInfo",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 27,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "msg",
+            "code",
+            "permissions",
+            "roles",
+            "pwdChrtype",
+            "isDefaultModifyPwd",
+            "isPasswordExpired",
+            "user"
+          ]
+        },
+        {
+          "path": "/medical/app/me",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 53,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "bindingIdentityMatched": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "dataKeys": [
+            "id",
+            "platformUserId",
+            "name",
+            "avatar",
+            "patients"
+          ]
+        },
+        {
+          "path": "/medical/app/admin/dept/all",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 20,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/admin/Deptdetail/All",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 31,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/admin/article/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 31,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "dataKeys": [
+            "records",
+            "total"
+          ]
+        },
+        {
+          "path": "/medical/app/doctor-schedule/getAll?time=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 23,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/admin/doctor/getDoctorSchedule?time=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 24,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/admin/doctor/findInfo/%E5%84%BF%E7%A7%91",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 25,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/system/sysMovie/findAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 25,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/hpv-category/getAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 23,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/hpv/getAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 22,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/physicalexamination/findAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 22,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/voucher/getAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 23,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/voucher/getByUser",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 23,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/admin/patient/getInfoByUserId",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 24,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/appointment/findAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 27,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/nucleic/getAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 27,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/xinguan/getAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 32,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/admin/appointment/getHpvinfo",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 25,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/admin/appointment/getAll/9000012/0",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 27,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/medical-expense/findAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 27,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/app/medical-record/findAll",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 21,
+          "expectedBusinessCode": 200,
+          "passed": true,
+          "responseKeys": [
+            "code",
+            "data",
+            "message"
+          ],
+          "rowCount": 0
+        },
+        {
+          "path": "/medical/legacy/admin/dept/1/10",
+          "httpStatus": 200,
+          "businessCode": 403,
+          "elapsedMs": 35,
+          "expectedBusinessCode": 403,
+          "passed": true,
+          "responseKeys": [
+            "msg",
+            "code"
+          ],
+          "errorMessage": "没有权限，请联系管理员授权"
+        }
+      ]
+    },
+    "患者归属与本人新增": {
+      "kind": "synthetic-patient-b-owner-boundary-and-create",
+      "actor": "患者B",
+      "patientAId": 1,
+      "foreignReadCode": 403,
+      "foreignDeleteCode": 403,
+      "patientADatabaseUnchanged": true,
+      "patientADatabaseSnapshotSha256": "579fbda81a2956f9205830ce50e92ebdff41c5747dd7309d7ca83f4c5f675d01",
+      "createdBusinessRows": 1,
+      "patientBId": 2,
+      "patientBExpectedLegacyUserId": 9000012,
+      "createCode": 200,
+      "readBackCode": 200,
+      "readBack": {
+        "id": 9000012,
+        "idCard": "UAT-B-0001",
+        "isDeleted": 0,
+        "ocontactNumber": "00000000003",
+        "odateOfBirth": "1998-02-02",
+        "ogender": 1,
+        "opatientId": 2,
+        "opatientName": "医疗验收乙-就诊人"
+      },
+      "databaseReadBack": {
+        "opatient_id": "2",
+        "opatient_name": "医疗验收乙-就诊人",
+        "ogender": "1",
+        "odate_of_birth": "1998-02-02",
+        "ocontact_number": "00000000003",
+        "id": "9000012",
+        "id_card": "UAT-B-0001",
+        "is_deleted": "0"
+      },
+      "ownListContainsB": true,
+      "ownListExcludesA": true,
+      "credentialsOrTokenPersisted": false
+    },
+    "管理接口初次检查": {
+      "kind": "management-readonly-http-technical-check",
+      "businessWrites": 0,
+      "tokenPersisted": false,
+      "results": [
+        {
+          "path": "/getInfo",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 36,
+          "passed": true
+        },
+        {
+          "path": "/getRouters",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 66,
+          "passed": true,
+          "rowCount": 12
+        },
+        {
+          "path": "/medical/legacy/admin/dept/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 50,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/Deptdetail/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 44,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/doctor/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 26,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/doctor-schedule/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 33,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/appointment/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 31,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/appointment/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 29,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/patient/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 28,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/consultation/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 49,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/hospitalization/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 35,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/medical-record/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 30,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/medical-expense/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 25,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/physicalexamination/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 45,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/system/sysMovie/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 43,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/article/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 28,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/article-detail/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 26,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/hpv/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 34,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/hpv-category/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 38,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/nucleic/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 59,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/xinguan/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 63,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/voucher/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 32,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/voucher-order/1/10",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 28,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/echarts/getDoctor",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 18,
+          "passed": true,
+          "dataKeys": [
+            "names",
+            "counts"
+          ],
+          "total": null
+        },
+        {
+          "path": "/medical/legacy/echarts/getNucleic",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 19,
+          "passed": true,
+          "dataKeys": [
+            "names",
+            "counts"
+          ],
+          "total": null
+        },
+        {
+          "path": "/medical/legacy/echarts/getAppointment",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 20,
+          "passed": true,
+          "dataKeys": [
+            "weeks",
+            "counts"
+          ],
+          "total": null
+        },
+        {
+          "path": "/medical/legacy/admin/doctor/1/10?work=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 500,
+          "elapsedMs": 39,
+          "passed": false,
+          "errorMessage": "Failed to convert property value of type 'java.lang.String' to required type 'java.util.Date' for property 'work'; Failed to convert from type [java.lang.String] to type [java.util.Date] for value [2026-12-07]"
+        }
+      ]
+    },
+    "医生日期筛选原失败": {
+      "kind": "management-readonly-http-technical-check",
+      "businessWrites": 0,
+      "tokenPersisted": false,
+      "results": [
+        {
+          "path": "/medical/legacy/admin/doctor/1/10?work=Dec%2007%202026",
+          "httpStatus": 200,
+          "businessCode": 500,
+          "elapsedMs": 37,
+          "passed": false,
+          "errorMessage": "\r\n### Error querying database.  Cause: java.lang.IllegalArgumentException: invalid comparison: java.util.Date and java.lang.String\r\n### Cause: java.lang.IllegalArgumentException: invalid comparison: java.util.Date and java.lang.String"
+        }
+      ]
+    },
+    "日期类型同根因原失败": {
+      "kind": "management-readonly-http-technical-check",
+      "businessWrites": 0,
+      "tokenPersisted": false,
+      "results": [
+        {
+          "path": "/medical/legacy/doctor-schedule/1/10?scheduleStart=Dec%2007%202026%2009%3A00%3A00",
+          "httpStatus": 200,
+          "businessCode": 500,
+          "elapsedMs": 124,
+          "passed": false,
+          "errorMessage": "\r\n### Error querying database.  Cause: java.lang.IllegalArgumentException: invalid comparison: java.util.Date and java.lang.String\r\n### Cause: java.lang.IllegalArgumentException: invalid comparison: java.util.Date and java.lang.String"
+        },
+        {
+          "path": "/medical/legacy/admin/consultation/1/10?consultationDate=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 500,
+          "elapsedMs": 25,
+          "passed": false,
+          "errorMessage": "\r\n### Error querying database.  Cause: java.lang.IllegalArgumentException: invalid comparison: java.time.LocalDate and java.lang.String\r\n### Cause: java.lang.IllegalArgumentException: invalid comparison: java.time.LocalDate and java.lang.String"
+        },
+        {
+          "path": "/medical/legacy/admin/hospitalization/1/10?odischargeDate=Dec%2007%202026",
+          "httpStatus": 200,
+          "businessCode": 500,
+          "elapsedMs": 30,
+          "passed": false,
+          "errorMessage": "\r\n### Error querying database.  Cause: java.lang.IllegalArgumentException: invalid comparison: java.util.Date and java.lang.String\r\n### Cause: java.lang.IllegalArgumentException: invalid comparison: java.util.Date and java.lang.String"
+        }
+      ]
+    },
+    "文章体检名称筛选原失败": {
+      "kind": "management-readonly-http-technical-check",
+      "businessWrites": 0,
+      "tokenPersisted": false,
+      "results": [
+        {
+          "path": "/medical/legacy/admin/article/1/10?name=MEDICAL-UAT-NAME-PROBE",
+          "httpStatus": 200,
+          "businessCode": 500,
+          "elapsedMs": 110,
+          "passed": false,
+          "errorMessage": "\r\n### Error querying database.  Cause: java.sql.SQLSyntaxErrorException: Unknown column 'name' in 'where clause'\r\n### The error may exist in com/ruoyi/medical/legacy/uniapp/mapper/ArticleMapper.java (best guess)\r\n### The error may involve defaultParameterMap\r\n### The error occurred while setting parameters\r\n### SQL: SELECT COUNT(*) AS total FROM article WHERE (name LIKE ?)\r\n### Cause: java.sql.SQLSyntaxErrorException: Unknown column 'name' in 'where clause'\n; bad SQL grammar []"
+        },
+        {
+          "path": "/medical/legacy/physicalexamination/1/10?name=MEDICAL-UAT-NAME-PROBE",
+          "httpStatus": 200,
+          "businessCode": 500,
+          "elapsedMs": 33,
+          "passed": false,
+          "errorMessage": "\r\n### Error querying database.  Cause: java.sql.SQLSyntaxErrorException: Unknown column 'name' in 'where clause'\r\n### The error may exist in com/ruoyi/medical/legacy/medical/mapper/PhysicalexaminationMapper.java (best guess)\r\n### The error may involve defaultParameterMap\r\n### The error occurred while setting parameters\r\n### SQL: SELECT COUNT(*) AS total FROM physicalexamination WHERE is_deleted = 0 AND (name LIKE ?)\r\n### Cause: java.sql.SQLSyntaxErrorException: Unknown column 'name' in 'where clause'\n; bad SQL grammar []"
+        }
+      ]
+    },
+    "医生科室管理原失败": {
+      "kind": "management-ui-created-doctor-department-readonly-reproduction",
+      "databaseWrites": 0,
+      "doctorId": 1,
+      "doctorName": "医疗验收-医生甲",
+      "deptId": 3,
+      "storedDeptName": "<NULL>",
+      "canonicalDepartmentName": "医疗验收-内科",
+      "path": "/medical/legacy/admin/doctor/findInfo/%E5%8C%BB%E7%96%97%E9%AA%8C%E6%94%B6-%E5%86%85%E7%A7%91",
+      "businessCode": 200,
+      "queryRowCount": 0,
+      "createdDoctorReturned": false
+    },
+    "医生科室患者原失败": {
+      "kind": "patient-b-doctor-department-query-before-fix",
+      "doctorId": 1,
+      "deptId": 3,
+      "businessCode": 200,
+      "createdDoctorReturned": false,
+      "rowCount": 0,
+      "businessWrites": 0,
+      "tokenPersisted": false
+    },
+    "本批管理接口修后检查": {
+      "kind": "management-readonly-http-technical-check",
+      "businessWrites": 0,
+      "tokenPersisted": false,
+      "results": [
+        {
+          "path": "/medical/legacy/admin/doctor/1/10?work=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 1860,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 1
+        },
+        {
+          "path": "/medical/legacy/doctor-schedule/1/10?scheduleStart=2026-12-07%2009%3A00%3A00",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 282,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 1
+        },
+        {
+          "path": "/medical/legacy/admin/consultation/1/10?consultationDate=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 210,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/hospitalization/1/10?oadmissionDate=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 234,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/hospitalization/1/10?odischargeDate=2026-12-07",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 83,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/admin/article/1/10?name=MEDICAL-UAT-NAME-PROBE",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 312,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/physicalexamination/1/10?name=MEDICAL-UAT-NAME-PROBE",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 50,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 0
+        },
+        {
+          "path": "/medical/legacy/article-detail/1/10?name=MEDICAL-UAT-CONTENT-20261206",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 55,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 1
+        },
+        {
+          "path": "/medical/legacy/voucher/1/10?name=MEDICAL-UAT-CONTENT-20261206",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 59,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 1
+        },
+        {
+          "path": "/medical/legacy/voucher-order/1/10?name=MEDICAL-UAT-CONTENT-20261206",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 65,
+          "passed": true,
+          "dataKeys": [
+            "current",
+            "pages",
+            "records",
+            "size",
+            "total"
+          ],
+          "total": 1
+        },
+        {
+          "path": "/medical/legacy/admin/doctor/findById/1",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 56,
+          "passed": true,
+          "dataKeys": [
+            "createTime",
+            "deptId",
+            "deptName",
+            "detail",
+            "id",
+            "image",
+            "introduction",
+            "isDeleted",
+            "name",
+            "param",
+            "scheduleEnd",
+            "scheduleStart",
+            "updateTime"
+          ],
+          "total": null,
+          "doctorId": 1,
+          "canonicalDepartmentName": "医疗验收-内科"
+        },
+        {
+          "path": "/medical/legacy/admin/doctor/findInfo/%E5%8C%BB%E7%96%97%E9%AA%8C%E6%94%B6-%E5%86%85%E7%A7%91",
+          "httpStatus": 200,
+          "businessCode": 200,
+          "elapsedMs": 61,
+          "passed": true,
+          "rowCount": 1,
+          "containsExpectedDoctor": true
+        }
+      ]
+    },
+    "医生科室患者修后检查": {
+      "kind": "patient-b-doctor-department-query-after-fix",
+      "doctorId": 1,
+      "deptId": 3,
+      "businessCode": 200,
+      "createdDoctorReturned": true,
+      "rowCount": 1,
+      "businessWrites": 0,
+      "tokenPersisted": false
+    }
+  },
+  "来源校验": [
+    {
+      "说明": "最终包冷启动首登与业务回验",
+      "源文件": ".runtime/medical-live-final-runtime-after.json",
+      "sha256": "fce373357bb31b7c64b55a76abba31f03b57e3011c2f552e1c8d7b5a6c2da5da"
+    },
+    {
+      "说明": "最终整合包与定向测试",
+      "源文件": ".runtime/medical-live-final-build-proof.json",
+      "sha256": "1a8ace3215ac297c4510aba026f76ec21078bc222a8ea7525f7852678eed654b"
+    },
+    {
+      "说明": "患者甲优惠券领取回读",
+      "源文件": ".runtime/medical-live-patient-a-voucher-readback.json",
+      "sha256": "a987cda2934ed8d283bd6236086225215207c0228792737deadbbb0bf626c521"
+    },
+    {
+      "说明": "患者甲HPV预约回读",
+      "源文件": ".runtime/medical-live-patient-a-hpv-readback.json",
+      "sha256": "082fb822e918098a7dff09547193ed407a56693cf6a569733a0e681fad874fe1"
+    },
+    {
+      "说明": "患者甲挂号回读",
+      "源文件": ".runtime/medical-live-patient-a-registration-readback.json",
+      "sha256": "171125e2b51b2b3e1ca026d1efbda94bed28938e0b334274b497e25cfd933d61"
+    },
+    {
+      "说明": "患者甲体检回读",
+      "源文件": ".runtime/medical-live-patient-a-examination-readback.json",
+      "sha256": "fb8ae19d25f1809222b458eb33575d064c49c2102ec47f555705ba14be32aa46"
+    },
+    {
+      "说明": "新冠标识结构修复前",
+      "源文件": ".runtime/medical-live-xinguan-schema-before.json",
+      "sha256": "fba6fc5776323073d78ce92943645c2dd2d40c6a27ab1dd29b196c21b3940930"
+    },
+    {
+      "说明": "新冠标识结构修复后",
+      "源文件": ".runtime/medical-live-xinguan-schema-applied.json",
+      "sha256": "dcd479860fc36fee88e7ebed481672360b6e203ab6c007bf54f1fc4f0081124e"
+    },
+    {
+      "说明": "问诊私有附件与回复回读",
+      "源文件": ".runtime/medical-live-consultation-private-readback.json",
+      "sha256": "58cecda122d84519bd922893599d39d5b3d25895f85aadd4163532f8c463e03d"
+    },
+    {
+      "说明": "实际开发结构核对",
+      "源文件": ".runtime/medical-live-restored-schema-verification.json",
+      "sha256": "a29bfcb8c026e62fa2a064e3f6f80c7614be2c8d51df356409f90e6bbca38762"
+    },
+    {
+      "说明": "合成账号长度问题",
+      "源文件": ".runtime/medical-live-patient-b-login-precheck.json",
+      "sha256": "714945286ccd62f7e9bf2c6abc7b252baa726eddcedd9bcd6c4de025a3727566"
+    },
+    {
+      "说明": "患者乙只读接口",
+      "源文件": ".runtime/medical-live-patient-b-readonly-api.json",
+      "sha256": "f88ea7d4331ccf22064da895cdd13af1ae0e3cba5d54c39c27944477caf9a2a3"
+    },
+    {
+      "说明": "患者归属与本人新增",
+      "源文件": ".runtime/medical-live-patient-b-isolation-and-create.json",
+      "sha256": "d19522e5fc764d39b7e635d2eb6e9fe38424b1d3157acd78afb85b45f5340866"
+    },
+    {
+      "说明": "管理接口初次检查",
+      "源文件": ".runtime/medical-live-admin-readonly-api.json",
+      "sha256": "a91acd721b9f7edf10385bf769fa243f3228f32792673463681750616c70460a"
+    },
+    {
+      "说明": "医生日期筛选原失败",
+      "源文件": ".runtime/medical-live-doctor-date-filter-probe.json",
+      "sha256": "522da281855c05d2adb89d3cca355d212c7ba9b91172e42e25507de350644d5e"
+    },
+    {
+      "说明": "日期类型同根因原失败",
+      "源文件": ".runtime/medical-live-typed-date-filters-before.json",
+      "sha256": "98667b8b57c0ec9217111cda671f846b1584c511cf92926dc9559c34014df043"
+    },
+    {
+      "说明": "文章体检名称筛选原失败",
+      "源文件": ".runtime/medical-live-additional-name-filters-before.json",
+      "sha256": "986433cb4f96eabbac1a293dbeca33e886ec3784f0729652566f44f7809cc7e7"
+    },
+    {
+      "说明": "医生科室管理原失败",
+      "源文件": ".runtime/medical-live-doctor-department-before.json",
+      "sha256": "049d6cf1678395053a78ef2eb89806940d4d2c0be9af03d08d00be9efef33204"
+    },
+    {
+      "说明": "医生科室患者原失败",
+      "源文件": ".runtime/medical-live-patient-doctor-department-before.json",
+      "sha256": "2366dda82de20a441157dccb22e3309e44d8ac597cf5a00c1b1e6e6f2034208c"
+    },
+    {
+      "说明": "本批管理接口修后检查",
+      "源文件": ".runtime/medical-live-runtime-fixes-after.json",
+      "sha256": "896b609581126cc9c4ccfaa60946b100ee9541c7a8e2ec50f02e68a7b4006aed"
+    },
+    {
+      "说明": "医生科室患者修后检查",
+      "源文件": ".runtime/medical-live-patient-doctor-department-after.json",
+      "sha256": "d2ee5f0398ad482fc53bfc3de0c9a3600e0c011cc3cf4a2950dc5bb04d210f50"
+    }
+  ]
+}

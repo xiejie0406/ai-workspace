@@ -1,0 +1,94 @@
+{
+  "任务": "KnowFlow接口命名空间兼容修复",
+  "日期": "2026-12-06",
+  "原始缺口": "财务及健康Controller缺类级模块前缀，原方法路径未与若依前端modulePath保持一致。",
+  "修改文件": [
+    {
+      "文件": "ruoyi-backend\\ruoyi-knowflow\\src\\main\\java\\com\\yupi\\yuaiagent\\controller\\HealthController.java",
+      "修改": "仅增加类级RequestMapping /knowflow；保留方法路径、业务逻辑、响应和权限",
+      "SHA256": "4d254af65e0fd126216fff8b5c01c995282a1608585f9d6f154e2d33938dd459",
+      "映射哈希一致": true
+    },
+    {
+      "文件": "ruoyi-backend\\ruoyi-knowflow\\src\\main\\java\\com\\yupi\\yuaiagent\\knowflow\\erp\\finance\\controller\\FinanceAssistantController.java",
+      "修改": "仅增加类级RequestMapping /knowflow；保留方法路径、业务逻辑、响应和权限",
+      "SHA256": "5f3e2f7bc4e13312eb4126d1f3fe9e168bcc0d024fc0b469eccd83638ec40ec7",
+      "映射哈希一致": true
+    }
+  ],
+  "未修改但已核对": [
+    {
+      "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/finance/config/FinanceWebConfig.java",
+      "现有拦截路径": [
+        "/knowflow/erp/finance/**",
+        "/knowflow/erp-ai/finance/**"
+      ]
+    }
+  ],
+  "检查命令": "mvn.cmd -o -f ruoyi-backend/ruoyi-knowflow/pom.xml -Dtest=KnowFlowRouteNamespaceMigrationTest test",
+  "工作目录": "D:\\2025Ai\\26-05-23\\java-workspace",
+  "退出码": 0,
+  "结果": "通过",
+  "测试数": 3,
+  "失败数": 0,
+  "错误数": 0,
+  "跳过数": 0,
+  "完成时间": "2026-12-06T11:14:31+08:00",
+  "日志": "ruoyi-backend\\ruoyi-knowflow\\route-namespace-reviewed.log",
+  "日志SHA256": "2c7a3a9034ef3d61cbf80a3a4969f66a3542fd5a008c234c6d051b6f53141213",
+  "覆盖": {
+    "Spring条件扫描Controller数": 25,
+    "扫描最终HTTP方法与路径组合数": 487,
+    "财务前端调用表达式数": 37,
+    "展开后的财务前端路径数": 46,
+    "财务后端映射数": 47,
+    "实际页面风险动作": [
+      "process"
+    ],
+    "风险固定POST动作": [
+      "assign",
+      "process",
+      "resolve",
+      "close",
+      "ignore",
+      "reopen"
+    ],
+    "报表pathMap路径数": 5,
+    "两组财务身份拦截Mock匹配": "通过"
+  },
+  "条件扫描边界补证": {
+    "说明": "Spring条件扫描会排除关闭的RagDemoController；不将25类表述为全部26类。该条件类额外2条路径已通过源码注解核对，并由source_integrity独立指出及核实。",
+    "文件": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/demo/rag/RagDemoController.java",
+    "条件": [
+      "app.rag.demo.enabled=true",
+      "存在VectorStore Bean"
+    ],
+    "补核路径": [
+      "POST /knowflow/demo/rag/documents/load",
+      "GET /knowflow/demo/rag/search"
+    ],
+    "未改变条件或实例化服务": true
+  },
+  "独立复核负面断言": "源码已明确禁止额外POST双动态段风险动作映射；最终冻结源码执行证明随主对话全聚合统一记录。",
+  "早期分析器失败保留": [
+    {
+      "日志": "ruoyi-backend/ruoyi-knowflow/route-namespace-test.log",
+      "原因": "测试最初只读index.js，遗漏其导入的stream.js中modulePath定义；修正分析器读取来源。"
+    },
+    {
+      "日志": "ruoyi-backend/ruoyi-knowflow/route-namespace-retest.log",
+      "原因": "测试把风险action参数当作普通ID通配，且遗漏变量pathMap调用；按现有固定动作和五个报表路径展开，未新增业务API。"
+    }
+  ],
+  "backend映射记录数": 355,
+  "映射哈希已刷新": true,
+  "未改变业务规则": true,
+  "未执行": [
+    "真实应用启动",
+    "数据库或模型调用",
+    "真实HTTP业务操作",
+    "修改支付、金额、状态与审批规则",
+    "Git写入"
+  ],
+  "证明范围": "本记录证明命名空间元数据、真实财务请求表达式及身份拦截路径兼容；不证明真实业务运行或用户接受。整体19模块与admin4最终执行由主对话统一交付。"
+}

@@ -1,0 +1,101 @@
+{
+  "scope": "独立审他人privacy；本人upload/userStatus仅自查，无真实DB/HTTP/UI/服务操作",
+  "failure": {
+    "viewer": "4363",
+    "owner": "4364",
+    "publicTalk": "271",
+    "privateTalk": "272",
+    "status": "主原实测未通过；新包真实复验待主"
+  },
+  "cause": [
+    "getPageV2无viewer/隐私过滤",
+    "详情/评论/消息ID/forward源及互动metadata漏gate",
+    "主页owner/viewer混用、CSV String与Long比较错误",
+    "ModifyAuthority仅id无owner约束"
+  ],
+  "reviewedFix": [
+    "令牌viewer统一self/fan/3天圈子/等级/精确UID名单规则",
+    "forward链全部校验且循环拒绝",
+    "列表/搜索追加/详情/评论/反应/通知/按组/消息ID/互动metadata先gate",
+    "错父评论拒绝，权限查询owner-only、修改单SQL id+uid限制",
+    "旧重复owner分支删除/替换，共享内容缓存不启用"
+  ],
+  "tests": {
+    "log": ".runtime/mixun-database-compat/talk-privacy-retest.log",
+    "finishedAt": "2026-12-06T15:29:36+08:00",
+    "sameRun": 29,
+    "visibility": 10,
+    "upload": 4,
+    "status": 3,
+    "publishing": 7,
+    "group": 5,
+    "failures": 0,
+    "errors": 0
+  },
+  "limits": [
+    "受控定向mock，不是全系统/真实DB/Redis/并发全审",
+    "原稀疏/空页已由当前有界可见Pager修复；5000扫描上限会明确拒绝",
+    "/profile文件URL公开，动态内容gate不是文件ACL",
+    "真实公开/仅本人/详情/评论/翻页结果由主继续记录",
+    "5000是候选条数预算，不是含权限/forward展开的SQL查询总数保证"
+  ],
+  "sourceHashes": [
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/NearbyTalkApi.java",
+      "sha256": "e9ca412dfe0580ae2a09aa20df5c2619948a952b0dbe3dd159b7d21dcde5de5a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/ChatMsgApi.java",
+      "sha256": "160e135d626c88631b7c3a8b41b3a879cfceb839085604a2830e24a7da70d45c"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/chat/websocket/MixunSocketHandler.java",
+      "sha256": "2f785c314749d41760b01da599c8b3957f3952e90df0be20916cb717b91016d5"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/service/business/impl/UserOnlineServiceImpl.java",
+      "sha256": "957e620216d2cf7a770dad688e1a7b3a3a39129ee6559655b20fab9767b2212a"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/integration/MixunVisibleTalkPager.java",
+      "sha256": "b8a644a23a897283dc40500aa3ddbaa079e45e3d0dc6d98b4bd536144ac401d0"
+    }
+  ],
+  "latestPagerReview": {
+    "log": ".runtime/mixun-database-compat/talk-visible-pagination-test.log",
+    "finishedAt": "2026-12-06T15:42:19+08:00",
+    "sameRun": 40,
+    "pagerCases": 6,
+    "visibilityCases": 12,
+    "failure": 0,
+    "error": 0,
+    "review": "先稳定顺序候选去重、同canViewTalk筛选、再可见切页；chunk100/maxScan5000/page100/size50，达上限明确异常，不假nomore。DTO候选拷贝不改原size/search；昵称仅首批追加；原V3后滤移除。",
+    "legacySentinel": "只将未指定onlyCircle的null/blank/字符串0视为无圈限制，正ID仍按3天成员校验，公开271与私密272组合有12API回归",
+    "remaining": "原ID预查无界已在最新68项收口；5000是候选扫描上限，不是全链SQL数量保证"
+  },
+  "latestBoundaryReview": {
+    "log": ".runtime/mixun-database-compat/presence-comment-boundary-retest.log",
+    "finishedAt": "2026-12-06T16:14:35+08:00",
+    "sameRun": 68,
+    "privacy": 14,
+    "pageByMsg": "原无界ID预查已通过前置page/size、最多100正ID、去重收口"
+  },
+  "pagerReviewedSourceHashes": [
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/api/NearbyTalkApi.java",
+      "sha256": "d7a0eda66f036a279d5ea01150bd5644cff3cf9f3908957950d3acccfa540327"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/integration/MixunTalkVisibility.java",
+      "sha256": "442a8b7bac6589f63b2efc794cb7b75f379e290f632c0d686a105a7dda359422"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/integration/MixunVisibleTalkPager.java",
+      "sha256": "f3261630a101c0c2830bde5c288ddf052d2caeb5c1569036805ede83dbeea7d5"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/service/business/impl/NearbyTalkServiceImpl.java",
+      "sha256": "d2e3f814532b0a12b740dd76a945109f679bdfb4859f926ff144817e927c3a8b"
+    }
+  ]
+}

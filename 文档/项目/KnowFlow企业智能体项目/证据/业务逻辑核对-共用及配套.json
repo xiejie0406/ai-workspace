@@ -1,0 +1,287 @@
+{
+  "date": "2026-12-06",
+  "findings": [
+    {
+      "id": "COMMON-01",
+      "module": "AI会话、聊天与任务中心",
+      "severity": "P1",
+      "title": "ERP会话缺少创建者和访问范围约束",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/service/ErpAiSessionService.java",
+          "line": 29
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "A创建会话后，另一个有knowflow:access的用户B可列出或按ID改名、读写消息、删除。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "create固定createdBy=0；list只按assistantType/deleted筛选；改删、消息只按ID。外层无owner、DataScope或租户拦截。",
+      "impact": "跨用户会话可读改删；原始LoveApp的chatId隔离不能覆盖ERP数据库会话。",
+      "minimal_suggestion": "保存真实创建者；先明确私人/团队访问范围，再在每条读写校验。删除会话及消息同事务。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行"
+    },
+    {
+      "id": "COMMON-03",
+      "module": "AI会话、聊天与任务中心",
+      "severity": "P2",
+      "title": "报价助手的两种会话ID无法匹配",
+      "locations": [
+        {
+          "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+          "line": 1655
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "数据库会话7与quoteSessions字符串quote-7严格比较不等，点击会话触发resetQuoteWorkspace。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "模板37行绑定通用数据库会话，1350行派生报价会话用quote-ID；1659严格相等匹配。已有实际函数反例。",
+      "impact": "历史会话点击清空报价工作台，未恢复关联报价。",
+      "minimal_suggestion": "明确关联通用会话ID与报价ID；不要混用两种身份。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行"
+    },
+    {
+      "id": "COMMON-04",
+      "module": "AI会话、聊天与任务中心",
+      "severity": "P2",
+      "title": "共用聊天未接入已有消息持久化",
+      "locations": [
+        {
+          "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+          "line": 1550
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "创建会话、发送并收到回答后刷新，或同助手内切换会话。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "sendMessage只写本地userMessages、传history，不保存消息或传sessionId；useChatMessages虽已迁入但该页未使用，selectSession也不读取/清空历史。",
+      "impact": "会话标题入库而聊天仍本地；切换可混用消息，刷新丢失。",
+      "minimal_suggestion": "把实际聊天链路接入同一会话存储和恢复，保持与业务任务关联。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行"
+    },
+    {
+      "id": "COMMON-06",
+      "module": "工作区、概览与健康",
+      "severity": "P2",
+      "title": "概览把数据库读取失败显示为零指标",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/dashboard/service/ErpDashboardService.java",
+          "line": 314
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "已配置ERP连接后发生表缺失、SQL异常或临时断连。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "safeCount吞DataAccessException返回0，safeQuery返回空；接口成功、不带可用性标识，前端apiError无从获知。",
+      "impact": "无法区分真零与读取失败，风险队列可能看似清空。",
+      "minimal_suggestion": "保留部分降级但返回逐项不可用状态，不把失败当真实零。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行"
+    },
+    {
+      "id": "COMMON-07",
+      "module": "原始AI应用、示例及工具",
+      "severity": "P2",
+      "title": "SSE结束没有取消正在执行的Agent步骤",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/agent/BaseAgent.java",
+          "line": 257
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "模型或工具步骤未返回时，连接超时/错误；只有显式启用并获授权时才涉及工具副作用。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "runAsync无Future取消；回调设ERROR并cleanup，循环仅排除FINISHED。maxSteps及send异常仍可终止，不是无限循环。",
+      "impact": "连接结束不保证模型/工具停止，cleanup可能与工作线程并发。",
+      "minimal_suggestion": "定义并传播取消信号，所有终态停止后续步骤，清理统一执行一次。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行"
+    },
+    {
+      "id": "COMMON-08",
+      "module": "医疗知识与咨询",
+      "severity": "P2",
+      "title": "同步咨询参考文献未绑定生成所用检索集合",
+      "locations": [
+        {
+          "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/medical/service/MedicalConsultService.java",
+          "line": 143
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "同步API先用重写query取集合A，生成又按含患者/专科的userPrompt取集合B，可能不同。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "references来自第一次similaritySearch；Advisor.before当前字节码证实用Prompt用户文本覆盖query再检索。此项非当前流式页面，未声称每次都不同。",
+      "impact": "参考文献可能不是实际生成依据。",
+      "minimal_suggestion": "检索一次复用同一批Document，或从Advisor实际上下文生成references。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行"
+    }
+  ],
+  "scope": "模块1/10/11/12/13/14主流程与边界审读；非业务验收",
+  "not_exhaustively_reviewed": [
+    "全部示例和工具的每个第三方分支",
+    "真实DB/模型及医疗内容准确性",
+    "桌面实际安装/电商采集/辅助脚本真实输入输出"
+  ],
+  "reviewed_files": [
+    {
+      "file": "frontend/admin-web/src/api/knowflow/erpAiSession.js",
+      "sha256": "0128c50d79db4a99fcd53ce249b73fcd7e5ccb5a72b23d76325608edd97ab65f",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/api/knowflow/stream.js",
+      "sha256": "866055ba9f20c76388528cb412f7c22149a7751177f20ed337a74179e9903948",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/components/knowflow/common/ChatRoom.vue",
+      "sha256": "319b20fee266decf757b60cbd18408455c501f23972be62073b323eddab94cf1",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/components/knowflow/composables/useSession.js",
+      "sha256": "d9a3f24a4f18cdad51fdea739819195927ce821678222f4b035215266b567e5c",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/BusinessPage.vue",
+      "sha256": "c4e5a8493dc7e0b38beb95b22ae16b210444d8bafbf476fc66170d7db73b92da",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+      "sha256": "f720c502f0d374e1c915ffb23905904f57c1b25de981196276d82611f7ddc82a",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/Reports.vue",
+      "sha256": "f1ba8dc09807199eba0cc044cd4794fb8b2f79a9e8f47a1e29e6200b459f4731",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/Settings.vue",
+      "sha256": "5a51286af86ec5c06d66c959d8d3578e8b13c1affd7564d52d882229e758bc5d",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/SopAssistant.vue",
+      "sha256": "85dd16345f6017b260eb3a4e47c533c2ab1e3e5cffc224a7662e5410da63bb71",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/UsersPermissions.vue",
+      "sha256": "87c999f147956ead5997bb704e6ae2a0e63d60d660de0e4b8559a11db5684e71",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/admin-web/src/views/knowflow/routes.js",
+      "sha256": "39e603e6fc5da9bc985f22c84028b67fe66dc17d81bf58e08a4414ab87a94376",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/desktop/knowflow-desktop/electron/main.js",
+      "sha256": "b8649a4b4816437d59215796e3aa293ac40e5fb81c254d6651c3357e3ec8f85f",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/desktop/knowflow-desktop/electron/platform-config.js",
+      "sha256": "f6eb955c6a4d3aaf45d7f9286be1e297a10bf7337d78e37dfc59469f0ed4ee77",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/desktop/knowflow-price-compare/src/priceCompareService.js",
+      "sha256": "cc9660a434edf6c2aee6afa59d65cfdfec36efbee7c611add77e92db43edb771",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "frontend/desktop/knowflow-price-compare/src/renderer/renderer.js",
+      "sha256": "5b4f68005fbbbbc8fbcfa9f77167dfef577b2a891acf144d4d8a60afac108fa0",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/knowflow-image-search-mcp/src/main/java/com/yupi/yuimagesearchmcpserver/tools/ImageSearchTool.java",
+      "sha256": "24fb47400ac01b826f4776c8881b04dcb87cf4bf3d85a7179cefd04507efa406",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/agent/BaseAgent.java",
+      "sha256": "62c070005119fae31614b57dc172bda9c841b5c430869210810827127ae68a08",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/common/service/ErpAiSessionService.java",
+      "sha256": "a11a585e75d9f7706626af91900b79f592fe2bcdcfc56e188ad9cf78f6f8881a",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/knowflow/erp/dashboard/service/ErpDashboardService.java",
+      "sha256": "569b0bae14a422242d4877113b7f590be5980f2052b5bba359780fda8c3ef53a",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    },
+    {
+      "file": "ruoyi-backend/ruoyi-knowflow/src/main/java/com/yupi/yuaiagent/medical/service/MedicalConsultService.java",
+      "sha256": "29dc1e2c0f8760ba55ed5e910e909658a09067df7a070ad005d72a8e96939c12",
+      "review_depth": "实际入口及相关分支定向审读；不是全部分支穷尽"
+    }
+  ],
+  "deferred_function_risks": [
+    {
+      "id": "COMMON-02",
+      "module": "AI会话、聊天与任务中心",
+      "severity": "P2",
+      "title": "切换助手保留上一助手的活跃会话ID",
+      "locations": [
+        {
+          "file": "frontend/admin-web/src/components/knowflow/composables/useSession.js",
+          "line": 30
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "item选中101，quote列表只有202；loadSessions后activeSessionId仍101，activeSession为空。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "只在ID为空时选第一项，不检查旧ID是否仍在列表。已有实际函数反例。",
+      "impact": "助手与会话上下文不一致。",
+      "minimal_suggestion": "按新列表重新校验选择，并使旧请求失效。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行",
+      "assessment": "仅局部函数反例成立；当前路由按route.path建独立页面，未证明同实例跨助手切换，撤出确定缺陷计数",
+      "outer_route_evidence": [
+        "frontend/admin-web/src/layout/components/AppMain.vue:6",
+        "frontend/admin-web/src/views/knowflow/routes.js:末尾wrapPage/noCache",
+        "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue:1042"
+      ]
+    },
+    {
+      "id": "COMMON-05",
+      "module": "AI会话、聊天与任务中心",
+      "severity": "P2",
+      "title": "旧请求迟到污染新助手视图",
+      "locations": [
+        {
+          "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+          "line": 1569
+        }
+      ],
+      "entry": "当前页面或声明API，详见功能对照及交叉附件",
+      "trigger_sample": "商品请求未返回时切到报价，watch清空消息；商品回复随后追加到报价视图。",
+      "expected_sources": "会话隔离/同一业务记录/统计真实性及同步引用语义；见活跃接口说明和业务逻辑交叉复核.json",
+      "actual": "await之后没有校验module/session/request归属，仍写当前userMessages及工作台。已有实际函数反例。",
+      "impact": "新助手展示旧消息与动作、数据被迟到响应回写。",
+      "minimal_suggestion": "捕获并校验请求归属；切换时取消或忽略旧结果。",
+      "origin": "来源已有业务结构；兼容迁入后仍存在。医疗SDK行为另由当前成品字节码核实，未重放旧二进制。",
+      "confidence": "源码可达；COMMON-02/03/05另有实际函数纯内存复现；其余未做真实业务执行",
+      "assessment": "仅局部函数反例成立；当前路由按route.path建独立页面，未证明同实例跨助手切换，撤出确定缺陷计数",
+      "outer_route_evidence": [
+        "frontend/admin-web/src/layout/components/AppMain.vue:6",
+        "frontend/admin-web/src/views/knowflow/routes.js:末尾wrapPage/noCache",
+        "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue:1042"
+      ]
+    }
+  ]
+}

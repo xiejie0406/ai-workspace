@@ -1,0 +1,44 @@
+{
+  "scope": "本人分页实现与技术自查，不能计独立审查；无DB/浏览器/服务操作",
+  "rootObservedFailure": "商品total20/pageSize10：第1/2页DOM均20行、首商品不变，原图/脱敏JSON由root保存在钱包唯一验收证据",
+  "confirmedCause": "真实Spring候选夹具：defaultCandidate=false密询工厂未进入PageHelperAutoConfiguration未限定List<SqlSessionFactory>；仅MP分页插件不处理后台startPage",
+  "change": "仅mixunSqlSessionFactory显式添加独立PageInterceptor，复用可用平台PageHelper属性，保留MP与非默认工厂；不注册全局PageInterceptor，不改平台工厂；一参隔离构造入口保留无@Bean",
+  "tests": {
+    "log": ".runtime/mixun-database-compat/local-publishing-pagination-final-test.log",
+    "finishedAt": "2026-12-06T15:09:27+08:00",
+    "sameRunCases": 32,
+    "paginationCases": 3,
+    "failures": 0,
+    "covered": [
+      "Spring实际候选及两工厂各恰一个PageHelper",
+      "2页SQL包含LIMIT、每页10条、total379、首ID分离及线程Page清理",
+      "无startPage普通查询不加LIMIT",
+      "模块关闭不注册业务工厂或增加平台拦截器"
+    ]
+  },
+  "fixtureCorrection": "首版无Page普通查询亦被MP转六参，mock误要求LIMIT；按真实Page是否存在分别严格断言，无降低分页断言",
+  "technicalLimit": "本代理无真实DB；主已实测限定商品分页，不代表普通角色或其余后台页。",
+  "files": [
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/main/java/com/ruoyi/mixun/integration/MixunModuleConfiguration.java",
+      "sha256": "f62fab2f7885be896a1fd8e7e313417471bf9c15dde7f1577789fe3b9ece16c8"
+    },
+    {
+      "path": "ruoyi-backend/ruoyi-mixun/src/test/java/com/ruoyi/mixun/integration/MixunPaginationCompatibilityTest.java",
+      "sha256": "07c6ab18d398ddf25fd2b620f234564ae9a6bee0f841618e04973d1024788d41"
+    }
+  ],
+  "rootRealPageVerification": {
+    "evidence": "验收/钱包与模拟支付/证据/后台商品分页修复同记录回读.json",
+    "scope": "主当前会话限定商品页；不代表新普通角色全权限或其余31页",
+    "page1Rows": 10,
+    "page2Rows": 10,
+    "total": 20,
+    "idOverlap": 0,
+    "screenshots": [
+      "分页修复后商品第1页10条.jpg",
+      "分页修复后商品第2页10条.jpg"
+    ],
+    "review": "本代理仅回读脱敏JSON，实际浏览器与截图回读由主执行"
+  }
+}

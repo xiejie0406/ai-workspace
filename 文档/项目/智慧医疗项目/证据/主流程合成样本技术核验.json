@@ -1,0 +1,451 @@
+{
+  "scope": "主对话明确授权主流程合成样本，API写入、DB只读",
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/admin/Deptdetail/add",
+      "fields": {
+        "name": "医疗验收-内科诊室",
+        "deptId": 3,
+        "icon": "/static/logo.png"
+      },
+      "response": {
+        "code": 200,
+        "data": null,
+        "message": "成功"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/Deptdetail/findById/3",
+      "fields": null,
+      "response": {
+        "code": 200,
+        "data": {
+          "createTime": "2026-12-06 11:27:42",
+          "deptId": 3,
+          "icon": "/static/logo.png",
+          "id": 3,
+          "isDeleted": null,
+          "name": "医疗验收-内科诊室",
+          "param": {},
+          "updateTime": "2026-12-06 11:27:42"
+        },
+        "message": "成功"
+      }
+    },
+    {
+      "label": "核对既有A",
+      "method": "GET",
+      "path": "/admin/patient/findById/1",
+      "fields": null,
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": {
+          "id": 9000011,
+          "idCard": "UAT-A-0001",
+          "isDeleted": 0,
+          "ocontactNumber": "00000000002",
+          "odateOfBirth": "2000-01-01",
+          "ogender": 0,
+          "opatientId": 1,
+          "opatientName": "医疗验收甲-就诊人"
+        },
+        "message": "成功"
+      }
+    },
+    {
+      "label": "核对既有医生",
+      "method": "GET",
+      "path": "/admin/doctor/findById/1",
+      "fields": null,
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": {
+          "createTime": "2026-12-06 10:53:12",
+          "deptId": 3,
+          "deptName": "医疗验收-内科",
+          "detail": "用于验证科室、医生、排班及挂号关联，不是真实医生",
+          "id": 1,
+          "image": null,
+          "introduction": "本机合成验收医生",
+          "isDeleted": 0,
+          "name": "医疗验收-医生甲",
+          "param": {},
+          "scheduleEnd": null,
+          "scheduleStart": null,
+          "updateTime": "2026-12-06 10:53:12"
+        },
+        "message": "成功"
+      }
+    },
+    {
+      "label": "medicalRecord创建",
+      "method": "POST",
+      "path": "/medical-record/addMedicalRecord",
+      "fields": {
+        "opatientId": 1,
+        "docId": 1,
+        "oconsultationDate": "2026-12-06 11:00:00",
+        "result": "医疗验收-主流程-合成病情描述",
+        "oprescription": "医疗验收-主流程-合成医嘱展示，不用于诊疗"
+      },
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": null,
+        "message": "成功"
+      }
+    },
+    {
+      "label": "medicalRecord详情回读",
+      "method": "GET",
+      "path": "/medical-record/findMedicalRecord/1",
+      "fields": null,
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": {
+          "createTime": "2026-12-06 11:29:57",
+          "docId": 1,
+          "id": 1,
+          "isDeleted": 0,
+          "oconsultationDate": "2026-12-06 11:00:00",
+          "opatientId": 1,
+          "oprescription": "医疗验收-主流程-合成医嘱展示，不用于诊疗",
+          "param": {},
+          "result": "医疗验收-主流程-合成病情描述",
+          "updateTime": "2026-12-06 11:29:57"
+        },
+        "message": "成功"
+      }
+    },
+    {
+      "label": "medicalExpense创建",
+      "method": "POST",
+      "path": "/medical-expense/addMedicalExpense",
+      "fields": {
+        "type": "医疗验收-主流程-就诊费用",
+        "amount": 12.34,
+        "opatientId": 1,
+        "paymentStatus": "Pending"
+      },
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": null,
+        "message": "成功"
+      }
+    },
+    {
+      "label": "medicalExpense详情回读",
+      "method": "GET",
+      "path": "/medical-expense/findMedicalExpense/1",
+      "fields": null,
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": {
+          "amount": 12.34,
+          "createTime": "2026-12-06 11:29:58",
+          "id": 1,
+          "isDeleted": 0,
+          "opatientId": 1,
+          "param": {},
+          "paymentStatus": "Pending",
+          "type": "医疗验收-主流程-就诊费用",
+          "updateTime": "2026-12-06 11:29:58"
+        },
+        "message": "成功"
+      }
+    },
+    {
+      "label": "hospitalization创建",
+      "method": "POST",
+      "path": "/admin/hospitalization/add",
+      "fields": {
+        "opatientId": 1,
+        "oadmissionDate": "2026-12-06",
+        "odischargeDate": "2026-12-08",
+        "obedNumber": 6001,
+        "odepartmentId": "3",
+        "odoctorId": "1"
+      },
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": null,
+        "message": "成功"
+      }
+    },
+    {
+      "label": "hospitalization详情回读",
+      "method": "GET",
+      "path": "/admin/hospitalization/findById/1",
+      "fields": null,
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": {
+          "isDeleted": 0,
+          "oadmissionDate": "2026-12-06",
+          "obedNumber": 6001,
+          "odepartmentId": "3",
+          "odischargeDate": "2026-12-08",
+          "odoctorId": "1",
+          "ohospitalizationId": 1,
+          "opatientId": 1
+        },
+        "message": "成功"
+      }
+    },
+    {
+      "label": "physicalexamination创建",
+      "method": "POST",
+      "path": "/physicalexamination/add",
+      "fields": {
+        "title": "医疗验收-主流程-体检套餐",
+        "detail": "医疗验收-主流程-合成体检详情",
+        "type": "合成测试",
+        "price": 56.78,
+        "reservedQuantity": 0,
+        "imageUrl": "/static/logo.png",
+        "description": "医疗验收-主流程-合成描述",
+        "applicablePeople": "合成验收对象，不代表医学适用建议"
+      },
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": null,
+        "message": "成功"
+      }
+    },
+    {
+      "label": "physicalexamination详情回读",
+      "method": "GET",
+      "path": "/physicalexamination/findById/1",
+      "fields": null,
+      "expected": "仅主流程合成样本写入并与独立字段逐项回读一致",
+      "httpStatus": 200,
+      "response": {
+        "code": 200,
+        "data": {
+          "applicablePeople": "合成验收对象，不代表医学适用建议",
+          "createTime": "2026-12-06 11:30:03",
+          "description": "医疗验收-主流程-合成描述",
+          "detail": "医疗验收-主流程-合成体检详情",
+          "id": 1,
+          "imageUrl": "/static/logo.png",
+          "isDeleted": 0,
+          "param": {},
+          "price": 56.78,
+          "reservedQuantity": 0,
+          "title": "医疗验收-主流程-体检套餐",
+          "type": "合成测试",
+          "updateTime": "2026-12-06 11:30:03"
+        },
+        "message": "成功"
+      }
+    }
+  ],
+  "samples": {
+    "deptDetails": {
+      "id": 3,
+      "name": "医疗验收-内科诊室",
+      "deptId": 3,
+      "independentExpected": "只属于主流程科室3，供患者挂号二级入口，不改KEEP科室1",
+      "databaseReadback": [
+        [
+          "3",
+          "医疗验收-内科诊室",
+          "3"
+        ]
+      ],
+      "detail": {
+        "code": 200,
+        "data": {
+          "createTime": "2026-12-06 11:27:42",
+          "deptId": 3,
+          "icon": "/static/logo.png",
+          "id": 3,
+          "isDeleted": null,
+          "name": "医疗验收-内科诊室",
+          "param": {},
+          "updateTime": "2026-12-06 11:27:42"
+        },
+        "message": "成功"
+      }
+    },
+    "medicalRecord": {
+      "id": 1,
+      "prefix": "医疗验收-主流程",
+      "table": "medical_record",
+      "independentExpected": {
+        "opatientId": 1,
+        "docId": 1,
+        "oconsultationDate": "2026-12-06 11:00:00",
+        "result": "医疗验收-主流程-合成病情描述",
+        "oprescription": "医疗验收-主流程-合成医嘱展示，不用于诊疗"
+      },
+      "detail": {
+        "createTime": "2026-12-06 11:29:57",
+        "docId": 1,
+        "id": 1,
+        "isDeleted": 0,
+        "oconsultationDate": "2026-12-06 11:00:00",
+        "opatientId": 1,
+        "oprescription": "医疗验收-主流程-合成医嘱展示，不用于诊疗",
+        "param": {},
+        "result": "医疗验收-主流程-合成病情描述",
+        "updateTime": "2026-12-06 11:29:57"
+      },
+      "fieldComparisonPassed": true,
+      "databaseReadback": [
+        [
+          "1",
+          "2026-12-06 11:29:57",
+          "2026-12-06 11:29:57",
+          "0",
+          "1",
+          "1",
+          "2026-12-06 11:00:00",
+          "医疗验收-主流程-合成病情描述",
+          "医疗验收-主流程-合成医嘱展示，不用于诊疗"
+        ]
+      ],
+      "notUIAcceptance": true
+    },
+    "medicalExpense": {
+      "id": 1,
+      "prefix": "医疗验收-主流程",
+      "table": "medical_expense",
+      "independentExpected": {
+        "type": "医疗验收-主流程-就诊费用",
+        "amount": 12.34,
+        "opatientId": 1,
+        "paymentStatus": "Pending"
+      },
+      "detail": {
+        "amount": 12.34,
+        "createTime": "2026-12-06 11:29:58",
+        "id": 1,
+        "isDeleted": 0,
+        "opatientId": 1,
+        "param": {},
+        "paymentStatus": "Pending",
+        "type": "医疗验收-主流程-就诊费用",
+        "updateTime": "2026-12-06 11:29:58"
+      },
+      "fieldComparisonPassed": true,
+      "databaseReadback": [
+        [
+          "1",
+          "2026-12-06 11:29:58",
+          "2026-12-06 11:29:58",
+          "0",
+          "医疗验收-主流程-就诊费用",
+          "12.34",
+          "1",
+          "Pending"
+        ]
+      ],
+      "notUIAcceptance": true
+    },
+    "hospitalization": {
+      "id": 1,
+      "prefix": "医疗验收-主流程",
+      "table": "hospitalization",
+      "independentExpected": {
+        "opatientId": 1,
+        "oadmissionDate": "2026-12-06",
+        "odischargeDate": "2026-12-08",
+        "obedNumber": 6001,
+        "odepartmentId": "3",
+        "odoctorId": "1"
+      },
+      "detail": {
+        "isDeleted": 0,
+        "oadmissionDate": "2026-12-06",
+        "obedNumber": 6001,
+        "odepartmentId": "3",
+        "odischargeDate": "2026-12-08",
+        "odoctorId": "1",
+        "ohospitalizationId": 1,
+        "opatientId": 1
+      },
+      "fieldComparisonPassed": true,
+      "databaseReadback": [
+        [
+          "1",
+          "1",
+          "2026-12-06",
+          "2026-12-08",
+          "6001",
+          "3",
+          "1",
+          "0"
+        ]
+      ],
+      "notUIAcceptance": true
+    },
+    "physicalexamination": {
+      "id": 1,
+      "prefix": "医疗验收-主流程",
+      "table": "physicalexamination",
+      "independentExpected": {
+        "title": "医疗验收-主流程-体检套餐",
+        "detail": "医疗验收-主流程-合成体检详情",
+        "type": "合成测试",
+        "price": 56.78,
+        "reservedQuantity": 0,
+        "imageUrl": "/static/logo.png",
+        "description": "医疗验收-主流程-合成描述",
+        "applicablePeople": "合成验收对象，不代表医学适用建议"
+      },
+      "detail": {
+        "applicablePeople": "合成验收对象，不代表医学适用建议",
+        "createTime": "2026-12-06 11:30:03",
+        "description": "医疗验收-主流程-合成描述",
+        "detail": "医疗验收-主流程-合成体检详情",
+        "id": 1,
+        "imageUrl": "/static/logo.png",
+        "isDeleted": 0,
+        "param": {},
+        "price": 56.78,
+        "reservedQuantity": 0,
+        "title": "医疗验收-主流程-体检套餐",
+        "type": "合成测试",
+        "updateTime": "2026-12-06 11:30:03"
+      },
+      "fieldComparisonPassed": true,
+      "databaseReadback": [
+        [
+          "1",
+          "2026-12-06 11:30:03",
+          "2026-12-06 11:30:03",
+          "0",
+          "医疗验收-主流程-合成体检详情",
+          "合成测试",
+          "56.78",
+          "0",
+          "/static/logo.png",
+          "医疗验收-主流程-合成描述",
+          "医疗验收-主流程-体检套餐",
+          "合成验收对象，不代表医学适用建议"
+        ]
+      ],
+      "notUIAcceptance": true
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-06",
+  "method": "从活跃Vue/JS提取实际函数执行；Vue ref/computed使用已安装真实库，API为内存替身",
+  "limitation": "验证前端确定性分支与迟到响应；不证明页面实际截图、数据库、权限或真实模型链路",
+  "sources": [
+    {
+      "file": "frontend/admin-web/src/views/knowflow/pages/ErpAiAssistant.vue",
+      "sha256": "f720c502f0d374e1c915ffb23905904f57c1b25de981196276d82611f7ddc82a"
+    },
+    {
+      "file": "frontend/admin-web/src/components/knowflow/composables/useSession.js",
+      "sha256": "d9a3f24a4f18cdad51fdea739819195927ce821678222f4b035215266b567e5c"
+    }
+  ],
+  "counterexamples": [
+    {
+      "name": "切换助手仍保留旧会话ID",
+      "observed": {
+        "listId": 202,
+        "activeId": 101,
+        "activeSession": null
+      }
+    },
+    {
+      "name": "数值ERP会话不能命中报价字符串会话",
+      "observed": {
+        "selectedQuote": 0,
+        "resetWorkspace": 1
+      }
+    },
+    {
+      "name": "旧助手迟到回复写入新助手视图",
+      "observed": {
+        "activeModule": "quote",
+        "reply": "商品A旧回复",
+        "oldTaskId": 11
+      }
+    }
+  ],
+  "errors": []
+}

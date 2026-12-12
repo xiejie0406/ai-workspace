@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-06",
+  "reviewer": "core扩展Agent；本轮未修改受审正文或产品代码",
+  "scope": [
+    "32组原功能的前端/后端包和调用链与三路审查证据的一致性",
+    "全部CLI命令族及local/center/网页PTY/Runtime/微信通道边界",
+    "9项确定缺口与local总边界是否保留",
+    "是否误称业务通过及本地Markdown引用可达性",
+    "此前4项文档问题的定向回读"
+  ],
+  "method": "只读回读正文与已定位的源码/机器证据；只写本JSON。未运行模型、数据库、服务、浏览器、Maven或Git写操作。",
+  "document": {
+    "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+    "sha256": "679ca622431d7afd7a7401edf91ebcc3af87330c9b4683f3f657430b396fa29e",
+    "line_count": 182
+  },
+  "findings": [
+    {
+      "id": "DOC-01",
+      "original_problem": "把center wechat daemon描述成原生PID守护进程",
+      "status": "已关闭（文档纠正）",
+      "verification": "正文已明确中心托管通道实际为Runner JVM内线程，原生PID仅保留在关闭的local分支；与PcCommandService.connection及CenterWechatControl一致",
+      "evidence": [
+        {
+          "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+          "line": 138,
+          "text": "| 启动参数 `wechat setup\\|start\\|status\\|daemon start\\|stop\\|restart\\|status\\|logs` | center daemon归一为中心托管通道，实际在Runner JVM内管理线程；原生PID守护进程实现仅保留在关闭的local分支 | 15/17，分别核对center线程生命周期与原生PID语义，不把托管通道当独立守护进程 |"
+        }
+      ]
+    },
+    {
+      "id": "DOC-02",
+      "original_problem": "--api-key描述可能暗示center接收明文后转成secretRef",
+      "status": "已关闭（文档纠正）",
+      "verification": "正文明确center直接拒绝--api-key，仅接受--secret-ref；与PcCommandService.providerConfig:194/198一致",
+      "evidence": [
+        {
+          "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+          "line": 126,
+          "text": "| `/config`、`/config provider <provider> --api-key/--base-url/--model/--lora-id/--default`及原参数/供应商别名 | 原生参数语义保留在关闭的local分支；center直接拒绝--api-key，仅接受--secret-ref，密钥由若依安全配置管理 | 8/14/17，配置优先级、明文参数拒绝、secret-ref归属与保存失败不变 |"
+        }
+      ]
+    },
+    {
+      "id": "DOC-03",
+      "original_problem": "/save和/snapshot代码内未转义竖线破坏三列表格",
+      "status": "已关闭（文档纠正）",
+      "verification": "两行竖线均已转义；排除转义竖线后每行均4个分隔符，保持3列",
+      "evidence": [
+        {
+          "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+          "line": 127,
+          "text": "| `/memory`（`/mem`）、`list/search/delete/clear/verify/replace`、`/save [--global\\|--project] [--force] <fact>` | memories中心scope/版本，verify/replace保留MemoryCommandArgs参数语义、force/共存需用户决定 | 9/14，各子命令独立fixture、冲突与授权 |"
+        },
+        {
+          "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+          "line": 130,
+          "text": "| `/snapshot [list\\|status\\|clean]`、`/restore <N>` | 原快照列表/status/clean与pre-turn编号、restore语义保留；clean须明确范围与批准，目标元数据与本地hash/批准 | 13/14，序号正确、冲突/不存在拒绝 |"
+        }
+      ]
+    },
+    {
+      "id": "DOC-04",
+      "original_problem": "PcCommandService.execute不存在导致方法定位错误",
+      "status": "已关闭（文档纠正）",
+      "verification": "已改为PcCommandService.command；正文不再含PcCommandService.execute",
+      "evidence": [
+        {
+          "path": "文档/项目/PaiCLI智能编码项目/设计附录/原功能与目标对应表.md",
+          "line": 154,
+          "text": "| 5. 高：新版/resume命令漏接 | center CLI提示/补全接受/resume并调用gateway.command，中心PcCommandService无resume分支 | `Main`原生RESUME分支约912；`CenterCli`命令表/分派 → `PcCommandService.command` default未知命令。网页已有会话重开，但未提供原CLI恢复语义 | 接中心明确会话选择、归属和有界历史恢复；验证不存在/他人/损坏历史拒绝、重启续聊和同会话账本连续。 |"
+        }
+      ]
+    }
+  ],
+  "link_check": {
+    "checked_local_links": 26,
+    "missing": [],
+    "result": "所列本地引用均存在；不等于链接内容或业务已通过"
+  },
+  "conclusion": "原4项文档问题全部关闭。当前正文保留9项确定缺口、local整体门禁和各项未运行限制，未发现误称业务通过；没有据此关闭任何产品缺口或宣称业务验收通过。",
+  "limitations": [
+    "本次为文档独立复核，不替代产品修复后的回归与真实业务验收",
+    "正文sha仅绑定本次回读版本，后续正文变化需做影响分析"
+  ]
+}

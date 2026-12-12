@@ -1,0 +1,47 @@
+{
+  "检查对象": "密询模块整体构建阻断",
+  "日期": "2026-12-06",
+  "命令": "mvn.cmd -o -f ruoyi-backend/ruoyi-mixun/pom.xml compile -DskipTests",
+  "工作目录": "D:\\2025Ai\\26-05-23\\java-workspace",
+  "退出码": 0,
+  "结果": "通过",
+  "关键输出": [
+    "Compiling 998 source files with javac [debug parameters release 17]",
+    "BUILD SUCCESS"
+  ],
+  "完成时间": "2026-12-06T10:45:29+08:00",
+  "用时": "01:51 min",
+  "日志": "ruoyi-backend\\ruoyi-mixun\\compile-knowflow-blocker.log",
+  "日志SHA256": "6b6f3dc71d7d7208f22c1a328d72e2fd3b2ffefea54c938fb5052abfe5b32ef4",
+  "既有修复核实": [
+    {
+      "文件": "ruoyi-backend\\ruoyi-mixun\\src\\main\\java\\com\\ruoyi\\mixun\\integration\\RechargeSuccessEffects.java",
+      "位置": 18,
+      "当前实现": "event.setTime(new Date())",
+      "原因": "当前磁盘已经采用实体实际存在的setTime(Date)，历史setCreateTime编译错误已被既有修改修复；本轮沿用，未覆盖。",
+      "检查前SHA256": "69382119700298BC12D57977EAECAE89CACF190FF57994E0C5AE4D4E28DF57E6",
+      "检查后SHA256": "69382119700298BC12D57977EAECAE89CACF190FF57994E0C5AE4D4E28DF57E6",
+      "检查期间该文件变化": false
+    },
+    {
+      "文件": "ruoyi-backend\\ruoyi-mixun\\src\\main\\java\\com\\ruoyi\\mixun\\model\\EventTrackLog.java",
+      "字段位置": 116,
+      "方法位置": 298,
+      "接口依据": "Date time字段及public void setTime(Date time)方法"
+    }
+  ],
+  "本轮源码修改": [],
+  "本轮新增修复": false,
+  "未改变业务": true,
+  "未改变业务说明": "未修改业务流程、充值支付、金额、订单状态或消息行为；仅核实当前源码并执行离线编译。",
+  "未执行": [
+    "单元测试与业务验收",
+    "数据库或模型连接",
+    "服务启动",
+    "消息发送",
+    "Git写入"
+  ],
+  "仍有编译阻断": [],
+  "警告说明": "现有Lombok equals/hashCode、弃用API及varargs等编译警告保留，本轮不扩大范围调整。",
+  "证明范围": "仅证明当前密询998个Java源文件在当前依赖下按Java17目标编译成功，不证明若依聚合构建或充值业务通过。"
+}
