@@ -23,7 +23,7 @@ class WorkerCommitTest {
     @Test void failedRunKeepsItsDiagnosticsWithoutPromotingStagedCandidates() throws Exception {
         String output=Json.id();var failed=run("failed");failed.put("message","受控失败");failed.put("result",Json.of("asset_ids",List.of(output),"diagnostic","保留正式失败结果"));
         when(db.owned("aip_run",id,11,false)).thenReturn(failed);when(db.owned("aip_asset",output,11,false)).thenReturn(Json.of("id",output,"status","staged","kind","generated","format","png"));
-        var guardedAssets=new AssetService(db,mock(AiPictureStorage.class));var guardedRuns=new RunService(db,sessions,guardedAssets,new ToolRegistry(new AiPictureProperties()),mock(AiPictureStorage.class),new AiPictureProperties(),new TransactionTemplate(mock(PlatformTransactionManager.class)));
+        var guardedAssets=new AssetService(db,mock(AiPictureStorage.class),TestTransactions.template());var guardedRuns=new RunService(db,sessions,guardedAssets,new ToolRegistry(new AiPictureProperties()),mock(AiPictureStorage.class),new AiPictureProperties(),new TransactionTemplate(mock(PlatformTransactionManager.class)));
         var result=guardedRuns.get(11,id);assertEquals("failed",result.get("status"));assertEquals("受控失败",result.get("error"));assertEquals(failed.get("result"),result.get("result"));assertTrue(Json.list(result.get("candidates")).isEmpty(),"未采用产物不能成为可点击候选");
     }
     @Test void duplicateTerminalReceiptReturnsOriginalResultWithoutAnyNewWrite() {
@@ -146,7 +146,7 @@ class WorkerCommitTest {
             session=Json.of("id",sessionId,"user_id",owner,"title","本人完整物料","current_asset_id",original,"document",document,"row_version",9,"revision",4);
             var manager=mock(PlatformTransactionManager.class);when(manager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
             var tx=new TransactionTemplate(manager);var properties=new AiPictureProperties();var registry=new ToolRegistry(properties);registry.document(document);
-            var storage=mock(AiPictureStorage.class);var assets=new AssetService(db,storage);
+            var storage=mock(AiPictureStorage.class);var assets=new AssetService(db,storage,tx);
             var sessions=new SessionService(db,assets,tx,registry,new CommandIdempotency(db,tx));
             runs=spy(new RunService(db,sessions,assets,registry,storage,properties,tx));
             business=new BatchExportEvaluationService(db,runs,assets,registry,storage,tx,new CommandIdempotency(db,tx));
