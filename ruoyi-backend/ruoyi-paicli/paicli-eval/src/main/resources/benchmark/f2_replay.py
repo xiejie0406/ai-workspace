@@ -102,19 +102,35 @@ def read_integer(value, fallback):
 
 
 def read_coverage(args, result, path, content):
-    lines = content.splitlines()
+    lines = re.split(r'\r\n|\r|\n', content)
+    if lines[-1] == '':
+        lines.pop()
     if 'offset' not in args and 'limit' not in args:
-        return set(range(len(lines))) if result == '文件内容:\n' + content else set()
+        if result == '文件内容:\n' + content:  # 兼容旧记录
+            return set(range(len(lines)))
+        clipped = re.sub(r'[^\r\n]{2001,}', lambda m: m[0][:2000] + '…（单行已截断）', content)
+        return {i for i, line in enumerate(lines) if len(line) <= 2000} if result == '文件内容:\n' + clipped else set()
     offset = max(1, read_integer(args.get('offset'), 1))
     limit = max(1, min(read_integer(args.get('limit'), 200), 2000))
     if offset > len(lines):
         return set()
     end = min(offset - 1 + limit, len(lines))
-    text = '文件内容: ' + posixpath.basename(path) + f' (lines {offset}-{end} of {len(lines)})\n'
-    text += ''.join(f'{i + 1:5d} | {lines[i]}\n' for i in range(offset - 1, end))
-    if end < len(lines):
-        text += f'...(已截断，可用 offset={end + 1} 继续读取)'
-    return set(range(offset - 1, end)) if result == text.strip(TRIM) else set()
+    for legacy in (False, True):
+        total = f' of {len(lines)}' if legacy or end == len(lines) else ''
+        text = f'文件内容: {posixpath.basename(path)} (lines {offset}-{end}{total})\n'
+        covered = set()
+        for i in range(offset - 1, end):
+            line = lines[i]
+            if legacy or len(line) <= 2000:
+                covered.add(i)
+            else:
+                line = line[:2000] + '…（单行已截断）'
+            text += f'{i + 1:5d} | {line}\n'
+        if end < len(lines):
+            text += f'...(已截断，可用 offset={end + 1} 继续读取)'
+        if result == text.strip(''.join(chr(i) for i in range(33))):
+            return covered
+    return set()
 
 
 def read_regular(path, limit):

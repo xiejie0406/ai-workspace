@@ -3,10 +3,14 @@ package com.paicli.rag;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.nio.file.Path;
+import org.sqlite.SQLiteConfig;
 import java.sql.*;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * SQLite 向量存储 + 代码关系图谱持久化
@@ -22,6 +26,7 @@ public class VectorStore implements AutoCloseable {
     public VectorStore(String projectPath) throws SQLException {
         this(projectPath, Path.of(System.getProperty("paicli.rag.dir", System.getProperty("user.home") + "/.paicli/rag")));
     }
+
     public VectorStore(String projectPath, Path cacheDirectory) throws SQLException {
         this.projectPath = Path.of(projectPath).toAbsolutePath().normalize().toString();
         String dbDir = cacheDirectory.toAbsolutePath().normalize().toString();
@@ -30,8 +35,30 @@ public class VectorStore implements AutoCloseable {
             dir.mkdirs();
         }
         String dbPath = dir.getAbsolutePath() + "/codebase.db";
-        this.connection = DriverManager.getConnection("jdbc:sqlite:" + dbPath);
-        initTables();
+        SQLiteConfig config = new SQLiteConfig();
+        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+        this.connection = DriverManager.getConnection("jdbc:sqlite:" + dbPath, config.toProperties());
+        try {
+            if (schemaVersion() > 1) throw new SQLException("索引版本未知，原数据未修改");
+            if (schemaVersion() == 0) {
+                inTransaction(() -> {
+                    if (schemaVersion() == 0) {
+                        initTables();
+                    }
+                });
+            }
+            try (Statement stmt = connection.createStatement()) { stmt.execute("CREATE TABLE IF NOT EXISTS code_index_metadata (project_path TEXT PRIMARY KEY, identity_json TEXT NOT NULL, fingerprint TEXT NOT NULL, actual_dimensions INTEGER NOT NULL)"); }
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
+        }
+    }
+
+    private int schemaVersion() throws SQLException {
+        try (Statement stmt = connection.createStatement(); ResultSet rows = stmt.executeQuery("PRAGMA user_version")) {
+            rows.next();
+            return rows.getInt(1);
+        }
     }
 
     private void initTables() throws SQLException {
@@ -44,6 +71,8 @@ public class VectorStore implements AutoCloseable {
                     chunk_type TEXT NOT NULL,
                     name TEXT NOT NULL,
                     content TEXT NOT NULL,
+                    start_line INTEGER NOT NULL DEFAULT 0,
+                    end_line INTEGER NOT NULL DEFAULT 0,
                     embedding_json TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
@@ -63,6 +92,17 @@ public class VectorStore implements AutoCloseable {
                 )
                 """;
 
+        // 已索引文件的内容指纹：内容和 Embedding 模型都没变的文件，增量索引时跳过
+        String createIndexedFiles = """
+                CREATE TABLE IF NOT EXISTS indexed_files (
+                    project_path TEXT NOT NULL,
+                    file_path TEXT NOT NULL,
+                    content_sha256 TEXT NOT NULL,
+                    embedding_model TEXT NOT NULL,
+                    PRIMARY KEY (project_path, file_path)
+                )
+                """;
+
         // 索引加速查询
         String createIdxProject = "CREATE INDEX IF NOT EXISTS idx_project ON code_chunks(project_path)";
         String createIdxFile = "CREATE INDEX IF NOT EXISTS idx_file ON code_chunks(file_path)";
@@ -70,17 +110,34 @@ public class VectorStore implements AutoCloseable {
         String createIdxRelProject = "CREATE INDEX IF NOT EXISTS idx_rel_project ON code_relations(project_path)";
         String createIdxRelFrom = "CREATE INDEX IF NOT EXISTS idx_rel_from ON code_relations(from_name)";
         String createIdxRelTo = "CREATE INDEX IF NOT EXISTS idx_rel_to ON code_relations(to_name)";
+        String createIdxRelFile = "CREATE INDEX IF NOT EXISTS idx_rel_from_file ON code_relations(project_path, from_file)";
 
         try (Statement stmt = connection.createStatement()) {
             stmt.execute(createChunks);
             stmt.execute(createRelations);
-            stmt.execute("CREATE TABLE IF NOT EXISTS code_index_metadata (project_path TEXT PRIMARY KEY, identity_json TEXT NOT NULL, fingerprint TEXT NOT NULL, actual_dimensions INTEGER NOT NULL)");
             stmt.execute(createIdxProject);
             stmt.execute(createIdxFile);
             stmt.execute(createIdxType);
             stmt.execute(createIdxRelProject);
             stmt.execute(createIdxRelFrom);
             stmt.execute(createIdxRelTo);
+            stmt.execute(createIndexedFiles);
+            stmt.execute(createIdxRelFile);
+            boolean legacy;
+            try (ResultSet rows = stmt.executeQuery("SELECT 1 FROM pragma_table_info('code_chunks') WHERE name='start_line'")) {
+                legacy = !rows.next();
+            }
+            if (legacy) {
+                stmt.execute("ALTER TABLE code_chunks ADD COLUMN start_line INTEGER NOT NULL DEFAULT 0");
+                stmt.execute("ALTER TABLE code_chunks ADD COLUMN end_line INTEGER NOT NULL DEFAULT 0");
+                // 旧结果仍可搜索。下次 /index 再按文件补行号和关系，成功后写回真实指纹。
+                stmt.execute("UPDATE indexed_files SET content_sha256 = ''");
+                stmt.execute("""
+                        INSERT OR IGNORE INTO indexed_files (project_path, file_path, content_sha256, embedding_model)
+                        SELECT DISTINCT project_path, file_path, '', '' FROM code_chunks
+                        """);
+            }
+            stmt.execute("PRAGMA user_version = 1");
         }
     }
 
@@ -90,17 +147,20 @@ public class VectorStore implements AutoCloseable {
     public void clearProject() throws SQLException {
         String deleteChunks = "DELETE FROM code_chunks WHERE project_path = ?";
         String deleteRelations = "DELETE FROM code_relations WHERE project_path = ?";
+        String deleteFiles = "DELETE FROM indexed_files WHERE project_path = ?";
         try (PreparedStatement ps1 = connection.prepareStatement(deleteChunks);
-             PreparedStatement ps2 = connection.prepareStatement(deleteRelations)) {
+             PreparedStatement ps2 = connection.prepareStatement(deleteRelations);
+             PreparedStatement ps3 = connection.prepareStatement(deleteFiles)) {
             ps1.setString(1, projectPath);
             ps2.setString(1, projectPath);
+            ps3.setString(1, projectPath);
             ps1.executeUpdate();
             ps2.executeUpdate();
+            ps3.executeUpdate();
         }
-        try (PreparedStatement ps = connection.prepareStatement("DELETE FROM code_index_metadata WHERE project_path = ?")) {
-            ps.setString(1, projectPath); ps.executeUpdate();
-        }
+        try (PreparedStatement ps = connection.prepareStatement("DELETE FROM code_index_metadata WHERE project_path = ?")) { ps.setString(1, projectPath); ps.executeUpdate(); }
     }
+
     /** 派生索引替换必须整体成功；失败保留上一个可读索引。 */
     public void replaceProject(List<CodeChunkEntry> chunks, List<CodeRelation> relations) throws SQLException {
         replaceProject(chunks, relations, null, 0);
@@ -123,7 +183,7 @@ public class VectorStore implements AutoCloseable {
         }
         boolean original = connection.getAutoCommit(); connection.setAutoCommit(false);
         try {
-            clearProject(); insertChunks(chunks); insertRelations(relations);
+            clearProject(); insertChunkRows(chunks); insertRelationRows(relations);
             if (identity != null) {
                 try (PreparedStatement ps = connection.prepareStatement("INSERT INTO code_index_metadata(project_path,identity_json,fingerprint,actual_dimensions) VALUES(?,?,?,?)")) {
                     ps.setString(1, projectPath); ps.setString(2, mapper.writeValueAsString(identity));
@@ -135,6 +195,17 @@ public class VectorStore implements AutoCloseable {
         }
         catch (SQLException | RuntimeException | java.io.IOException failure) { connection.rollback(); throw new SQLException("索引替换失败，原索引已保留", failure); }
         finally { connection.setAutoCommit(original); }
+    }
+
+    public void invalidateIdentity() throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("DELETE FROM code_index_metadata WHERE project_path=?")) { ps.setString(1, projectPath); ps.executeUpdate(); }
+    }
+
+    public void publishIdentity(EmbeddingIdentity identity, int dimensions) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("INSERT OR REPLACE INTO code_index_metadata(project_path,identity_json,fingerprint,actual_dimensions) VALUES(?,?,?,?)")) {
+            ps.setString(1, projectPath); ps.setString(2, mapper.writeValueAsString(identity));
+            ps.setString(3, identity.fingerprint()); ps.setInt(4, dimensions); ps.executeUpdate();
+        } catch (JsonProcessingException e) { throw new SQLException("索引身份无法保存", e); }
     }
 
     public IndexMetadata getIndexMetadata() throws SQLException {
@@ -159,29 +230,92 @@ public class VectorStore implements AutoCloseable {
         return metadata;
     }
 
+    /** 当前项目已索引的文件及其内容指纹。 */
+    public Map<String, IndexedFile> indexedFiles() throws SQLException {
+        String sql = "SELECT file_path, content_sha256, embedding_model FROM indexed_files WHERE project_path = ?";
+        Map<String, IndexedFile> files = new HashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, projectPath);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    files.put(rs.getString("file_path"),
+                            new IndexedFile(rs.getString("content_sha256"), rs.getString("embedding_model")));
+                }
+            }
+        }
+        return files;
+    }
+
     /**
-     * 批量插入代码块（事务保护）
+     * 整体替换一批文件的索引：删掉这些文件旧的代码块和关系，写入新的，并记下内容指纹。
+     * 一批文件放在同一个事务里，中途失败整批回滚，旧索引保持原样。
      */
-    public void insertChunks(List<CodeChunkEntry> entries) throws SQLException {
-        String sql = """
-                INSERT INTO code_chunks (project_path, file_path, chunk_type, name, content, embedding_json)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """;
+    public void replaceFiles(List<FileIndex> files) throws SQLException {
+        inTransaction(() -> {
+            deleteFileRows(files.stream().map(FileIndex::filePath).toList());
+            List<CodeChunkEntry> entries = new ArrayList<>();
+            List<CodeRelation> relations = new ArrayList<>();
+            files.forEach(file -> {
+                entries.addAll(file.entries());
+                relations.addAll(file.relations());
+            });
+            insertChunkRows(entries);
+            insertRelationRows(relations);
+            String sql = """
+                    INSERT OR REPLACE INTO indexed_files (project_path, file_path, content_sha256, embedding_model)
+                    VALUES (?, ?, ?, ?)
+                    """;
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                for (FileIndex file : files) {
+                    ps.setString(1, projectPath);
+                    ps.setString(2, file.filePath());
+                    ps.setString(3, file.contentSha256());
+                    ps.setString(4, file.embeddingModel());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        });
+    }
+
+    /** 删除文件对应的代码块、关系和指纹（文件已被删除或不再索引）。 */
+    public void removeFiles(Collection<String> filePaths) throws SQLException {
+        if (filePaths.isEmpty()) {
+            return;
+        }
+        inTransaction(() -> deleteFileRows(filePaths));
+    }
+
+    private void deleteFileRows(Collection<String> filePaths) throws SQLException {
+        String[] sqls = {
+                "DELETE FROM code_chunks WHERE project_path = ? AND file_path = ?",
+                "DELETE FROM code_relations WHERE project_path = ? AND from_file = ?",
+                "DELETE FROM indexed_files WHERE project_path = ? AND file_path = ?"
+        };
+        for (String sql : sqls) {
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                for (String filePath : filePaths) {
+                    ps.setString(1, projectPath);
+                    ps.setString(2, filePath);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlWork {
+        void run() throws SQLException;
+    }
+
+    private void inTransaction(SqlWork work) throws SQLException {
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            for (CodeChunkEntry entry : entries) {
-                ps.setString(1, projectPath);
-                ps.setString(2, entry.chunk.filePath());
-                ps.setString(3, entry.chunk.chunkType());
-                ps.setString(4, entry.chunk.name());
-                ps.setString(5, entry.chunk.content());
-                ps.setString(6, embeddingToJson(entry.embedding));
-                ps.addBatch();
-            }
-            ps.executeBatch();
-            if (autoCommit) connection.commit();
-        } catch (SQLException e) {
+        try {
+            work.run();
+            connection.commit();
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {
@@ -190,15 +324,45 @@ public class VectorStore implements AutoCloseable {
     }
 
     /**
+     * 批量插入代码块（事务保护）
+     */
+    public void insertChunks(List<CodeChunkEntry> entries) throws SQLException {
+        inTransaction(() -> insertChunkRows(entries));
+    }
+
+    private void insertChunkRows(List<CodeChunkEntry> entries) throws SQLException {
+        String sql = """
+                INSERT INTO code_chunks (project_path, file_path, chunk_type, name, content, embedding_json, start_line, end_line)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (CodeChunkEntry entry : entries) {
+                ps.setString(1, projectPath);
+                ps.setString(2, entry.chunk.filePath());
+                ps.setString(3, entry.chunk.chunkType());
+                ps.setString(4, entry.chunk.name());
+                ps.setString(5, entry.chunk.content());
+                ps.setString(6, embeddingToJson(entry.embedding));
+                ps.setInt(7, entry.chunk.startLine());
+                ps.setInt(8, entry.chunk.endLine());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /**
      * 批量插入代码关系（事务保护）
      */
     public void insertRelations(List<CodeRelation> relations) throws SQLException {
+        inTransaction(() -> insertRelationRows(relations));
+    }
+
+    private void insertRelationRows(List<CodeRelation> relations) throws SQLException {
         String sql = """
                 INSERT INTO code_relations (project_path, from_file, from_name, to_file, to_name, relation_type)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """;
-        boolean autoCommit = connection.getAutoCommit();
-        connection.setAutoCommit(false);
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             for (CodeRelation rel : relations) {
                 ps.setString(1, projectPath);
@@ -210,12 +374,6 @@ public class VectorStore implements AutoCloseable {
                 ps.addBatch();
             }
             ps.executeBatch();
-            if (autoCommit) connection.commit();
-        } catch (SQLException e) {
-            connection.rollback();
-            throw e;
-        } finally {
-            connection.setAutoCommit(autoCommit);
         }
     }
 
@@ -225,7 +383,8 @@ public class VectorStore implements AutoCloseable {
     public List<SearchResult> search(float[] queryEmbedding, int topK) throws SQLException {
         try { EmbeddingClient.validateVector(queryEmbedding, 0); }
         catch (java.io.IOException failure) { throw new SQLException("查询向量不合法", failure); }
-        String sql = "SELECT file_path, chunk_type, name, content, embedding_json FROM code_chunks WHERE project_path = ?";
+        if (topK <= 0) return List.of();
+        String sql = "SELECT file_path, chunk_type, name, content, start_line, end_line, embedding_json FROM code_chunks WHERE project_path = ?";
         List<SearchResult> candidates = new ArrayList<>();
 
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
@@ -238,14 +397,14 @@ public class VectorStore implements AutoCloseable {
                     }
                     float[] embedding = jsonToEmbedding(embeddingJson);
                     try { EmbeddingClient.validateVector(embedding, queryEmbedding.length); }
-                    catch (java.io.IOException failure) { throw new SQLException("索引向量失效，需要重建索引", failure); }
+                    catch (java.io.IOException failure) { throw new SQLException("索引向量与当前模型不匹配，需要重建索引", failure); }
                     double similarity = cosineSimilarity(queryEmbedding, embedding);
                     candidates.add(new SearchResult(
                             rs.getString("file_path"),
                             rs.getString("chunk_type"),
                             rs.getString("name"),
                             rs.getString("content"),
-                            similarity
+                            similarity, rs.getInt("start_line"), rs.getInt("end_line")
                     ));
                 }
             }
@@ -261,7 +420,7 @@ public class VectorStore implements AutoCloseable {
      */
     public List<SearchResult> searchByKeyword(String keyword) throws SQLException {
         String sql = """
-                SELECT file_path, chunk_type, name, content FROM code_chunks
+                SELECT file_path, chunk_type, name, content, start_line, end_line FROM code_chunks
                 WHERE project_path = ? AND (name LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')
                 """;
         List<SearchResult> results = new ArrayList<>();
@@ -279,7 +438,7 @@ public class VectorStore implements AutoCloseable {
                             rs.getString("chunk_type"),
                             rs.getString("name"),
                             rs.getString("content"),
-                            0.3
+                            0.3, rs.getInt("start_line"), rs.getInt("end_line")
                     ));
                 }
             }
@@ -375,9 +534,9 @@ public class VectorStore implements AutoCloseable {
         double normA = 0.0;
         double normB = 0.0;
         for (int i = 0; i < a.length; i++) {
-            dot += (double) a[i] * b[i];
-            normA += (double) a[i] * a[i];
-            normB += (double) b[i] * b[i];
+            dot += a[i] * b[i];
+            normA += a[i] * a[i];
+            normB += b[i] * b[i];
         }
         if (normA == 0.0 || normB == 0.0) {
             return 0.0;
@@ -417,11 +576,27 @@ public class VectorStore implements AutoCloseable {
      * 检索结果
      */
     public record SearchResult(String filePath, String chunkType,
-                                String name, String content, double similarity) {}
+                                String name, String content, double similarity, int startLine, int endLine) {
+        public SearchResult(String filePath, String chunkType, String name, String content, double similarity) {
+            this(filePath, chunkType, name, content, similarity, 0, 0);
+        }
+
+        public String location() {
+            return startLine > 0 ? filePath + ":" + startLine + "-" + endLine : filePath;
+        }
+    }
+
+    /** 已索引文件的内容指纹和当时用的 Embedding 模型。 */
+    public record IndexedFile(String contentSha256, String embeddingModel) {}
+
+    /** 一个文件的完整索引内容。 */
+    public record FileIndex(String filePath, String contentSha256, String embeddingModel,
+                            List<CodeChunkEntry> entries, List<CodeRelation> relations) {}
 
     /**
      * 索引统计
      */
-    public record IndexStats(int chunkCount, int relationCount) {}
     public record IndexMetadata(EmbeddingIdentity identity, String fingerprint, int actualDimensions) {}
+
+    public record IndexStats(int chunkCount, int relationCount) {}
 }

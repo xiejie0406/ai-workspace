@@ -10,6 +10,7 @@ import org.jsoup.parser.Parser;
 import org.jsoup.select.Elements;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -70,16 +71,28 @@ public class HtmlExtractor {
             doc.select(tag).remove();
         }
         // 按 class/id 关键词清理常见广告 / 导航壳
+        Set<Element> protectedContainers = new HashSet<>(doc.select("html, body, article, main, [role=main]"));
+        for (Element semantic : doc.select("article, main, [role=main]")) {
+            protectedContainers.addAll(semantic.parents());
+        }
         Elements all = doc.select("[class],[id]");
         for (Element el : all) {
-            String marker = (el.className() + " " + el.id()).toLowerCase(Locale.ROOT);
-            for (String kw : NOISE_CLASS_KEYWORDS) {
-                if (marker.contains(kw)) {
-                    el.remove();
-                    break;
-                }
+            // 布局容器可能叫 with-sidebar；不能因此删掉它包着的整篇文章。
+            if (protectedContainers.contains(el)) continue;
+            List<String> markers = new ArrayList<>(el.classNames());
+            markers.add(el.id());
+            if (markers.stream().anyMatch(this::isNoiseMarker)) {
+                el.remove();
             }
         }
+    }
+
+    private boolean isNoiseMarker(String marker) {
+        String lower = marker.toLowerCase(Locale.ROOT);
+        // 独立名称和以关键词开头的组件名：ads、sidebar-left、comment_list。
+        // 不把 downloads、threads、with-sidebar、no-ads 当作广告。
+        return NOISE_CLASS_KEYWORDS.stream().anyMatch(keyword -> lower.equals(keyword)
+                || lower.startsWith(keyword + "-") || lower.startsWith(keyword + "_"));
     }
 
     private Element pickMainElement(Document doc) {

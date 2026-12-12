@@ -6,7 +6,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.paicli.browser.BrowserAuditMetadata;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
@@ -15,6 +19,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * 危险工具调用的结构化审计日志。
@@ -22,7 +28,7 @@ import java.util.Locale;
  * 落盘策略：
  * - 一行一条 JSON（JSONL 格式），按天分文件 audit-YYYY-MM-DD.jsonl
  * - 默认目录 ~/.paicli/audit，可通过 -Dpaicli.audit.dir 或 PAICLI_AUDIT_DIR 覆盖
- * - 写入失败只在 stderr 提示，不抛出，避免审计故障影响主流程
+ * - 原默认入口写入失败只在 stderr 提示；strict 入口强制落盘，失败后永久停止本实例写入
  *
  * 设计意图：
  * - 把 Agent 的"实际副作用"变成可回放的事实流
@@ -41,43 +47,118 @@ public class AuditLog {
     public static final String APPROVER_MENTION = "mention";
     /** auto 模式下由模型分类器判定为低风险后自动放行。 */
     public static final String APPROVER_AUTO_CLASSIFIER = "auto-classifier";
+    public static final String APPROVER_AUTO_BROWSER = "auto-browser";
 
     public static final String OUTCOME_ALLOW = "allow";
     public static final String OUTCOME_DENY = "deny";
     public static final String OUTCOME_ERROR = "error";
+    /** 仅表示执行提议已记录，不表示已授权或执行成功。 */
+    public static final String OUTCOME_PENDING = "pending";
 
     private static final ObjectMapper mapper = new ObjectMapper();
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT);
     private static final int MAX_FIELD_CHARS = 1000;
 
     private final Path auditDir;
+    private final boolean strict;
     private final Object writeLock = new Object();
+    private volatile AuditWriteException writeFailure;
 
     public AuditLog() {
         this(defaultAuditDir());
     }
 
     public AuditLog(Path auditDir) {
+        this(auditDir, false);
+    }
+
+    private AuditLog(Path auditDir, boolean strict) {
         this.auditDir = auditDir;
+        this.strict = strict;
+    }
+
+    /**
+     * 严格本地审计。只保证本实例写入失败关闭和 force 落盘，不提供完整路径 ACL
+     * 校验、跨进程目录锁或重启后的未知尾部恢复；这些由运行装配负责。
+     */
+    public static AuditLog strict(Path auditDir) {
+        return new AuditLog(Objects.requireNonNull(auditDir, "auditDir"), true);
     }
 
     public Path getAuditDir() {
         return auditDir;
     }
 
+    /** 尚未观察到严格写失败；不表示预先验证了下一次 IO 或底层文件系统权限。 */
+    public boolean isWritable() {
+        return writeFailure == null;
+    }
+
+    public void requireWritable() {
+        AuditWriteException failure = writeFailure;
+        if (failure != null) throw failure;
+    }
+
+    public void requireStrictWrites() {
+        if (!strict) throw new IllegalStateException("本地执行需要严格持久化审计");
+        requireWritable();
+    }
+
+    /** 在副作用发生前持久记录提议；批准、实际执行和结果须由调用方分别处理。 */
+    public void recordBeforeExecution(String tool, String args) {
+        if (!strict) throw new IllegalStateException("执行前审计需要严格写入模式");
+        record(new AuditEntry(Instant.now().toString(), tool, args, OUTCOME_PENDING,
+                null, APPROVER_NONE, 0, null));
+    }
+
     public void record(AuditEntry entry) {
-        if (entry == null) return;
-        try {
-            synchronized (writeLock) {
+        synchronized (writeLock) {
+            requireWritable();
+            if (entry == null) return;
+            try {
                 Files.createDirectories(auditDir);
                 Path file = todayFile();
-                String json = mapper.writeValueAsString(entry);
-                Files.writeString(file, json + System.lineSeparator(),
-                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                String json = mapper.writeValueAsString(strict ? sanitized(entry) : entry);
+                if (strict) {
+                    ByteBuffer bytes = ByteBuffer.wrap((json + "\n").getBytes(StandardCharsets.UTF_8));
+                    try (FileChannel channel = FileChannel.open(file, Set.of(
+                            StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                            StandardOpenOption.APPEND, LinkOption.NOFOLLOW_LINKS))) {
+                        while (bytes.hasRemaining()) channel.write(bytes);
+                        channel.force(true);
+                    }
+                } else {
+                    Files.writeString(file, json + System.lineSeparator(),
+                            StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                }
+            } catch (IOException | SecurityException failure) {
+                if (strict) {
+                    // 原异常可能含凭据、路径或序列化正文，不能作为公开异常的消息或 cause。
+                    writeFailure = new AuditWriteException();
+                    throw writeFailure;
+                }
+                if (failure instanceof SecurityException denied) throw denied;
+                // 兼容原默认行为；严格入口不会写出这条包含原异常的提示。
+                System.err.println("⚠️ 审计日志写入失败: " + failure.getMessage());
             }
-        } catch (IOException e) {
-            // 审计失败不能影响主流程
-            System.err.println("⚠️ 审计日志写入失败: " + e.getMessage());
+        }
+    }
+
+    private static AuditEntry sanitized(AuditEntry entry) {
+        BrowserAuditMetadata metadata = entry.metadata();
+        if (metadata != null) {
+            metadata = new BrowserAuditMetadata(truncate(metadata.browserMode()), metadata.sensitive(),
+                    truncate(metadata.targetUrl()));
+        }
+        return new AuditEntry(truncate(entry.timestamp()), truncate(entry.tool()), truncate(entry.args()),
+                truncate(entry.outcome()), truncate(entry.reason()), truncate(entry.approver()),
+                entry.durationMs(), metadata);
+    }
+
+    /** 写入可能部分成功；调用方停止执行，不自动重试、截断或视为成功。 */
+    public static final class AuditWriteException extends IllegalStateException {
+        private AuditWriteException() {
+            super("审计写入或刷盘失败，已停止后续写入，请核对执行状态");
         }
     }
 
@@ -171,6 +252,12 @@ public class AuditLog {
         public static AuditEntry allowByAutoClassifier(String tool, String args, String reason, long durationMs) {
             return new AuditEntry(Instant.now().toString(), tool, truncate(args),
                     OUTCOME_ALLOW, reason, APPROVER_AUTO_CLASSIFIER, durationMs, null);
+        }
+
+        public static AuditEntry allowByAutoBrowser(String tool, String args, String reason, long durationMs,
+                                                   BrowserAuditMetadata metadata) {
+            return new AuditEntry(Instant.now().toString(), tool, truncate(args),
+                    OUTCOME_ALLOW, reason, APPROVER_AUTO_BROWSER, durationMs, metadata);
         }
 
         public static AuditEntry denyByAutoClassifier(String tool, String args, String reason, long durationMs) {

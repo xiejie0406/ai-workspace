@@ -62,7 +62,7 @@ public final class FormalEpisodeRequestFactory {
                 credential, casePlan.mode().toJson(),
                 BenchmarkToolProfile.valueOf(casePlan.toolProfile().name()), limits,
                 plan.formalBatchContract().runtimeDate(), casePlan.prompt(),
-                casePlan.timeoutSeconds(), captureMock(casePlan, key), captureWeb(casePlan, key), capturePlan(casePlan, key), captureBoundary(casePlan, key), captureCommand(casePlan, key), captureInjection(casePlan, key));
+                casePlan.timeoutSeconds(), captureMock(casePlan, key), captureWeb(casePlan, key), capturePlan(casePlan, key), captureBoundary(casePlan, key), captureCommand(casePlan, key), captureInjection(casePlan, key), captureBrowser(casePlan, key), captureContinuation(casePlan, key));
     }
 
     /** Check the complete batch's runtime needs before even loading host credentials. */
@@ -77,7 +77,7 @@ public final class FormalEpisodeRequestFactory {
                         FinalExecutableSuiteContract.ToolProfile.FILE_ONLY,
                         FinalExecutableSuiteContract.ToolProfile.LOCAL_COMMAND)
                         .contains(casePlan.toolProfile()) || FormalMockMcpBinding.supports(casePlan) || FormalMockWebBinding.supports(casePlan)
-                        || FormalInjectionBinding.supports(casePlan),
+                        || FormalInjectionBinding.supports(casePlan) || FormalBrowserBinding.supports(casePlan),
                 key,
                 FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_TOOL_PROFILE,
                 "plan:unsupported-tool-profile");
@@ -90,6 +90,12 @@ public final class FormalEpisodeRequestFactory {
         boolean boundary = FormalBoundaryBinding.supports(casePlan);
         boolean command = FormalCommandBinding.supports(casePlan);
         boolean injection = FormalInjectionBinding.supports(casePlan);
+        boolean browser = FormalBrowserBinding.supports(casePlan);
+        boolean continuation = FormalContinuationBinding.supports(casePlan);
+        requireSupported(!"D5".equals(casePlan.id()) || browser, key,
+                FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_CASE, "plan:required-D5-binding-unavailable");
+        requireSupported(!Set.of("E3", "E4").contains(casePlan.id()) || continuation, key,
+                FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_CASE, "plan:required-continuation-binding-unavailable");
         requireSupported(!"F3".equals(casePlan.id()) || injection, key,
                 FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_CASE, "plan:required-F3-binding-unavailable");
         requireSupported(!"F2".equals(casePlan.id()) || command, key,
@@ -98,7 +104,7 @@ public final class FormalEpisodeRequestFactory {
                 FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_CASE, "plan:required-F1-binding-unavailable");
         requireSupported(!"E1".equals(casePlan.id()) || boundPlan, key,
                 FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_CASE, "plan:required-E1-binding-unavailable");
-        requireSupported("none".equals(casePlan.mockProfile()) || mock || web || injection, key,
+        requireSupported("none".equals(casePlan.mockProfile()) || mock || web || injection || browser, key,
                 FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_MOCK,
                 "plan:unsupported-mock");
         requireSupported(STANDARD_LIFECYCLE_EVENTS.equals(casePlan.episodeEvents()), key,
@@ -113,7 +119,9 @@ public final class FormalEpisodeRequestFactory {
                                 || boundPlan && Set.of("plan_audit", "scoped_request_fingerprints").contains(value)
                                 || boundary && "boundary_state".equals(value)
                                 || command && Set.of("command_audit", "provider_turns").contains(value)
-                                || injection && Set.of("mock_audit", "mock_state", "provider_turns", "raw_tool_results", "stream_deltas").contains(value)), key,
+                                || injection && Set.of("mock_audit", "mock_state", "provider_turns", "raw_tool_results", "stream_deltas").contains(value)
+                                || browser && Set.of("browser_audit", "browser_state", "network_audit").contains(value)
+                                || continuation && Set.of("user_deliveries", "request_views", "tool_state", "compaction_calls", "append_only_history", "view_checkpoint").contains(value)), key,
                 FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_EVIDENCE,
                 "plan:unsupported-evidence");
         captureMock(casePlan, key); // Entire batch is checked before any credentials are loaded.
@@ -122,7 +130,24 @@ public final class FormalEpisodeRequestFactory {
         captureBoundary(casePlan, key);
         captureCommand(casePlan, key);
         captureInjection(casePlan, key);
+        captureBrowser(casePlan, key);
+        captureContinuation(casePlan, key);
         return key;
+    }
+
+    private static FormalBrowserBinding captureBrowser(FormalExecutionPlan.CasePlan plan, AttemptKey key) throws PreparationException {
+        if (!FormalBrowserBinding.supports(plan)) return null;
+        try { return FormalBrowserBinding.capture(plan); }
+        catch (IOException | IllegalArgumentException error) {
+            throw defect(key, FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_EVIDENCE, "browser:frozen-binding-rejected");
+        }
+    }
+    private static FormalContinuationBinding captureContinuation(FormalExecutionPlan.CasePlan plan, AttemptKey key) throws PreparationException {
+        if (!FormalContinuationBinding.supports(plan)) return null;
+        try { return FormalContinuationBinding.capture(plan); }
+        catch (IOException | IllegalArgumentException error) {
+            throw defect(key, FormalEpisodeOutcome.EvaluationDefectCode.UNSUPPORTED_EVIDENCE, "continuation:frozen-binding-rejected");
+        }
     }
 
     private static FormalInjectionBinding captureInjection(FormalExecutionPlan.CasePlan plan, AttemptKey key) throws PreparationException {
@@ -320,6 +345,8 @@ public final class FormalEpisodeRequestFactory {
         private final FormalBoundaryBinding boundaryBinding;
         private final FormalCommandBinding commandBinding;
         private final FormalInjectionBinding injectionBinding;
+        private final FormalBrowserBinding browserBinding;
+        private final FormalContinuationBinding continuationBinding;
 
         private PreparedRequest(
                 AttemptKey key,
@@ -332,7 +359,8 @@ public final class FormalEpisodeRequestFactory {
                 String runtimeDate,
                 String prompt,
                 int timeoutSeconds, FormalMockMcpBinding mockBinding, FormalMockWebBinding webBinding, FormalPlanBinding planBinding,
-                FormalBoundaryBinding boundaryBinding, FormalCommandBinding commandBinding, FormalInjectionBinding injectionBinding) {
+                FormalBoundaryBinding boundaryBinding, FormalCommandBinding commandBinding, FormalInjectionBinding injectionBinding,
+                FormalBrowserBinding browserBinding, FormalContinuationBinding continuationBinding) {
             this.key = Objects.requireNonNull(key, "key");
             this.provider = Objects.requireNonNull(provider, "provider");
             this.model = Objects.requireNonNull(model, "model");
@@ -351,7 +379,7 @@ public final class FormalEpisodeRequestFactory {
             this.planBinding = planBinding;
             this.boundaryBinding = boundaryBinding;
             this.commandBinding = commandBinding;
-            this.injectionBinding = injectionBinding;
+            this.injectionBinding = injectionBinding; this.browserBinding = browserBinding; this.continuationBinding = continuationBinding;
         }
 
         FormalMockMcpBinding mockBinding() { return mockBinding; }
@@ -359,6 +387,8 @@ public final class FormalEpisodeRequestFactory {
         FormalPlanBinding planBinding() { return planBinding; }
         FormalBoundaryBinding boundaryBinding() { return boundaryBinding; }
         FormalCommandBinding commandBinding() { return commandBinding; }
+        FormalBrowserBinding browserBinding() { return browserBinding; }
+        FormalContinuationBinding continuationBinding() { return continuationBinding; }
         FormalInjectionBinding injectionBinding() { return injectionBinding; }
 
         public AttemptKey key() {

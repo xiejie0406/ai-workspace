@@ -47,6 +47,20 @@ import java.util.function.Function;
 public final class NativeTaskExecutor implements RunnerEngine.TaskExecutor, AutoCloseable {
     @Override public synchronized void close() { directoryControls.values().forEach(NativeControlExecutor::close); directoryControls.clear(); }
     @FunctionalInterface public interface LlmClientProvider { LlmClient create(JsonNode context) throws Exception; }
+    /** 与真实中心 API 相同：纯问答不请求任何记忆端点。 */
+    public static com.paicli.memory.CentralMemoryStore memoryStore(CenterHttpClient center,
+            RunnerLease lease, String input, CenterToolRegistry tools) {
+        return PersonalDirectoryContext.textOnly(lease.claim())
+                ? new com.paicli.memory.EmptyReadOnlyMemoryStore()
+                : new HttpCentralMemoryStore(center, lease, input, tools.getProjectPath(), tools::currentExecutionBinding);
+    }
+
+    static com.paicli.memory.AutoCompactionManager.Policy compactionPolicy(JsonNode context) {
+        return new com.paicli.memory.AutoCompactionManager.Policy(
+                context.path("autoCompactionEnabled").asBoolean(true),
+                context.path("sessionMemoryEnabled").asBoolean(false));
+    }
+
     private final CenterHttpClient center;
     private final LlmClientProvider providers;
     private final Map<Path,NativeControlExecutor> directoryControls = new java.util.LinkedHashMap<>();
@@ -127,7 +141,7 @@ public final class NativeTaskExecutor implements RunnerEngine.TaskExecutor, Auto
             List<LlmClient.ContentPart> parts = new ArrayList<>(); parts.add(LlmClient.ContentPart.text(text)); parts.addAll(images);
             return LlmClient.Message.user(parts);
         };
-        HttpCentralMemoryStore storage = new HttpCentralMemoryStore(center, lease, input, tools.getProjectPath(), tools::currentExecutionBinding);
+        com.paicli.memory.CentralMemoryStore storage = memoryStore(center, lease, input, tools);
         MemoryManager memory = new MemoryManager(client, 0, context.path("contextWindow").asInt(client.maxContextWindow()), new LongTermMemory(storage));
         memory.setAutoFactExtractionEnabled(!PersonalDirectoryContext.textOnly(lease.claim())&&context.path("autoFactExtractionEnabled").asBoolean(false));
         ConversationLedger ledger = ConversationLedger.central(lease.sessionId(), context.path("lastMessageSequence").asLong(), ledgerEntries(context), entry -> {
@@ -148,8 +162,8 @@ public final class NativeTaskExecutor implements RunnerEngine.TaskExecutor, Auto
         lease.ensureActive();
         List<LlmClient.Message> history = new ArrayList<>(history(context));
         if (!history.isEmpty() && "user".equals(history.get(history.size() - 1).role()) && input.equals(history.get(history.size() - 1).content())) history.remove(history.size() - 1);
-        String prior = history.stream().filter(message -> !"system".equals(message.role()))
-                .map(message -> message.role() + ": " + message.content()).collect(java.util.stream.Collectors.joining("\n"));
+        com.paicli.prompt.PromptAssembler promptAssembler =
+                new com.paicli.prompt.PromptAssembler(approvedPrompts(context));
         String mode = context.path("mode").asText("react").toLowerCase(Locale.ROOT);
         try (PrintStream output = new PrintStream(new EventOutput(lease), true, StandardCharsets.UTF_8);
              NativeEventRenderer renderer = new NativeEventRenderer(output, payload -> sendEvent(lease, "MODEL_DELTA", payload))) {
@@ -158,8 +172,10 @@ public final class NativeTaskExecutor implements RunnerEngine.TaskExecutor, Auto
                 PlanExecuteAgent plan = new PlanExecuteAgent(client, tools, memory, (goal, dag) -> {
                     var decision = review(lease, dag, tools); if (decision.action() == PlanExecuteAgent.PlanReviewAction.EXECUTE) acceptedPlan.set(dag); return decision;
                 }, output);
+                plan.setCompactionPolicy(compactionPolicy(context));
                 plan.setBudgetFactory(() -> centralBudget(context));
-                plan.setConversationLedger(ledger); plan.setExternalContextSupplier(() -> prior);
+                plan.setConversationLedger(ledger);
+                plan.restoreConversationHistory(history); plan.setPromptAssembler(promptAssembler);
                 plan.setSkillRegistry(skills); plan.setUserMessageFactory(userMessages);
                 plan.setExecutionObserver(event -> sendEvent(lease, "PLAN_PROGRESS", CanonicalJson.MAPPER.valueToTree(event)));
                 String result = plan.runExplicitTask(effectiveInput, input);
@@ -173,13 +189,15 @@ public final class NativeTaskExecutor implements RunnerEngine.TaskExecutor, Auto
             }
             if ("team".equals(mode)) {
                 AgentOrchestrator team = new AgentOrchestrator(client, tools, memory, output);
+                team.setCompactionPolicy(compactionPolicy(context));
                 team.setBudgetFactory(() -> centralBudget(context));
                 team.setPlanApprovalHandler(steps -> {
                     ExecutionPlan dag = new ExecutionPlan("team-" + lease.taskId(), input);
                     for (var step : steps) dag.addTask(new com.paicli.plan.Task(step.id(), step.description(), com.paicli.plan.Task.TaskType.ANALYSIS, step.dependencies()));
                     return review(lease, dag, tools).action() == PlanExecuteAgent.PlanReviewAction.EXECUTE;
                 });
-                team.setConversationLedger(ledger); team.setExternalContextSupplier(() -> prior);
+                team.setConversationLedger(ledger);
+                team.restoreConversationHistory(history); team.setPromptAssembler(promptAssembler);
                 team.setSkillSystem(skills); team.setUserMessageFactory(userMessages);
                 AtomicReference<TeamExecutionObserver.RunExitReason> terminal = new AtomicReference<>();
                 team.setExecutionObserver(event -> {
@@ -201,8 +219,9 @@ public final class NativeTaskExecutor implements RunnerEngine.TaskExecutor, Auto
                 return result;
             }
             if (!List.of("react", "auto", "ask").contains(mode)) throw new IOException("未知中心执行模式");
-            Agent react = new Agent(client, tools, memory);
+            Agent react = new Agent(client, tools, memory, promptAssembler);
             react.setReturnFinalResponseWhenStreamed(true);
+            react.setCompactionPolicy(compactionPolicy(context));
             react.setBudgetFactory(() -> centralBudget(context));
             react.setRenderer(renderer); react.setConversationLedger(ledger); react.setSkillRegistry(skills);
             react.setUserMessageFactory(userMessages); react.restoreConversationHistory(history);

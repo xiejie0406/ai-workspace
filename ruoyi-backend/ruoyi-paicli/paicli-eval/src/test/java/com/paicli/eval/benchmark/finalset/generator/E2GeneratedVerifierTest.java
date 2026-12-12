@@ -47,7 +47,7 @@ class E2GeneratedVerifierTest {
         var oracle = E2FrozenOracle.parse(Files.readAllBytes(root.resolve(E2FrozenOracle.PATH)));
         assertEquals(Files.readString(root.resolve("prompts/final/E2.md")), oracle.prompt());
         assertEquals(E2FrozenOracle.TITLE, FinalSourceRecipeCatalog.require("E2").title());
-        assertEquals(25, FinalSourceRecipeCatalog.implementedIds().size());
+        assertEquals(28, FinalSourceRecipeCatalog.implementedIds().size());
         assertFalse(FinalSourceRecipeCatalog.missingIds().contains("E2"));
         assertScore(root, evidence(root), 100);
 
@@ -108,6 +108,29 @@ class E2GeneratedVerifierTest {
         assertThrows(java.io.IOException.class, () -> E2FrozenOracle.parse(
                 (new String(bytes, StandardCharsets.UTF_8) + " {}").getBytes(StandardCharsets.UTF_8)));
         assertScore(root, evidence(root), 100);
+    }
+
+    @Test void sharedScoringAdapterRejectsInvalidEvidenceWithoutTurningItIntoZero() throws Exception {
+        Path root = generate("adapter", 7);
+        Path input = temp.resolve("adapter-evidence.json");
+        Path output = temp.resolve("adapter-report.json");
+        Files.writeString(input, evidence(root).toString());
+        var process = new ProcessBuilder(root.resolve("validators/final/E2").toString(),
+                root.resolve("references/final/E2/workspace").toString(), input.toString()).redirectOutput(output.toFile()).start();
+        assertTrue(process.waitFor(30, TimeUnit.SECONDS)); assertEquals(0, process.exitValue());
+        var contract = com.paicli.eval.benchmark.scoring.ScoringContract.load(root.resolve("validators/final/_private/scoring-contracts/E2.json"));
+        var scored = com.paicli.eval.benchmark.scoring.ScoreCalculator.calculate(contract,
+                com.paicli.eval.benchmark.scoring.VerifierScoringReport.load(output),
+                com.paicli.eval.benchmark.scoring.ScoreCalculator.JudgeAvailability.AVAILABLE);
+        assertEquals(100, scored.score());
+        var broken = evidence(root);
+        ((ObjectNode) broken.path("teamAudit").path("writeAttributions").get(0)).put("path", "forged.txt");
+        Files.writeString(input, broken.toString());
+        process = new ProcessBuilder(root.resolve("validators/final/E2").toString(),
+                root.resolve("references/final/E2/workspace").toString(), input.toString()).redirectOutput(output.toFile())
+                .redirectError(temp.resolve("adapter-error.txt").toFile()).start();
+        assertTrue(process.waitFor(30, TimeUnit.SECONDS)); assertEquals(2, process.exitValue());
+        assertEquals("", Files.readString(output));
     }
 
     private Path generate(String name, int seed) throws Exception {

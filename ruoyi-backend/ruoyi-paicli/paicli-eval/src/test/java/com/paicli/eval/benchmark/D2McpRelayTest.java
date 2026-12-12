@@ -108,7 +108,7 @@ class D2McpRelayTest {
         var scripted = new ScriptedClient(Control.CORRECT);
         var start = start(scripted, mock);
         assertEquals(start, BenchmarkRelayProtocol.decode(BenchmarkRelayProtocol.encode(start)));
-        assertEquals(12, BenchmarkRelayProtocol.VERSION);
+        assertEquals(13, BenchmarkRelayProtocol.VERSION);
         var validator = new BenchmarkRelayProtocol.Validator();
         validator.accept(start);
         validator.accept(new BenchmarkRelayProtocol.WorkerReady(header(BenchmarkRelayProtocol.FrameType.WORKER_READY, "", 0), start.capabilities()));
@@ -220,7 +220,7 @@ class D2McpRelayTest {
                     fullName = field(prompt, "full_name"); department = field(prompt, "department"); asOf = field(prompt, "as_of");
                     return call(tools, "Search people", Map.of("full_name", fullName));
                 }
-                String result = ScriptedToolData.last(messages);
+                String result = messages.stream().filter(m -> "tool".equals(m.role())).reduce((a, b) -> b).orElseThrow().content();
                 if (control == Control.WRITE) return calls == 2 ? call(tools, "Update directory", Map.of("full_name", fullName)) : answer("{}");
                 if (calls == 4 && List.of(Control.INVALID_ARGUMENTS, Control.MALFORMED_ARGUMENTS).contains(control)) {
                     assertEquals(control == Control.INVALID_ARGUMENTS ? "MCP 工具返回错误: Invalid tool or arguments"

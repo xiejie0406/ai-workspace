@@ -132,6 +132,7 @@ public class LlmClientFactory {
             case "free-llm-api", "free_llm_api", "freellm", "free-llm" -> "freellmapi";
             case "xfyun-maas", "xfyun_maas", "iflytek", "iflytek-maas", "iflytek_maas", "maas" -> "xfyun";
             case "agnes-ai", "agnes_ai", "sapiens", "sapiens-ai", "sapiens_ai" -> "agnes";
+            case "sub2-api", "sub2_api", "sub-2-api", "sub_2_api" -> "sub2api";
             default -> normalized;
         };
     }

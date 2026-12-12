@@ -1,5 +1,7 @@
 package com.paicli.snapshot;
 
+import org.eclipse.jgit.errors.LockFailedException;
+
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -44,7 +46,7 @@ public class SnapshotService implements AutoCloseable {
         try {
             manager.preTurnSnapshot(turnId, summary);
         } catch (Exception e) {
-            System.err.println("⚠️ pre-turn 快照失败: " + e.getMessage());
+            System.err.println("⚠️ pre-turn 快照失败: " + describeFailure(e));
         }
     }
 
@@ -56,7 +58,7 @@ public class SnapshotService implements AutoCloseable {
             try {
                 manager.postTurnSnapshot(turnId, summary);
             } catch (Exception e) {
-                System.err.println("⚠️ post-turn 快照失败: " + e.getMessage());
+                System.err.println("⚠️ post-turn 快照失败: " + describeFailure(e));
             }
         });
     }
@@ -93,6 +95,24 @@ public class SnapshotService implements AutoCloseable {
     @Override
     public void close() {
         executor.shutdownNow();
+    }
+
+    static String describeFailure(Throwable failure) {
+        StringBuilder detail = new StringBuilder();
+        Throwable cause = failure;
+        // JGit 会将文件或锁异常包装起来，保留原因链才能找到实际失败位置。
+        for (int depth = 0; cause != null && depth < 8; depth++) {
+            if (depth > 0) {
+                detail.append(" -> ");
+            }
+            detail.append(cause.getClass().getSimpleName()).append(": ")
+                    .append(cause.getMessage());
+            if (cause instanceof LockFailedException) {
+                detail.append("；快照索引锁被占用或有残留。请先确认没有快照正在写入，再清理提示中的残留锁文件");
+            }
+            cause = cause.getCause();
+        }
+        return detail.toString();
     }
 
     private static String turnId(String mode) {

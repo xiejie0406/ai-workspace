@@ -338,13 +338,20 @@ class FormalBatchRunnerTest {
 
     static BenchmarkCoordinatorMain.WorkerExecution successfulWorker(
             BenchmarkProtocol.WorkerRequest request, boolean zeroCalls) {
+        ScopedRequestFingerprints scoped = null;
+        if (!zeroCalls && "TEAM".equalsIgnoreCase(request.mode())) {
+            String promptHash = com.paicli.eval.benchmark.relay.BenchmarkRelayProtocol.textSha256(request.prompt());
+            var binding = new ScopedRequestFingerprints.Binding("team:00000000-0000-0000-0000-000000000001", promptHash, promptHash);
+            var call = new ScopedRequestFingerprints.Request(1, binding, "a".repeat(64), "b".repeat(64));
+            scoped = new ScopedRequestFingerprints(2, "TEAM", List.of(call));
+        }
         var limits = request.agentLimits();
         var metrics = new TracingLlmClient.Metrics(zeroCalls ? 0 : 1, zeroCalls ? 0 : 10,
                 zeroCalls ? 0 : 5, 0, 0, 1,
                 zeroCalls ? 0 : 1, zeroCalls ? "" : request.model(), !zeroCalls, !zeroCalls,
                 zeroCalls ? "" : "a".repeat(64), zeroCalls ? "" : "b".repeat(64), !zeroCalls,
                 limits.contextWindowCapTokens(), limits.contextWindowCapTokens(),
-                limits.maxOutputTokensPerCall(), zeroCalls ? 0 : 10, zeroCalls ? 0 : 15, !zeroCalls);
+                limits.maxOutputTokensPerCall(), zeroCalls ? 0 : 10, zeroCalls ? 0 : 15, !zeroCalls, scoped);
         return BenchmarkCoordinatorMain.WorkerExecution.completed(
                 BenchmarkProtocol.WorkerResponse.success("answer", metrics), 0, 1, "");
     }

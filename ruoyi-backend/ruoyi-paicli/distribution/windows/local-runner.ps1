@@ -186,7 +186,7 @@ try{
                 $prior=@{}
                 try{
                     foreach($name in $environment.Keys){$prior[$name]=[Environment]::GetEnvironmentVariable($name,'Process');[Environment]::SetEnvironmentVariable($name,$environment[$name],'Process')}
-                    $arguments=@('-Xms64m','-Xmx512m','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-jar',$config.CliJarPath,'runner')|ForEach-Object {Quote-Argument $_}
+                    $arguments=@('-Xms64m','-Xmx512m','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-jar',$config.CliJarPath,'--runtime','center','runner')|ForEach-Object {Quote-Argument $_}
                     $child=Start-Process -FilePath $config.JavaPath -ArgumentList $arguments -WorkingDirectory $RuntimeDirectory -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
                 }finally{foreach($name in $environment.Keys){[Environment]::SetEnvironmentVariable($name,$prior[$name],'Process')};$environment.Clear()}
                 $runner=Identity $child.Id

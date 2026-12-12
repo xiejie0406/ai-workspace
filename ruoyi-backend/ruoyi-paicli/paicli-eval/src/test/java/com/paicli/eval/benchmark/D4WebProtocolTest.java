@@ -19,7 +19,7 @@ class D4WebProtocolTest {
 
     @Test void strictWebWireRoundTripsAndRejectsMissingFieldsCoercionAndExtraEndpoint() throws Exception {
         var request = request("web-1", WebOperation.SEARCH, "fixture query", 2);
-        assertEquals(12, VERSION); assertEquals(request, decode(encode(request)));
+        assertEquals(13, VERSION); assertEquals(request, decode(encode(request)));
         for (String key : List.of("protocolVersion", "eventSequence", "callId")) {
             ObjectNode wire = (ObjectNode) JSON.readTree(encode(request));
             if (key.equals("callId")) wire.put(key, 1); else wire.put(key, wire.path(key).asText());

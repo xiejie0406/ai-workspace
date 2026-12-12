@@ -1,16 +1,13 @@
 package com.paicli.rag;
 
-import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 代码检索器：语义检索 + 图谱检索的统一入口
@@ -55,24 +52,29 @@ public class CodeRetriever implements AutoCloseable {
      * 混合检索：同时进行语义检索和关键词检索，合并去重
      */
     public List<VectorStore.SearchResult> hybridSearch(String query, int topK) throws Exception {
-        Map<String, VectorStore.SearchResult> merged = new LinkedHashMap<>();
-        Set<String> dualMatchBonused = new HashSet<>();
+        return search(query, topK).results();
+    }
 
-        // 1. 语义检索
+    public record SearchOutcome(List<VectorStore.SearchResult> results, boolean keywordOnly) {}
+
+    public SearchOutcome search(String query, int topK) throws Exception {
+        Map<String, VectorStore.SearchResult> merged = new HashMap<>();
         int semanticLimit = Math.max(topK * 2, 10);
-        for (VectorStore.SearchResult result : semanticSearch(query, semanticLimit)) {
-            mergeResult(merged, result, dualMatchBonused);
-        }
-
-        // 2. 关键词检索
-        Set<String> keywords = RagQueryTokenizer.tokenize(query);
-        for (String keyword : keywords) {
-            for (VectorStore.SearchResult result : keywordSearch(keyword)) {
-                mergeResult(merged, boostKeywordMatch(result, keyword), dualMatchBonused);
+        boolean keywordOnly = false;
+        try {
+            for (VectorStore.SearchResult result : semanticSearch(query, semanticLimit)) {
+                keepHighestScore(merged, result);
             }
+        } catch (EmbeddingClient.ServiceUnavailableException e) {
+            keywordOnly = true;
         }
 
-        // 3. 代码类型加分：method/class 比 file 更直接回答"怎么实现"
+        Map<String, VectorStore.SearchResult> bestKeywords = keywordCandidates(query, keywordOnly);
+
+        // 每个块最多从关键词一路进入一次，此处发生合并时一定是两路都命中。
+        bestKeywords.forEach((key, keyword) -> merged.merge(key, keyword, (semantic, lexical) ->
+                withScore(semantic, Math.max(semantic.similarity(), lexical.similarity()) + 0.1)));
+
         List<VectorStore.SearchResult> ranked = new ArrayList<>();
         for (VectorStore.SearchResult r : merged.values()) {
             double typeBoost = switch (r.chunkType()) {
@@ -80,31 +82,50 @@ public class CodeRetriever implements AutoCloseable {
                 case "class" -> 0.10;
                 default -> 0.0;
             };
-            ranked.add(typeBoost == 0.0 ? r : new VectorStore.SearchResult(
-                    r.filePath(), r.chunkType(), r.name(), r.content(), r.similarity() + typeBoost));
+            ranked.add(typeBoost == 0.0 ? r : withScore(r, r.similarity() + typeBoost));
         }
 
-        ranked.sort(Comparator.comparingDouble(VectorStore.SearchResult::similarity).reversed());
-        return limitPerFile(ranked, topK, 2);
+        ranked.sort(Comparator.comparingDouble(VectorStore.SearchResult::similarity).reversed()
+                .thenComparing(VectorStore.SearchResult::filePath)
+                .thenComparing(VectorStore.SearchResult::name));
+        return new SearchOutcome(limitPerFile(ranked, topK, 2), keywordOnly);
     }
 
-    private void mergeResult(Map<String, VectorStore.SearchResult> merged, VectorStore.SearchResult candidate,
-                             Set<String> dualMatchBonused) {
-        String key = candidate.filePath() + "#" + candidate.name();
-        VectorStore.SearchResult existing = merged.get(key);
-        if (existing == null) {
-            merged.put(key, candidate);
-        } else {
-            double best = Math.max(existing.similarity(), candidate.similarity());
-            // 双重命中奖励只给一次，不重复叠加
-            if (!dualMatchBonused.contains(key)) {
-                best += 0.1;
-                dualMatchBonused.add(key);
+    private Map<String, VectorStore.SearchResult> keywordCandidates(String query, boolean keywordOnly) throws SQLException {
+        Map<String, VectorStore.SearchResult> candidates = new HashMap<>();
+        int chunks = keywordOnly ? vectorStore.getStats().chunkCount() : 0;
+        double totalWeight = 0;
+        for (String word : RagQueryTokenizer.tokenize(query).stream().sorted().toList()) {
+            List<VectorStore.SearchResult> hits = keywordSearch(word);
+            if (hits.isEmpty()) continue;
+            // 在线沿用混合检索的最高关键词分。离线按词的稀有程度和命中位置综合计分。
+            if (!keywordOnly) {
+                for (var hit : hits) keepHighestScore(candidates, boostKeywordMatch(hit, word));
+                continue;
             }
-            merged.put(key, new VectorStore.SearchResult(
-                    candidate.filePath(), candidate.chunkType(), candidate.name(),
-                    candidate.content(), best));
+            double weight = Math.log1p((Math.max(chunks, hits.size()) - hits.size() + 0.5) / (hits.size() + 0.5));
+            totalWeight += weight;
+            Map<String, VectorStore.SearchResult> perWord = new HashMap<>();
+            for (var hit : hits) keepHighestScore(perWord, boostKeywordMatch(hit, word));
+            perWord.forEach((key, hit) -> candidates.merge(key, withScore(hit, hit.similarity() * weight),
+                    (sum, next) -> withScore(sum, sum.similarity() + next.similarity())));
         }
+        if (totalWeight > 0) {
+            double denominator = totalWeight;
+            candidates.replaceAll((key, sum) -> withScore(sum, sum.similarity() / denominator));
+        }
+        return candidates;
+    }
+
+    private void keepHighestScore(Map<String, VectorStore.SearchResult> results, VectorStore.SearchResult candidate) {
+        String key = candidate.filePath() + "#" + candidate.name();
+        results.merge(key, candidate, (previous, current) ->
+                previous.similarity() >= current.similarity() ? previous : current);
+    }
+
+    private VectorStore.SearchResult withScore(VectorStore.SearchResult result, double score) {
+        return new VectorStore.SearchResult(result.filePath(), result.chunkType(), result.name(), result.content(),
+                score, result.startLine(), result.endLine());
     }
 
     private VectorStore.SearchResult boostKeywordMatch(VectorStore.SearchResult result, String keyword) {
@@ -125,13 +146,7 @@ public class CodeRetriever implements AutoCloseable {
             bonus += 0.1;
         }
 
-        return new VectorStore.SearchResult(
-                result.filePath(),
-                result.chunkType(),
-                result.name(),
-                result.content(),
-                result.similarity() + bonus
-        );
+        return withScore(result, result.similarity() + bonus);
     }
 
     /**

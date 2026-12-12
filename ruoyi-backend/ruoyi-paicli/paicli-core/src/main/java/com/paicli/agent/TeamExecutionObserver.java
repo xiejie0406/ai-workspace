@@ -106,11 +106,12 @@ public interface TeamExecutionObserver {
                            ReviewDecision decision, TextFingerprint reviewResult,
                            TextFingerprint issues) implements Event { }
 
-    enum ProductStatus { PENDING, RUNNING, COMPLETED, FAILED }
+    enum ProductStatus { PENDING, RUNNING, COMPLETED, FAILED, BLOCKED }
     enum StepExitReason { APPROVED, REVIEW_ERROR_RETAINED, RETRIES_EXHAUSTED_RETAINED,
-        WORKER_ERROR, EMPTY_RESULT, CANCELLED, THREW, BLOCKED_DEPENDENCY }
+        WORKER_ERROR, WORKER_PARTIAL, WORKER_BLOCKED, INVALID_WORKER_REPORT,
+        EMPTY_RESULT, CANCELLED, THREW, BLOCKED_DEPENDENCY }
 
-    /** Product COMPLETED does not imply reviewer approval; reason and review events remain independent. */
+    /** Review failures retain the worker output and have product status FAILED. */
     record StepExited(String runId, long elapsedNanos, String stepId, ProductStatus productStatus,
                        StepExitReason reason, String acceptedWorkerActivationId,
                        String lastReviewerActivationId, TextFingerprint result,

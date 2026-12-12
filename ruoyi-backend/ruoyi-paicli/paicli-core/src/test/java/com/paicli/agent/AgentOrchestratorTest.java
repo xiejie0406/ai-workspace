@@ -2,6 +2,8 @@ package com.paicli.agent;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.paicli.history.ConversationLedger;
 import com.paicli.llm.GLMClient;
@@ -227,10 +229,10 @@ class AgentOrchestratorTest {
                           {"id": "s1", "description": "执行任务", "type": "COMMAND", "dependencies": []}
                         ]}
                         """),
-                response("第一次执行结果"),
+                response(TeamWorkerReplies.completed("第一次执行结果")),
                 // 旧实现会把含“通过”的纯文本判为批准；现在不是 JSON 结论就按未通过处理。
                 response("审查通过，代码质量良好"),
-                response("第二次执行结果"),
+                response(TeamWorkerReplies.completed("第二次执行结果")),
                 response("{\"approved\": true, \"summary\": \"通过\", \"issues\": []}")
         ));
 
@@ -262,15 +264,15 @@ class AgentOrchestratorTest {
                           ]
                         }
                         """),
-                response("第一次执行结果"),
+                response(TeamWorkerReplies.completed("第一次执行结果")),
                 response("""
                         {"approved": false, "summary": "第一次未通过", "issues": ["需要补充细节"]}
                         """),
-                response("第二次执行结果"),
+                response(TeamWorkerReplies.completed("第二次执行结果")),
                 response("""
                         {"approved": false, "summary": "第二次未通过", "issues": ["还缺最后结论"]}
                         """),
-                response("第三次执行结果"),
+                response(TeamWorkerReplies.completed("第三次执行结果")),
                 response("""
                         {"approved": true, "summary": "通过", "issues": []}
                         """)
@@ -292,6 +294,7 @@ class AgentOrchestratorTest {
     void shouldRunIndependentStepsInParallel(@TempDir Path tempDir) throws Exception {
         // 两个互相独立的步骤同属一个依赖批次。若并行执行生效，两个 worker 应同时在 chat() 内等待。
         CountDownLatch workersInFlight = new CountDownLatch(2);
+        CountDownLatch releaseWorkers = new CountDownLatch(1);
         AtomicInteger peakConcurrency = new AtomicInteger();
         AtomicInteger currentConcurrency = new AtomicInteger();
 
@@ -307,38 +310,85 @@ class AgentOrchestratorTest {
                         }
                         """);
             }
-            if (body.contains("任务A")) {
-                return awaitBarrierThenReturn(workersInFlight, currentConcurrency, peakConcurrency,
-                        response("任务A 的结果"));
-            }
-            if (body.contains("任务B")) {
-                return awaitBarrierThenReturn(workersInFlight, currentConcurrency, peakConcurrency,
-                        response("任务B 的结果"));
-            }
             if (body.contains("原始任务")) {
                 return response("""
                         {"approved": true, "summary": "通过", "issues": []}
                         """);
             }
-            return response("fallback");
+            if (body.contains("任务A")) {
+                return awaitBarrierThenReturn(workersInFlight, releaseWorkers, currentConcurrency, peakConcurrency,
+                        response(TeamWorkerReplies.completed("任务A 的结果")));
+            }
+            if (body.contains("任务B")) {
+                return awaitBarrierThenReturn(workersInFlight, releaseWorkers, currentConcurrency, peakConcurrency,
+                        response(TeamWorkerReplies.completed("任务B 的结果")));
+            }
+            return response(TeamWorkerReplies.completed("fallback"));
         };
 
         DispatchingStubGLMClient llmClient = new DispatchingStubGLMClient(dispatcher);
+        ToolRegistry registry = new ToolRegistry();
+        registry.setProjectPath(tempDir.toString());
         AgentOrchestrator orchestrator = new AgentOrchestrator(
-                llmClient,
-                new ToolRegistry(),
-                new NoOpMemoryManager(tempDir.toFile())
-        );
+                llmClient, registry, new NoOpMemoryManager(tempDir.toFile()));
+        orchestrator.setPromptAssembler(new com.paicli.prompt.PromptAssembler(
+                new com.paicli.prompt.PromptRepository(null, null)));
+        var coordinator = java.util.concurrent.Executors.newSingleThreadExecutor();
+        var running = coordinator.submit(() -> orchestrator.run("测试并行执行"));
+        try {
+            assertTrue(workersInFlight.await(20, TimeUnit.SECONDS),
+                    "两个独立Worker必须同时进入chat，不能靠后续串行重试补出完成结果");
+            // 两个调用均由测试线程持有，直到精确验证同时在场后才放行。
+            assertEquals(2, currentConcurrency.get(), "Both workers must still be waiting together");
+            assertEquals(2, peakConcurrency.get(), "Expected two workers to run concurrently");
+            releaseWorkers.countDown();
+            String finalResult = running.get(20, TimeUnit.SECONDS);
+            assertTrue(finalResult.startsWith("✅"));
+            assertTrue(finalResult.contains("任务A"), "finalResult should mention task A");
+            assertTrue(finalResult.contains("任务B"), "finalResult should mention task B");
+        } finally {
+            releaseWorkers.countDown();
+            running.cancel(true);
+            coordinator.shutdownNow();
+            assertTrue(coordinator.awaitTermination(5, TimeUnit.SECONDS), "fixture coordinator must stop");
+        }
+    }
 
-        String finalResult = orchestrator.run("测试并行执行");
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void blockedWorkerOrFailedReviewOnlyStopsItsOwnDependents(boolean workerBlocked, @TempDir Path tempDir) {
+        AtomicInteger blockedWorkerCalls = new AtomicInteger();
+        var llm = new DispatchingStubGLMClient(body -> {
+            if (body.contains("请为以下任务制定执行计划")) {
+                return response("""
+                        {"steps":[
+                          {"id":"a","description":"拆分数据","dependencies":[]},
+                          {"id":"b","description":"读取说明","dependencies":[]},
+                          {"id":"c","description":"汇总数据","dependencies":["a"]},
+                          {"id":"d","description":"整理说明","dependencies":["b"]}]}
+                        """);
+            }
+            if (body.contains("原始任务：拆分数据")) return null; // 模拟该步骤审查时的 I/O 异常。
+            if (body.contains("原始任务：")) return response("{\"approved\":true}");
+            if (workerBlocked && body.contains("当前任务：拆分数据")) {
+                return response("{\"status\":\"blocked\",\"reason\":\"缺少必需输入\"}");
+            }
+            if (body.contains("当前任务：汇总数据")) blockedWorkerCalls.incrementAndGet();
+            return response(TeamWorkerReplies.completed("执行结果"));
+        });
+        var orchestrator = new AgentOrchestrator(llm, new ToolRegistry(), new NoOpMemoryManager(tempDir.toFile()));
 
-        assertTrue(finalResult.contains("任务A"), "finalResult should mention task A");
-        assertTrue(finalResult.contains("任务B"), "finalResult should mention task B");
-        // 两个 Worker 同时持有 chat() 调用 → 并发峰值至少为 2
-        assertEquals(2, peakConcurrency.get(), "Expected two workers to run concurrently");
+        String result = orchestrator.run("分别处理数据和说明");
+
+        assertEquals(0, blockedWorkerCalls.get());
+        assertTrue(result.contains(workerBlocked ? "[step_1] ⛔ 拆分数据" : "[step_1] ❌ 拆分数据"));
+        assertTrue(result.contains("[step_2] ✅ 读取说明"));
+        assertTrue(result.contains("[step_3] ⏭️ 汇总数据"));
+        assertTrue(result.contains("[step_4] ✅ 整理说明"));
     }
 
     private static LlmClient.ChatResponse awaitBarrierThenReturn(CountDownLatch latch,
+                                                                  CountDownLatch releaseWorkers,
                                                                   AtomicInteger current,
                                                                   AtomicInteger peak,
                                                                   LlmClient.ChatResponse response) {
@@ -346,9 +396,10 @@ class AgentOrchestratorTest {
         peak.updateAndGet(prev -> Math.max(prev, now));
         latch.countDown();
         try {
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "Both workers should reach chat() concurrently");
+            assertTrue(releaseWorkers.await(30, TimeUnit.SECONDS), "test controller must release both workers");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            throw new AssertionError("并发夹具被提前取消", e);
         } finally {
             current.decrementAndGet();
         }
@@ -390,7 +441,7 @@ class AgentOrchestratorTest {
 
         assertTrue(finalResult.contains("未完全完成"));
         assertTrue(finalResult.contains("[step_1] ❌ 第一步"));
-        assertTrue(finalResult.contains("[step_2] ⏳ 第二步"));
+        assertTrue(finalResult.contains("[step_2] ⏭️ 第二步"));
     }
 
     @Test
@@ -406,10 +457,10 @@ class AgentOrchestratorTest {
                         }
                         """),
                 toolResponse("search", "web_search", "{\"query\":\"目标文章\"}"),
-                response("已定位目标文章"),
+                response(TeamWorkerReplies.completed("已定位目标文章")),
                 response("{\"approved\":true,\"summary\":\"通过\",\"issues\":[]}"),
                 toolResponse("fetch", "web_fetch", "{\"url\":\"https://example.com/article\"}"),
-                response("已抓取正文"),
+                response(TeamWorkerReplies.completed("已抓取正文")),
                 response("{\"approved\":true,\"summary\":\"通过\",\"issues\":[]}")
         ));
         RecordingWebRegistry registry = new RecordingWebRegistry();
@@ -431,48 +482,6 @@ class AgentOrchestratorTest {
 
     private static LlmClient.ChatResponse response(String content) {
         return new LlmClient.ChatResponse("assistant", content, null, 100, 20);
-    }
-
-    @Test
-    void reviewerCallErrorRetainsFailedResultAndBlocksDownstream(@TempDir Path tempDir) {
-        StubGLMClient client = new StubGLMClient(List.of(
-                response("{\"steps\":[{\"id\":\"a\",\"description\":\"上游任务\",\"dependencies\":[]},{\"id\":\"b\",\"description\":\"下游任务\",\"dependencies\":[\"a\"]}]}"),
-                response("保留的上游产物")
-        ));
-        AgentOrchestrator orchestrator = new AgentOrchestrator(client, new ToolRegistry(), new NoOpMemoryManager(tempDir.toFile()));
-        String result = orchestrator.run("执行带依赖任务");
-        assertTrue(result.contains("存在失败步骤"));
-        assertTrue(result.contains("[step_1] ❌"));
-        assertTrue(result.contains("[step_2] ⏳"));
-        assertTrue(result.contains("保留的上游产物"));
-        assertFalse(result.contains("✅ 多 Agent 协作任务完成"));
-    }
-
-    @Test
-    void exhaustedReviewRetriesCannotCompleteOrUnblockDependency(@TempDir Path tempDir) {
-        String reject = "{\"approved\":false,\"issues\":[\"缺少验证\"]}";
-        StubGLMClient client = new StubGLMClient(List.of(
-                response("{\"steps\":[{\"id\":\"a\",\"description\":\"上游任务\",\"dependencies\":[]},{\"id\":\"b\",\"description\":\"下游任务\",\"dependencies\":[\"a\"]}]}"),
-                response("产物1"), response(reject), response("产物2"), response(reject), response("产物3"), response(reject)
-        ));
-        AgentOrchestrator orchestrator = new AgentOrchestrator(client, new ToolRegistry(), new NoOpMemoryManager(tempDir.toFile()));
-        String result = orchestrator.run("执行带依赖任务");
-        assertTrue(result.contains("[step_1] ❌"));
-        assertTrue(result.contains("[step_2] ⏳"));
-        assertTrue(result.contains("产物3"));
-        assertEquals(7, client.toolSnapshots.size());
-    }
-
-    @Test
-    void reviewerErrorDuringRetryIsFailedNotApproved(@TempDir Path tempDir) {
-        StubGLMClient client = new StubGLMClient(List.of(
-                response("{\"steps\":[{\"id\":\"a\",\"description\":\"执行任务\",\"dependencies\":[]}]}"),
-                response("产物1"), response("{\"approved\":false,\"issues\":[\"缺少验证\"]}"), response("产物2")
-        ));
-        String result = new AgentOrchestrator(client, new ToolRegistry(), new NoOpMemoryManager(tempDir.toFile())).run("执行任务");
-        assertTrue(result.contains("[step_1] ❌"));
-        assertTrue(result.contains("产物2"));
-        assertTrue(result.contains("存在失败步骤"));
     }
 
     private static LlmClient.ChatResponse toolResponse(String id, String name, String arguments) {

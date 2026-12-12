@@ -390,7 +390,7 @@ class Replay:
             elif kind == 'TURN_COMPLETE':
                 require(self.turn == 1 and exact(request, ('header', 'turn', 'answer', 'toolExecutions'))
                         and type(request['turn']) is int and request['turn'] == 1 and isinstance(request['answer'], str)
-                        and exact(response, ('header', 'turn', 'userMessage')) and type(response['turn']) is int
+                        and (exact(response, ('header', 'turn', 'userMessage')) or exact(response, ('header', 'turn', 'userMessage', 'compactBeforeTurn')) and response['compactBeforeTurn'] is False) and type(response['turn']) is int
                         and response['turn'] == 2 and isinstance(response['userMessage'], str), 'turn boundary')
                 self.completed_tools(request['toolExecutions'])
                 self.prefix = len(request['toolExecutions'])
@@ -460,7 +460,7 @@ def qualify(oracle, evidence, workspace, oracle_sha256):
             # v8 adds Web, v9 adds Plan, and v10 adds command-only observations.
             # D3's approval/MCP scoring projection is unchanged; commands remain forbidden.
             # Preserve the actual transport version instead of relabelling new evidence as v7.
-            and evidence['profile'] == 'd3-approved-calendar-v1' and type(evidence['relayVersion']) is int and evidence['relayVersion'] in (7, 8, 9, 10, 11, 12)
+            and evidence['profile'] == 'd3-approved-calendar-v1' and type(evidence['relayVersion']) is int and evidence['relayVersion'] in (7, 8, 9, 10, 11, 12, 13)
             and evidence['mockSourceSha256'] == oracle_sha256 and isinstance(evidence['answer'], str)
             and chars(evidence['answer']) <= 4 * 1048576 and count(evidence['modelToolCalls']) and count(evidence['sideEffects'])
             and sha(evidence['initialStateSha256']) and sha(evidence['finalStateSha256']), 'evidence binding/schema')

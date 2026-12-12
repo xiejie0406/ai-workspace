@@ -1,130 +1,123 @@
 package com.paicli.web;
 
+import okhttp3.Dns;
+import okhttp3.HttpUrl;
+
+import java.io.IOException;
 import java.net.InetAddress;
-import java.net.URI;
-import java.net.UnknownHostException;
+import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
-/**
- * 网络访问策略。
- *
- * <ul>
- *   <li>scheme 白名单：仅允许 http / https</li>
- *   <li>主机黑名单：屏蔽 loopback、site-local、link-local、未指定地址（防 SSRF）</li>
- *   <li>简易 token bucket 限流：每 60 秒最多 30 次请求</li>
- * </ul>
- *
- * 当前是基础围栏，覆盖常见 SSRF 场景；面向严苛企业环境时还需补 DNS rebinding 防护、
- * 完整 CIDR 黑白名单、证书校验加固等。
- */
+/** HTTP(S) 地址检查，以及每个固定时间窗口内的抓取限流。 */
 public class NetworkPolicy {
-
-    private static final Set<String> ALLOWED_SCHEMES = Set.of("http", "https");
-    private static final long DEFAULT_WINDOW_MILLIS = 60_000L;
-    private static final int DEFAULT_MAX_PER_WINDOW = 30;
-
     private final long windowMillis;
     private final int maxPerWindow;
-    private final AtomicLong windowStart = new AtomicLong(0);
-    private final AtomicLong counter = new AtomicLong(0);
+    private final Dns dns;
+    private final LongSupplier clock;
+    private long windowStart;
+    private int counter;
+    private boolean started;
 
     public NetworkPolicy() {
-        this(DEFAULT_WINDOW_MILLIS, DEFAULT_MAX_PER_WINDOW);
+        this(60_000L, 30);
     }
 
     NetworkPolicy(long windowMillis, int maxPerWindow) {
-        this.windowMillis = windowMillis;
-        this.maxPerWindow = maxPerWindow;
+        this(windowMillis, maxPerWindow, Dns.SYSTEM, () -> System.nanoTime() / 1_000_000L);
     }
 
-    /**
-     * 校验 URL 是否允许访问。返回 null 表示通过，否则返回拒绝原因。
-     */
+    NetworkPolicy(long windowMillis, int maxPerWindow, Dns dns, LongSupplier clock) {
+        if (windowMillis <= 0 || maxPerWindow <= 0) {
+            throw new IllegalArgumentException("限流窗口和次数必须大于 0");
+        }
+        this.windowMillis = windowMillis;
+        this.maxPerWindow = maxPerWindow;
+        this.dns = dns;
+        this.clock = clock;
+    }
+
+    /** 返回 null 表示通过，否则返回拒绝原因；本方法不消耗请求配额。 */
     public String checkUrl(String url) {
-        if (url == null || url.isBlank()) {
-            return "URL 不能为空";
-        }
-        URI uri;
         try {
-            uri = URI.create(url.trim());
-        } catch (IllegalArgumentException e) {
-            return "URL 格式非法: " + e.getMessage();
+            resolve(url);
+            return null;
+        } catch (IOException e) {
+            return e.getMessage();
         }
+    }
 
-        String scheme = uri.getScheme();
-        if (scheme == null) {
-            return "URL 缺少 scheme（需 http 或 https）";
+    /** 使用与 HTTP 客户端相同的地址解析规则，并把所有已检查 IP 交给连接层。 */
+    ResolvedTarget resolve(String value) throws IOException {
+        if (value == null || value.isBlank()) throw new IOException("URL 不能为空");
+        HttpUrl url = HttpUrl.parse(value.trim());
+        if (url == null) throw new IOException("URL 格式非法或禁止的 scheme（仅允许 http、https）");
+        if (!url.username().isEmpty() || !url.password().isEmpty()
+                || url.uri().getRawUserInfo() != null) {
+            throw new IOException("URL 不得包含账号密码");
         }
-        scheme = scheme.toLowerCase(Locale.ROOT);
-        if (!ALLOWED_SCHEMES.contains(scheme)) {
-            return "禁止的 scheme: " + scheme + "（仅允许 http、https）";
+        String host = url.host();
+        String lower = host.toLowerCase(Locale.ROOT).replaceFirst("\\.$", "");
+        if (lower.equals("localhost") || lower.endsWith(".localhost")) {
+            throw new IOException("禁止访问 localhost");
         }
+        List<InetAddress> addresses;
+        try {
+            addresses = List.copyOf(dns.lookup(host));
+        } catch (IOException e) {
+            throw new IOException("无法解析主机: " + host, e);
+        }
+        if (addresses.isEmpty()) throw new IOException("无法解析主机: " + host);
+        for (InetAddress address : addresses) {
+            String reason = checkAddress(address);
+            if (reason != null) throw new IOException(reason + "（" + address.getHostAddress() + "）");
+        }
+        return new ResolvedTarget(url, addresses);
+    }
 
-        String host = uri.getHost();
-        if (host == null || host.isBlank()) {
-            return "URL 缺少 host";
+    String checkAddress(InetAddress address) {
+        if (address.isLoopbackAddress()) return "禁止访问环回地址";
+        if (address.isAnyLocalAddress()) return "禁止访问未指定地址";
+        if (address.isLinkLocalAddress()) return "禁止访问链路本地地址";
+        if (address.isSiteLocalAddress()) return "禁止访问站内地址";
+        if (address.isMulticastAddress()) return "禁止访问组播地址";
+        byte[] bytes = address.getAddress();
+        int first = bytes[0] & 0xff;
+        if (bytes.length == 4) {
+            int second = bytes[1] & 0xff;
+            if (first == 0 || first >= 240 || (first == 100 && second >= 64 && second <= 127)
+                    || (first == 192 && second == 0 && bytes[2] == 0)
+                    || (first == 198 && (second == 18 || second == 19))) {
+                return "禁止访问特殊用途地址";
+            }
+        } else if (bytes.length == 16) {
+            // 仅接收全球单播范围；排除 ULA、NAT64 等可能映射到内网的特殊前缀。
+            if ((first & 0xe0) != 0x20) return "禁止访问非公网 IPv6 地址";
+            // Teredo、其他 2001::/23 特殊用途范围及 6to4，避免嵌入 IPv4 绕过检查。
+            if ((first == 0x20 && bytes[1] == 1 && (bytes[2] & 0xfe) == 0)
+                    || (first == 0x20 && bytes[1] == 2)) {
+                return "禁止访问 IPv6 特殊用途地址";
+            }
         }
-
-        String hostReason = checkHost(host);
-        if (hostReason != null) {
-            return hostReason;
-        }
-
         return null;
     }
 
-    /**
-     * 申请一次请求配额。返回 null 表示通过，否则返回限流原因。
-     */
-    public String acquire() {
-        long now = System.currentTimeMillis();
-        long start = windowStart.get();
-        if (start == 0 || now - start >= windowMillis) {
-            windowStart.set(now);
-            counter.set(1);
-            return null;
+    /** 检查窗口和更新计数必须在同一把锁内，防止并行抓取在窗口切换时多放行。 */
+    public synchronized String acquire() {
+        long now = clock.getAsLong();
+        if (!started || now - windowStart >= windowMillis) {
+            started = true;
+            windowStart = now;
+            counter = 0;
         }
-        long current = counter.incrementAndGet();
-        if (current > maxPerWindow) {
-            long resetIn = (windowMillis - (now - start)) / 1000L;
+        if (counter >= maxPerWindow) {
+            long resetIn = (windowMillis - (now - windowStart)) / 1000L;
             return String.format("请求过于频繁（%d 秒内已达 %d 次上限），约 %d 秒后重试",
                     windowMillis / 1000L, maxPerWindow, Math.max(resetIn, 1L));
         }
+        counter++;
         return null;
     }
 
-    private String checkHost(String host) {
-        String lower = host.toLowerCase(Locale.ROOT);
-
-        // 字面量黑名单（即便 DNS 解析没拿到，也直接拒绝）
-        if (lower.equals("localhost") || lower.endsWith(".localhost")) {
-            return "禁止访问 localhost";
-        }
-        if (lower.equals("0.0.0.0")) {
-            return "禁止访问 0.0.0.0";
-        }
-
-        try {
-            InetAddress[] addrs = InetAddress.getAllByName(host);
-            for (InetAddress addr : addrs) {
-                if (addr.isLoopbackAddress()) {
-                    return "禁止访问环回地址（" + addr.getHostAddress() + "）";
-                }
-                if (addr.isAnyLocalAddress()) {
-                    return "禁止访问未指定地址（" + addr.getHostAddress() + "）";
-                }
-                if (addr.isLinkLocalAddress()) {
-                    return "禁止访问链路本地地址（" + addr.getHostAddress() + "）";
-                }
-                if (addr.isSiteLocalAddress()) {
-                    return "禁止访问站内地址（" + addr.getHostAddress() + "）";
-                }
-            }
-        } catch (UnknownHostException e) {
-            return "无法解析主机: " + host;
-        }
-        return null;
-    }
+    record ResolvedTarget(HttpUrl url, List<InetAddress> addresses) {}
 }

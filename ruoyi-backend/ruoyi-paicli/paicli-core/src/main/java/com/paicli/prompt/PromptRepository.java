@@ -16,7 +16,7 @@ public class PromptRepository {
     private final ClassLoader classLoader;
     private final Map<String, String> personalOverrides;
     private final Map<String, String> projectOverrides;
-    private static final InheritableThreadLocal<PromptRepository> CENTRAL = new InheritableThreadLocal<>();
+    private static final ThreadLocal<PromptRepository> CENTRAL = new ThreadLocal<>();
 
     public PromptRepository(Path userPromptsDir, Path projectPromptsDir) {
         this(userPromptsDir, projectPromptsDir, PromptRepository.class.getClassLoader());

@@ -38,6 +38,7 @@ final class CliCommandParser {
         MCP_LOGS,
         MCP_DISABLE,
         MCP_ENABLE,
+        MCP_TRUST,
         MCP_RESOURCES,
         MCP_PROMPTS,
         BROWSER,
@@ -48,9 +49,11 @@ final class CliCommandParser {
         SKILL_ON,
         SKILL_OFF,
         SKILL_RELOAD,
+        SKILL_TRUST,
         BETTER_HARNESS,
         CONFIG,
-        EXPORT
+        EXPORT,
+        RESUME
     }
 
     record ParsedCommand(CommandType type, String payload) {
@@ -306,8 +309,20 @@ final class CliCommandParser {
             return new ParsedCommand(CommandType.SKILL_OFF, trimmed.substring(11).trim());
         }
 
+        if (trimmed.regionMatches(true, 0, "/skill trust ", 0, 13)) {
+            return new ParsedCommand(CommandType.SKILL_TRUST, trimmed.substring(13).trim());
+        }
+
         if (trimmed.equalsIgnoreCase("/export")) {
             return new ParsedCommand(CommandType.EXPORT, null);
+        }
+
+        if (trimmed.equalsIgnoreCase("/resume")) {
+            return new ParsedCommand(CommandType.RESUME, null);
+        }
+
+        if (trimmed.regionMatches(true, 0, "/resume ", 0, 8)) {
+            return new ParsedCommand(CommandType.RESUME, trimmed.substring(8).trim());
         }
 
         if (trimmed.equalsIgnoreCase("/better-harness")) {
@@ -346,6 +361,10 @@ final class CliCommandParser {
 
         if (trimmed.regionMatches(true, 0, "/mcp enable ", 0, 12)) {
             return new ParsedCommand(CommandType.MCP_ENABLE, trimmed.substring(12).trim());
+        }
+
+        if (trimmed.equalsIgnoreCase("/mcp trust") || trimmed.regionMatches(true, 0, "/mcp trust ", 0, 11)) {
+            return new ParsedCommand(CommandType.MCP_TRUST, trimmed.substring(10).trim());
         }
 
         if (trimmed.startsWith("/")) {

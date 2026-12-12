@@ -1,5 +1,7 @@
 package com.paicli.memory;
 
+import com.paicli.runtime.CancellationContext;
+
 import com.paicli.llm.LlmClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,7 +126,10 @@ public class SessionMemoryCompactor {
                 return false;
             }
 
-            List<LlmClient.Message> delta = new ArrayList<>(history.subList(coveredUntil, preserveFrom));
+            // Skill 正文压缩后由模型按需重新加载，runaway 提醒只对当次任务有效，二者都不进入会话记忆
+            List<LlmClient.Message> delta = history.subList(coveredUntil, preserveFrom).stream()
+                    .filter(message -> !InternalUserMessages.isInternal(message))
+                    .toList();
             if (delta.isEmpty()) {
                 return false;
             }
@@ -136,7 +141,7 @@ public class SessionMemoryCompactor {
             String previousSummary = previous == null ? null : previous.summary();
             long generation = ++state.generation;
 
-            CompletableFuture<SummarySnapshot> future = CompletableFuture.supplyAsync(() -> {
+            CompletableFuture<SummarySnapshot> future = CompletableFuture.supplyAsync(CancellationContext.wrapSupplier(() -> {
                 try {
                     String summary = summarizeIncrement(previousSummary, delta);
                     if (summary == null || summary.isBlank()) {
@@ -147,7 +152,7 @@ public class SessionMemoryCompactor {
                     log.warn("session memory precompute failed; full compaction will remain available", e);
                     return null;
                 }
-            }, executor);
+            }), executor);
             state.pending = future;
             log.info("session memory summary scheduled: incremental={}, deltaMessages={}, historyTokens={}",
                     previousSummary != null, delta.size(), currentTokens);
@@ -256,6 +261,7 @@ public class SessionMemoryCompactor {
         int count = 0;
         for (LlmClient.Message message : messages) {
             if (("user".equals(message.role()) || "assistant".equals(message.role()))
+                    && !InternalUserMessages.isInternal(message)
                     && message.content() != null && !message.content().isBlank()) {
                 count++;
             }
@@ -274,7 +280,7 @@ public class SessionMemoryCompactor {
         StringBuilder sb = new StringBuilder();
         for (LlmClient.Message message : messages) {
             sb.append(message.role().toUpperCase(Locale.ROOT)).append(": ");
-            if (message.content() != null) sb.append(message.content());
+            if (message.content() != null) sb.append(message.modelText());
             if (message.toolCalls() != null) {
                 for (LlmClient.ToolCall call : message.toolCalls()) {
                     sb.append("\nTOOL_CALL ").append(call.function().name())

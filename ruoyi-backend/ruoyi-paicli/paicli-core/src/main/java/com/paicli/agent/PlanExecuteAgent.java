@@ -119,7 +119,7 @@ public class PlanExecuteAgent {
     private final Planner planner;
     private final PlanReviewHandler reviewHandler;
     private final MemoryManager memoryManager;
-    private final AutoCompactionManager autoCompactionManager;
+    private AutoCompactionManager autoCompactionManager;
     private final PrintStream out;
     private ConversationLedger conversationLedger = ConversationLedger.disabled();
     private Supplier<String> externalContextSupplier = () -> "";
@@ -128,9 +128,25 @@ public class PlanExecuteAgent {
     private String submittedPolicyInput = "";
     private volatile PlanExecutionObserver executionObserver;
     private final AtomicLong executionObservationFailures = new AtomicLong();
-    private final PromptAssembler promptAssembler = PromptAssembler.createDefault();
+    private PromptAssembler promptAssembler = PromptAssembler.createDefault();
+    private List<LlmClient.Message> confirmedHistory = List.of();
+
+    public void setPromptAssembler(PromptAssembler assembler) {
+        promptAssembler = Objects.requireNonNull(assembler);
+        planner.setPromptAssembler(assembler);
+    }
+
+    public void restoreConversationHistory(List<LlmClient.Message> history) {
+        confirmedHistory = com.paicli.history.ConversationHistoryView.confirmed(history);
+        planner.restoreConversationHistory(confirmedHistory);
+    }
     private java.util.function.Function<String, LlmClient.Message> userMessageFactory;
     private java.util.function.Supplier<AgentBudget> budgetFactory = AgentBudget::fromSystemProperties;
+    /** 仅在开始执行前设置本次会话的中心压缩策略。 */
+    public void setCompactionPolicy(AutoCompactionManager.Policy policy) {
+        this.autoCompactionManager = new AutoCompactionManager(llmClient, java.util.Objects.requireNonNull(policy));
+    }
+
     public void setBudgetFactory(java.util.function.Supplier<AgentBudget> factory) { budgetFactory = java.util.Objects.requireNonNull(factory); }
 
     public void setUserMessageFactory(java.util.function.Function<String, LlmClient.Message> factory) {
@@ -169,9 +185,14 @@ public class PlanExecuteAgent {
         this.out = out == null ? deferredSystemOut() : out;
         this.planner = planner != null ? planner : new Planner(llmClient, this.out);
         this.planner.setCentralStateMode(this.toolRegistry.isCentralStateMode());
+        if (this.toolRegistry.isCentralStateMode()) {
+            setPromptAssembler(new PromptAssembler(com.paicli.prompt.PromptRepository.centralOrBuiltin()));
+        }
         this.reviewHandler = reviewHandler == null ? (goal, plan) -> PlanReviewDecision.execute() : reviewHandler;
         this.memoryManager = memoryManager != null ? memoryManager : new MemoryManager(llmClient);
-        this.autoCompactionManager = new AutoCompactionManager(llmClient);
+        this.autoCompactionManager = this.toolRegistry.isCentralStateMode()
+                ? new AutoCompactionManager(llmClient, AutoCompactionManager.Policy.centralDefault())
+                : new AutoCompactionManager(llmClient);
         this.toolRegistry.setContextProfile(this.memoryManager.getContextProfile());
         this.toolRegistry.setCurrentModel(llmClient.getProviderName(), llmClient.getModelName());
         this.memoryManager.setProjectPath(this.toolRegistry.getProjectPath());
@@ -675,7 +696,7 @@ public class PlanExecuteAgent {
             String goal, ExecutionPlan plan, Task task, StreamState streamState, PrintStream out,
             List<TurnToolPolicy.TrustedUrlContext> dependencyUrls,
             TurnToolPolicy taskToolPolicy, PlanObservation observation) throws IOException {
-        String prompt = (toolRegistry.isCentralStateMode() ? new PromptAssembler(com.paicli.prompt.PromptRepository.centralOrBuiltin()) : promptAssembler).assemble(PromptMode.PLAN, PromptContext.builder()
+        String prompt = promptAssembler.assemble(PromptMode.PLAN, PromptContext.builder()
                 .projectMemoryContext(buildProjectMemoryContext())
                 .variable("taskType", task.getType())
                 .variable("taskDescription", task.getDescription())
@@ -689,15 +710,13 @@ public class PlanExecuteAgent {
                 task.getDescription(),
                 memoryManager.getContextProfile().memoryContextTokens());
         String taskInput = buildTaskContext(goal, plan, task, dependencyUrls);
-        if (!memoryContext.isEmpty()) {
-            taskInput = taskInput + "\n\n" + memoryContext;
-        }
 
         String actor = "task:" + task.getId();
         List<LlmClient.Message> messages = new ArrayList<>();
         appendTaskMessage(messages, actor, "system_prompt", LlmClient.Message.system(prompt));
-        LlmClient.Message inputMessage = userMessageFactory == null ? ImageReferenceParser.userMessage(
-                taskInput, Path.of(toolRegistry.getProjectPath())) : userMessageFactory.apply(taskInput);
+        messages.addAll(confirmedHistory);
+        LlmClient.Message inputMessage = (userMessageFactory == null ? ImageReferenceParser.userMessage(
+                taskInput, Path.of(toolRegistry.getProjectPath())) : userMessageFactory.apply(taskInput)).withTurnReminder(memoryContext);
         appendTaskMessage(
                 messages,
                 actor,
@@ -801,8 +820,12 @@ public class PlanExecuteAgent {
             // 被 HITL 提示"跨过"导致 🧠 / 🤖 标题与内容错位
             streamRenderer.resetBetweenIterations();
 
-            List<ToolExecutionResult> toolResults = executeToolCalls(
-                    task.getId(), iteration, response.toolCalls(), taskToolPolicy, toolExposure, observation);
+            LoadedSkillMessages.Injection skills = LoadedSkillMessages.prepare(
+                    executeToolCalls(task.getId(), iteration, response.toolCalls(), taskToolPolicy,
+                            toolExposure, observation),
+                    toolRegistry.getSkillRegistry(),
+                    messages);
+            List<ToolExecutionResult> toolResults = skills.results();
             for (ToolExecutionResult toolResult : toolResults) {
                 allResults.append(toolResult.result()).append("\n");
                 appendTaskMessage(
@@ -812,7 +835,7 @@ public class PlanExecuteAgent {
                         LlmClient.Message.tool(toolResult.id(), ToolResultBoundary.wrap(toolResult)));
             }
             appendImageToolMessages(messages, toolResults, actor);
-            appendLoadedSkillMessage(messages, toolResults, actor);
+            appendLoadedSkillMessage(messages, skills.message(), actor);
             runawayGuard.observe(toolResults).ifPresent(reminder -> {
                 appendTaskMessage(messages, actor, "runaway_reminder", LlmClient.Message.user(reminder));
                 out.println(AnsiStyle.subtle("  ↻ [" + task.getId() + "] 检测到重复的工具调用，已提醒模型换个思路"));
@@ -821,10 +844,7 @@ public class PlanExecuteAgent {
     }
 
     /** load_skill 成功后，本任务的下一次 LLM 请求前就把 Skill 正文追加进任务消息。 */
-    private void appendLoadedSkillMessage(List<LlmClient.Message> messages,
-                                          List<ToolExecutionResult> toolResults,
-                                          String actor) {
-        String skills = LoadedSkillMessages.from(toolResults, toolRegistry.getSkillRegistry());
+    private void appendLoadedSkillMessage(List<LlmClient.Message> messages, String skills, String actor) {
         if (!skills.isEmpty()) {
             appendTaskMessage(messages, actor, "skill_injection", LlmClient.Message.user(skills));
         }

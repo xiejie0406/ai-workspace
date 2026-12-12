@@ -1,12 +1,18 @@
 package com.paicli.memory;
 
 import com.paicli.llm.LlmClient;
+import com.paicli.runtime.CancellationContext;
+import com.paicli.runtime.CancellationToken;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -87,6 +93,35 @@ class SessionMemoryCompactorTest {
 
         assertFalse(compactor.compactIfReady(history, 1));
         assertEquals(before, history.size());
+    }
+
+    @Test
+    void backgroundSummaryUsesTheSubmittedRunOnAnExistingWorker() throws Exception {
+        var executor = Executors.newSingleThreadExecutor();
+        assertNull(executor.submit(CancellationContext::current).get(5, TimeUnit.SECONDS));
+        AtomicReference<CancellationToken> seen = new AtomicReference<>();
+        CountDownLatch summarized = new CountDownLatch(1);
+        SessionMemoryCompactor compactor = new SessionMemoryCompactor(
+                null, true, new SessionMemoryCompactor.Config(0.50, 1, 1, 10_000), executor) {
+            @Override
+            protected String summarizeIncrement(String previousSummary, List<LlmClient.Message> messages) {
+                seen.set(CancellationContext.current());
+                summarized.countDown();
+                return "SUMMARY";
+            }
+        };
+        CancellationToken token = CancellationContext.startRun();
+        try {
+            List<LlmClient.Message> history = historyWithRounds(6, 400);
+            assertTrue(compactor.prepareIfNeeded(history, TokenBudget.estimateMessagesTokens(history) + 200));
+            CancellationContext.clear(token);
+            assertTrue(summarized.await(5, TimeUnit.SECONDS));
+            assertSame(token, seen.get());
+            assertNull(executor.submit(CancellationContext::current).get(5, TimeUnit.SECONDS));
+        } finally {
+            CancellationContext.clear(token);
+            executor.shutdownNow();
+        }
     }
 
     private static List<LlmClient.Message> historyWithRounds(int rounds, int charsPerMessage) {

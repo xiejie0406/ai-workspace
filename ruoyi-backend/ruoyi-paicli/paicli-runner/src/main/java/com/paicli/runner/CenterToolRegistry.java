@@ -41,7 +41,7 @@ public class CenterToolRegistry extends ToolRegistry {
     private final ConcurrentHashMap<String,JsonNode> imageReferences=new ConcurrentHashMap<>();
     private volatile String planVersion;
     private final ThreadLocal<com.paicli.tool.CommandExecutionObserver.Event> commandObservation=new ThreadLocal<>();
-    private java.util.Map<String,String> centralSkillResources = java.util.Map.of();
+    private final ConcurrentHashMap<String,String> centralSkillResources = new ConcurrentHashMap<>();
 
     public void setCentralSkillBindings(JsonNode configurations) {
         var ordered = new java.util.ArrayList<JsonNode>(); configurations.forEach(ordered::add);
@@ -49,9 +49,14 @@ public class CenterToolRegistry extends ToolRegistry {
             case "BUILTIN" -> 0; case "USER", "PERSONAL" -> 1; default -> 2;
         }));
         var resourcesByName = new java.util.HashMap<String,String>();
-        for(JsonNode config:ordered) if(config.path("enabled").asBoolean()) resourcesByName.put(config.path("name").asText(), CanonicalJson.hash(CanonicalJson.MAPPER.valueToTree(java.util.Map.of(
-                "id",config.path("id").asText(),"version",config.path("version").asText(),"sha256",config.path("sha256").asText()))));
-        centralSkillResources = java.util.Map.copyOf(resourcesByName);
+        for(JsonNode config:ordered) if(config.path("enabled").asBoolean()) {
+            String fingerprint = config.path("resourceFingerprint").asText();
+            if (fingerprint.isBlank()) fingerprint = CanonicalJson.hash(CanonicalJson.MAPPER.valueToTree(java.util.Map.of(
+                    "id",config.path("id").asText(),"version",config.path("version").asText(),"sha256",config.path("sha256").asText())));
+            if (!fingerprint.matches("[a-f0-9]{64}")) throw new IllegalArgumentException("中心Skill资源摘要无效");
+            resourcesByName.put(config.path("name").asText(), fingerprint);
+        }
+        centralSkillResources.clear(); centralSkillResources.putAll(resourcesByName);
     }
 
     public CenterToolRegistry(CenterHttpClient center, RunnerLease lease, ReceiptSpool spool, Path root) throws IOException {
@@ -249,7 +254,7 @@ public class CenterToolRegistry extends ToolRegistry {
         catch(IllegalArgumentException invalid){throw new IOException("工具图片base64非法",invalid);}
     }
     private String captureResource(String tool,JsonNode args)throws IOException{
-        if("load_skill".equals(tool)){
+        if("load_skill".equals(tool)||"save_skill_reference".equals(tool)){
             String fingerprint=centralSkillResources.get(args.path("name").asText());
             if(fingerprint==null)throw new IOException("Skill未在本轮已批准上下文中启用");return fingerprint;
         }
@@ -264,11 +269,43 @@ public class CenterToolRegistry extends ToolRegistry {
     }
     protected ToolOutput executeAuthorized(String name, String argumentsJson) {
         if ("snapshot__preview".equals(name)) return executeSnapshotPreview(argumentsJson);
+        ObjectNode activeBinding = currentExecutionBinding();
+        if ("save_skill_reference".equals(name) || "load_skill".equals(name) && activeBinding != null
+                && !activeBinding.path("arguments").path("file").asText().isBlank()) {
+            return executeSkillReference(name);
+        }
         if (name.startsWith("control__")) {
             var handler = controlHandler.get();
             return handler == null ? ToolOutput.failure("控制操作缺少受控处理器") : handler.get();
         }
         return super.doExecuteTool(name, argumentsJson);
+    }
+
+    /** 联机技能资料只读写中心正式状态，不接触执行宿主的用户级Skill目录。 */
+    private ToolOutput executeSkillReference(String name) {
+        ObjectNode binding = currentExecutionBinding();
+        if (binding == null) return ToolOutput.failure("Skill资料操作缺少已消费许可");
+        try {
+            boolean write = "save_skill_reference".equals(name);
+            String callId = binding.path("toolCallId").asText();
+            JsonNode result = center.post("/paicli/runner/v1/skill-references/" + (write ? "write" : "read"),
+                    binding, operationKey(lease.taskId(), callId, "skill-reference"));
+            for (String field : List.of("taskId", "toolCallId", "leaseId", "fencingToken", "version")) {
+                if (!binding.path(field).asText().equals(result.path(field).asText()))
+                    throw new IOException("Skill资料回执绑定不符：" + field);
+            }
+            String skill = binding.path("arguments").path("name").asText();
+            String fingerprint = result.path("fingerprint").asText();
+            if (!skill.equals(result.path("name").asText())
+                    || !binding.path("arguments").path("file").asText().equals(result.path("file").asText())
+                    || !fingerprint.matches("[a-f0-9]{64}"))
+                throw new IOException("Skill资料名称或摘要不符");
+            centralSkillResources.put(skill, fingerprint);
+            return ToolOutput.text(result.path("text").asText());
+        } catch (IOException | RuntimeException incomplete) {
+            lease.invalidate();
+            throw new IllegalStateException("中心Skill资料结果未确认，已停止当前租约，需要对账", incomplete);
+        }
     }
     public ToolOutput executeControl(String operation, String argumentsJson, java.util.function.Supplier<ToolOutput> handler) {
         if (operation == null || !operation.matches("[A-Z][A-Z_]{1,63}")) return ToolOutput.failure("未知控制操作");

@@ -54,7 +54,7 @@ class FinalCaseContractCompilerTest {
             assertTrue(contract.verifierDependencyPaths().contains(item.privateOraclePath()));
             assertTrue(contract.verifierDependencyPaths().stream().noneMatch(p -> p.startsWith("references/")));
         }
-        assertEquals(25, compiled); assertEquals(88, weight);
+        assertEquals(28, compiled); assertEquals(100, weight);
         assertFalse(Files.exists(result.sourceRoot().resolve("suite.json")));
         assertThrows(IllegalStateException.class, () -> new FinalSourceGenerator().requireFinalReady(result.sourceRoot()));
     }

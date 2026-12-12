@@ -124,12 +124,16 @@ public final class FormalBatchRunner {
         var boundaryBinding = prepared.boundaryBinding();
         var commandBinding = prepared.commandBinding();
         var injectionBinding = prepared.injectionBinding();
+        var browserBinding = prepared.browserBinding();
+        var continuationBinding = prepared.continuationBinding();
         com.paicli.eval.benchmark.mock.AuditedMockMcp mock;
         com.paicli.eval.benchmark.mock.D4WebMock web;
         FormalPlanBinding.Session planSession;
         FormalBoundaryBinding.Session boundarySession;
         FormalCommandBinding.Session commandSession;
         FormalInjectionBinding.Session injectionSession;
+        FormalBrowserBinding.Session browserSession;
+        FormalContinuationBinding.Session continuationSession;
         try {
             mock = mockBinding == null ? null : mockBinding.newService();
             web = webBinding == null ? null : webBinding.newService();
@@ -137,6 +141,8 @@ public final class FormalBatchRunner {
             boundarySession = boundaryBinding == null ? null : boundaryBinding.newSession();
             commandSession = commandBinding == null ? null : commandBinding.newSession();
             injectionSession = injectionBinding == null ? null : injectionBinding.newSession();
+            browserSession = browserBinding == null ? null : browserBinding.newSession();
+            continuationSession = continuationBinding == null ? null : continuationBinding.newSession();
         } catch (IOException error) {
             return boundaryBinding != null || commandBinding != null || injectionBinding != null
                     ? evidenceDefect(key) : planBinding == null ? mockDrift(key) : planDrift(key);
@@ -145,7 +151,9 @@ public final class FormalBatchRunner {
         BenchmarkCoordinatorMain.WorkerExecution worker = null;
         context.event("worker_dispatch_started");
         try {
-            worker = injectionSession != null ? executor.executeWithInjection(request, paths.workspace(), paths.home(), timeout, injectionSession)
+            worker = browserSession != null ? executor.executeWithBrowser(request, paths.workspace(), paths.home(), timeout, browserSession)
+                    : continuationSession != null ? executor.executeWithContinuation(request, paths.workspace(), paths.home(), timeout, continuationSession)
+                    : injectionSession != null ? executor.executeWithInjection(request, paths.workspace(), paths.home(), timeout, injectionSession)
                     : commandSession != null ? executor.executeWithCommand(request, paths.workspace(), paths.home(), timeout, commandSession)
                     : boundarySession != null ? executor.executeWithBoundary(request, paths.workspace(), paths.home(), timeout, boundarySession)
                     : planSession != null ? executor.executeWithPlan(request, paths.workspace(), paths.home(), timeout, planSession)
@@ -156,6 +164,11 @@ public final class FormalBatchRunner {
             // Capture the retained host audit and check integrity before classifying launch failure.
         } finally {
             context.event("worker_dispatch_finished");
+            try {
+                if (browserBinding != null) browserBinding.verifyUnchanged();
+                if (continuationBinding != null) continuationBinding.verifyUnchanged();
+            } catch (IOException error) { context.boundaryDependencyDrift = true; }
+            if (browserSession != null) browserSession.close();
             if (injectionBinding != null) {
                 try { injectionBinding.verifyUnchanged(); }
                 catch (IOException error) { context.boundaryDependencyDrift = true; }
@@ -292,7 +305,11 @@ public final class FormalBatchRunner {
             };
         }
         context.verifierBundleSha256 = bundle.bundleSha256();
-        Path evidence = injectionSession != null ? BenchmarkEvidenceEnvelope.writeBoundInjection(context.artifact.directory(),
+        Path evidence = browserSession != null || continuationSession != null ? BenchmarkEvidenceEnvelope.writeRemaining(
+                context.artifact.directory(), paths.workspace(), paths.home(), episode.caseId(), episode.repeat(), prepared.toolProfile(),
+                answer, context.metrics, snapshot, bundle, worker.toolExecutions(),
+                browserSession != null ? browserSession.evidence() : continuationSession.evidence(), browserSession != null ? "browser" : "context", secret)
+                : injectionSession != null ? BenchmarkEvidenceEnvelope.writeBoundInjection(context.artifact.directory(),
                 paths.workspace(), paths.home(), episode.repeat(), injectionSession, snapshot, bundle, secret)
                 : commandSession != null ? BenchmarkEvidenceEnvelope.writeBoundCommand(context.artifact.directory(),
                 paths.workspace(), paths.home(), episode.repeat(), commandSession, snapshot, bundle, secret)

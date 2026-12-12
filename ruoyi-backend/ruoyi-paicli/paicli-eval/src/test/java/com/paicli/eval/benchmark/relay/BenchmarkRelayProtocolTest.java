@@ -23,7 +23,7 @@ class BenchmarkRelayProtocolTest {
         var decoded = assertInstanceOf(BenchmarkRelayProtocol.WorkerComplete.class,
                 BenchmarkRelayProtocol.decode(BenchmarkRelayProtocol.encode(original)));
         assertEquals(original, decoded);
-        assertEquals(12, BenchmarkRelayProtocol.VERSION);
+        assertEquals(13, BenchmarkRelayProtocol.VERSION);
         assertEquals(1, decoded.commandObservations().size(), "no synthetic FINISHED event");
         assertEquals(2, decoded.commandObservationFailures());
         assertFalse(decoded.toString().contains("printf"));
@@ -383,6 +383,7 @@ class BenchmarkRelayProtocolTest {
                         BenchmarkRelayProtocol.MAX_MESSAGES,
                         BenchmarkRelayProtocol.MAX_TOOLS),
                 toolProfile == BenchmarkRelayProtocol.ToolProfile.MOCK_MCP_FILE_ONLY ? List.of("support")
+                        : toolProfile == BenchmarkRelayProtocol.ToolProfile.MOCK_BROWSER ? List.of("browser")
                         : toolProfile == BenchmarkRelayProtocol.ToolProfile.MOCK_MCP ? List.of("benchmark") : List.of(),
                 BenchmarkRelayProtocol.InteractionMode.SINGLE_TURN);
     }

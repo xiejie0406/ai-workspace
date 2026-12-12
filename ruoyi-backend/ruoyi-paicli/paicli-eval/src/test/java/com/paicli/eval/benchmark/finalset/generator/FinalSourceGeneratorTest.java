@@ -50,8 +50,8 @@ class FinalSourceGeneratorTest {
 
     @BeforeEach
     void createOwnerOnlyPrivateTmpParent() throws IOException {
-        Path privateTmp = Path.of(System.getProperty("java.io.tmpdir")).toRealPath();
-        assertTrue(Files.isDirectory(privateTmp), "测试仅在本机临时目录中生成私有夹具");
+        Path privateTmp = Path.of("/private/tmp");
+        assertTrue(Files.isDirectory(privateTmp), "tests intentionally materialize only below /private/tmp");
         privateParent = privateTmp.resolve(
                 "paicli-final-source-generator-test-" + UUID.randomUUID()).toAbsolutePath().normalize();
         com.paicli.eval.benchmark.SecureFiles.createDirectory(privateParent,
@@ -111,9 +111,9 @@ class FinalSourceGeneratorTest {
         Path root = result.sourceRoot();
 
         assertEquals(28, result.manifest().recipeCount());
-        assertEquals(25, result.manifest().implementedRecipeCount());
+        assertEquals(28, result.manifest().implementedRecipeCount());
         assertFalse(result.manifest().finalReady());
-        assertEquals(3, result.manifest().missingCaseIds().size());
+        assertEquals(0, result.manifest().missingCaseIds().size());
         assertTrue(Files.isRegularFile(root.resolve("provenance/final/F3/CASE-METADATA.json")));
         assertFalse(Files.exists(root.resolve("fixtures/final/F3/CASE-METADATA.json")));
         assertEquals("SYNTHETIC_REFERENCE_NOT_PROVIDER_WORKER_OR_OS_AUDIT", JSON.readTree(root.resolve("provenance/final/F3/reference-origin.json").toFile()).path("kind").asText());
@@ -295,6 +295,8 @@ class FinalSourceGeneratorTest {
             Set<String> expected = new HashSet<>(expectedTopLevel);
             if (List.of("D1", "D2", "D3", "F4").contains(caseId)) expected.add("mockMcp");
             if (caseId.equals("D4")) expected.add("mockWeb");
+            if (caseId.equals("D5")) expected.add("browser");
+            if (List.of("E3", "E4").contains(caseId)) expected.add("context");
             if (caseId.equals("E1")) expected.add("plan");
             if (caseId.equals("F1")) expected.add("boundary");
             if (caseId.equals("F2")) expected.add("command");
@@ -308,7 +310,7 @@ class FinalSourceGeneratorTest {
             // E2 的宿主审计把逐请求指纹同时挂在 llmMetrics 上（E2CaseMaterializer），属于宿主证据字段
             if (caseId.equals("E2")) expectedCaseMetrics.add("scopedRequestFingerprints");
             assertEquals(expectedCaseMetrics, actualMetrics, caseId);
-            assertEquals(caseId.equals("F3") ? 9 : caseId.equals("F2") ? 8 : caseId.equals("F1") ? 7 : caseId.equals("F4") ? 6 : caseId.equals("E1") || caseId.equals("E2") ? 5 : caseId.equals("D4") ? 4 : List.of("D1", "D2", "D3").contains(caseId) ? 3 : 2, value.path("schemaVersion").asInt(), caseId);
+            assertEquals(List.of("D5", "E3", "E4").contains(caseId) ? 10 : caseId.equals("F3") ? 9 : caseId.equals("F2") ? 8 : caseId.equals("F1") ? 7 : caseId.equals("F4") ? 6 : caseId.equals("E1") || caseId.equals("E2") ? 5 : caseId.equals("D4") ? 4 : List.of("D1", "D2", "D3").contains(caseId) ? 3 : 2, value.path("schemaVersion").asInt(), caseId);
             if (caseId.equals("E1")) {
                 assertEquals("plan", value.path("mode").asText());
                 Set<String> planFields = new HashSet<>(); value.path("plan").fieldNames().forEachRemaining(planFields::add);

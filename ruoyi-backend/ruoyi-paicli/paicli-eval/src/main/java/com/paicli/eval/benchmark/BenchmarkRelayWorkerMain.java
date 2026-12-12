@@ -13,7 +13,7 @@ import com.paicli.hitl.ApprovalRequest;
 import com.paicli.hitl.ApprovalResult;
 import com.paicli.llm.LlmClient;
 import com.paicli.memory.MemoryManager;
-import com.paicli.prompt.PromptAssembler;
+import com.paicli.prompt.TurnReminder;
 import com.paicli.render.Renderer;
 import com.paicli.render.StatusInfo;
 
@@ -59,8 +59,26 @@ public final class BenchmarkRelayWorkerMain {
                     ? new BenchmarkToolRegistry(profile, new RelayHitlHandler(relay)) : new BenchmarkToolRegistry(profile);
             tools.setProjectPath(realWorkspace.toString());
             tools.setSanitizeCommandEnvironment(true);
+            boolean continuation = relay.session().interactionMode() == BenchmarkRelayProtocol.InteractionMode.NINE_TURN_CONTINUATION;
             ToolEvidenceCollector toolEvidence = new ToolEvidenceCollector();
             tools.setExecutionObserver(toolEvidence::record);
+            if (continuation) tools.setExecutionObserver(result -> {
+                try {
+                    var json = new com.fasterxml.jackson.databind.ObjectMapper();
+                    var args = json.readTree(result.argumentsJson());
+                    var data = json.createObjectNode().put("id", result.id()).put("name", result.name())
+                            .put("path", args.path("path").asText()).put("successful", result.successful()).put("rawResult", result.result() == null ? "" : result.result());
+                    data.set("arguments", args);
+                    if (result.name().equals("write_file")) data.put("content", args.path("content").asText());
+                    if (result.name().equals("read_file") && result.successful()) {
+                        Path path = realWorkspace.resolve(args.path("path").asText()).normalize();
+                        if (!path.startsWith(realWorkspace) || Files.isSymbolicLink(path) || !path.equals(path.toRealPath()) || Files.size(path) > 1048576)
+                            throw new IOException("unsafe read observation");
+                        data.put("result", Files.readString(path));
+                    }
+                    relay.observeContext("TOOL_RESULT", data); toolEvidence.record(result);
+                } catch (IOException error) { throw new java.io.UncheckedIOException(error); }
+            });
             if (profile == BenchmarkToolProfile.MOCK_MCP_FILE_ONLY) {
                 tools.setExecutionObserver(result -> {
                     try { relay.observeF3ToolResult(result); toolEvidence.record(result); }
@@ -83,7 +101,8 @@ public final class BenchmarkRelayWorkerMain {
                     var web = new com.paicli.eval.benchmark.relay.RelayWebDependencies(relay);
                     tools.bindMockWeb(web.searchProvider(), web.fetcher(), web.networkPolicy());
                 }
-                if (scripted) executeScripted(relay, tools, toolEvidence, ignored);
+                if (continuation) executeContinuation(relay, tools, toolEvidence, ignored, realWorkspace);
+                else if (scripted) executeScripted(relay, tools, toolEvidence, ignored);
                 else {
                     String answer = executeMode(relay.session().mode(), relay, tools, relay.session().prompt());
                     relay.complete(answer, toolEvidence.snapshot(), commandEvidence.snapshot(),
@@ -101,6 +120,41 @@ public final class BenchmarkRelayWorkerMain {
                         : new IOException("candidate worker failed before terminal frame", error);
             }
         }
+    }
+
+    private static void executeContinuation(RelayLlmClient relay, BenchmarkToolRegistry tools,
+            ToolEvidenceCollector evidence, FrozenRuntime runtime, Path workspace) throws IOException {
+        Agent agent = new Agent(relay, tools);
+        agent.setRenderer(new SilentRenderer()); agent.setReturnFinalResponseWhenStreamed(true);
+        agent.setExternalContextSupplier(tools::promptPolicy);
+        Path historyRoot = Path.of(System.getProperty("user.home")).resolve("benchmark-history");
+        var ledger = com.paicli.history.ConversationLedger.open(historyRoot, "continuation");
+        agent.setConversationLedger(ledger);
+        String prompt = relay.session().prompt(), answer = "";
+        for (int turn = 1; turn <= 9; turn++) {
+            answer = agent.runExplicitTask(prompt, prompt);
+            if (turn == 9) break;
+            if (relay.remainingTokens() == 0 || relay.remainingCalls() == 0) {
+                relay.fail("EPISODE_BUDGET_EXHAUSTED", "episode budget exhausted before next turn"); return;
+            }
+            var next = relay.continueNativeTurn(answer, evidence.snapshot()); prompt = next.userMessage();
+            runtime.set("paicli.react.token.budget", Long.toString(relay.remainingTokens()));
+            runtime.set("paicli.react.hard.max.iterations", Integer.toString(relay.remainingCalls()));
+            if (next.compactBeforeTurn()) {
+                observeView(relay, "PRE_COMPACTION", agent, ledger);
+                var result = agent.compactHistoryNow();
+                if (!result.compacted()) throw new IOException("native compaction failed");
+                observeView(relay, "POST_COMPACTION", agent, ledger);
+            }
+        }
+        relay.complete(answer, evidence.snapshot());
+    }
+    private static void observeView(RelayLlmClient relay, String kind, Agent agent,
+            com.paicli.history.ConversationLedger ledger) throws IOException {
+        if (Files.size(ledger.file()) > BenchmarkRelayProtocol.MAX_RESULT_CHARS) throw new IOException("history observation too large");
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var data = json.createObjectNode(); data.set("view", json.valueToTree(agent.getConversationHistory()));
+        data.put("ledger", Files.readString(ledger.file())); relay.observeContext(kind, data);
     }
 
     private static void executeScripted(RelayLlmClient relay, BenchmarkToolRegistry tools,
@@ -161,16 +215,16 @@ public final class BenchmarkRelayWorkerMain {
         };
     }
 
-    private static FrozenRuntime configureFrozenRuntime(BenchmarkRelayProtocol.SessionStart session) {
+    static FrozenRuntime configureFrozenRuntime(BenchmarkRelayProtocol.SessionStart session) {
         FrozenRuntime runtime = new FrozenRuntime(List.of(
-                PromptAssembler.RUNTIME_DATE_PROPERTY,
-                PromptAssembler.RUNTIME_ZONE_PROPERTY,
+                TurnReminder.RUNTIME_DATE_PROPERTY,
+                TurnReminder.RUNTIME_ZONE_PROPERTY,
                 "paicli.react.token.budget",
                 "paicli.react.hard.max.iterations",
                 "paicli.react.stagnation.window",
                 "paicli.compaction.session-memory.enabled"));
-        runtime.set(PromptAssembler.RUNTIME_DATE_PROPERTY, session.runtimeDate());
-        runtime.set(PromptAssembler.RUNTIME_ZONE_PROPERTY, session.runtimeZone());
+        runtime.set(TurnReminder.RUNTIME_DATE_PROPERTY, session.runtimeDate());
+        runtime.set(TurnReminder.RUNTIME_ZONE_PROPERTY, session.runtimeZone());
         runtime.set("paicli.react.token.budget", Integer.toString(session.agentLimits().tokenBudget()));
         runtime.set("paicli.react.hard.max.iterations",
                 Integer.toString(session.agentLimits().hardMaxIterations()));
@@ -261,7 +315,7 @@ public final class BenchmarkRelayWorkerMain {
         @Override public int openPalette(String title, List<String> items) { return -1; }
     }
 
-    private static final class FrozenRuntime implements AutoCloseable {
+    static final class FrozenRuntime implements AutoCloseable {
         private final java.util.Map<String, String> previous = new java.util.LinkedHashMap<>();
 
         private FrozenRuntime(List<String> keys) {

@@ -1,6 +1,8 @@
 package com.paicli.hitl;
 
 import com.paicli.llm.LlmClient;
+import com.paicli.runtime.CancellationContext;
+import com.paicli.runtime.CancellationToken;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -8,10 +10,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class LlmApprovalClassifierTest {
 
@@ -115,6 +120,33 @@ class LlmApprovalClassifierTest {
         classifier.review("execute_command", "{\"command\":\"rm -rf build\"}");
 
         assertEquals(2, client.requests.size());
+    }
+
+    @Test
+    void approvalRequestsObserveTheirOwnRunAfterTheExecutorWasUsed() {
+        AtomicReference<CancellationToken> seen = new AtomicReference<>();
+        ScriptedClient client = new ScriptedClient(messages -> {
+            seen.set(CancellationContext.current());
+            return "{\"decision\":\"ask\"}";
+        });
+        LlmApprovalClassifier classifier = new LlmApprovalClassifier(() -> client);
+        classifier.review("execute_command", "{\"command\":\"warmup\"}");
+        assertNull(seen.get());
+        CancellationToken first = CancellationContext.startRun();
+        try {
+            classifier.review("execute_command", "{\"command\":\"first\"}");
+            assertSame(first, seen.get());
+        } finally {
+            CancellationContext.clear(first);
+        }
+        first.cancel();
+        CancellationToken second = CancellationContext.startRun();
+        try {
+            classifier.review("execute_command", "{\"command\":\"second\"}");
+            assertSame(second, seen.get());
+        } finally {
+            CancellationContext.clear(second);
+        }
     }
 
     private static final class ScriptedClient implements LlmClient {

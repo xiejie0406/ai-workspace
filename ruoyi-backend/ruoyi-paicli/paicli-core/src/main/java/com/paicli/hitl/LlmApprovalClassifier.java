@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.paicli.llm.LlmClient;
+import com.paicli.runtime.CancellationContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -116,7 +117,7 @@ public final class LlmApprovalClassifier implements AutoApprovalReviewer {
         List<LlmClient.Message> messages = List.of(
                 LlmClient.Message.system(SYSTEM_PROMPT),
                 LlmClient.Message.user(requestPayload(toolName, argumentsJson)));
-        Future<LlmClient.ChatResponse> call = executor.submit(() -> client.chat(messages, null));
+        Future<LlmClient.ChatResponse> call = executor.submit(CancellationContext.wrap(() -> client.chat(messages, null)));
         try {
             LlmClient.ChatResponse response = call.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
             return parse(response == null ? null : response.content());

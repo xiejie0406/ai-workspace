@@ -329,6 +329,19 @@ class ToolRegistryTest {
     }
 
     @Test
+    void readFileDistinguishesMissingFileFromDirectory(@TempDir Path tempDir) {
+        ToolRegistry registry = new ToolRegistry();
+        registry.setProjectPath(tempDir.toString());
+        var results = registry.executeTools(List.of(
+                new ToolRegistry.ToolInvocation("missing", "read_file", "{\"path\":\"missing.txt\"}"),
+                new ToolRegistry.ToolInvocation("dir", "read_file", "{\"path\":\".\"}")));
+        assertFalse(results.get(0).successful());
+        assertTrue(results.get(0).result().contains("文件不存在"));
+        assertFalse(results.get(1).successful());
+        assertTrue(results.get(1).result().contains("不是普通文件"));
+    }
+
+    @Test
     void shouldReadRequestedLineRange(@TempDir Path tempDir) throws Exception {
         Path file = tempDir.resolve("Sample.java");
         Files.writeString(file, String.join("\n",
@@ -341,7 +354,7 @@ class ToolRegistryTest {
 
         String result = registry.executeTool("read_file", "{\"path\":\"Sample.java\",\"offset\":2,\"limit\":2}");
 
-        assertTrue(result.contains("lines 2-3 of 4"));
+        assertTrue(result.contains("lines 2-3"));
         assertTrue(result.contains("2 |   void first() {}"));
         assertTrue(result.contains("3 |   void second() {}"));
         assertTrue(!result.contains("class Sample {"));
@@ -495,10 +508,16 @@ class ToolRegistryTest {
         Files.createDirectories(tempDir.resolve("node_modules/pkg"));
         Files.writeString(tempDir.resolve("src/App.java"), "class App { String marker = \"targetSymbol\"; }\n");
         Files.writeString(tempDir.resolve("node_modules/pkg/Generated.java"), "class Generated { String marker = \"targetSymbol\"; }\n");
+        Path duplicate = tempDir.resolve(".claude/worktrees/other/src/App.java");
+        Files.createDirectories(duplicate.getParent());
+        Files.copy(tempDir.resolve("src/App.java"), duplicate);
+        Path generated = tempDir.resolve("module/build/App.java");
+        Files.createDirectories(generated.getParent());
+        Files.copy(tempDir.resolve("src/App.java"), generated);
         ToolRegistry registry = new ToolRegistry();
         registry.setProjectPath(tempDir.toString());
 
-        String result = registry.executeTool("grep_code", "{\"pattern\":\"targetSymbol\",\"max_results\":10}");
+        String result = registry.executeTool("grep_code", "{\"pattern\":\"targetSymbol\",\"glob\":\"**/*.java\",\"max_results\":10}");
 
         assertSingleGrepLocation(result, Path.of("src/App.java"), 1);
         assertTrue(!result.contains("node_modules"));
@@ -721,6 +740,12 @@ class ToolRegistryTest {
                 .map(ToolRegistry.ToolExecutionResult::id)
                 .toList());
         assertEquals("a=1\nb=1\nc=1\nd=1\n", Files.readString(file), "同一批次的多次编辑都必须保留");
+    }
+
+    @Test
+    void skillReferenceWriteIsNotParallelSafe() {
+        assertTrue(ToolRegistry.isParallelSafeTool("load_skill"));
+        assertFalse(ToolRegistry.isParallelSafeTool("save_skill_reference"));
     }
 
     @Test

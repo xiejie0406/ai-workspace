@@ -7,6 +7,7 @@ import com.paicli.llm.LlmClient;
 import com.paicli.memory.AutoCompactionManager;
 import com.paicli.memory.LongTermMemory;
 import com.paicli.memory.MemoryManager;
+import com.paicli.runtime.CancellationContext;
 import com.paicli.tool.ToolOutput;
 import com.paicli.tool.ToolRegistry;
 import org.junit.jupiter.api.AfterEach;
@@ -146,7 +147,7 @@ class TeamExecutionObservationTest {
         String preview = original.substring(0, 500) + "...";
         String plan = "{\"steps\":[{\"id\":\"a\",\"description\":\"SOURCE\",\"type\":\"ANALYSIS\",\"dependencies\":[]},"
                 + "{\"id\":\"b\",\"description\":\"CONSUMER\",\"type\":\"ANALYSIS\",\"dependencies\":[\"a\"]}]}";
-        var client = new ScriptClient(text(plan), text(original), review(true), text("consumer-result"), review(true));
+        var client = new ScriptClient(text(plan), text(TeamWorkerReplies.completed(original)), review(true), text(TeamWorkerReplies.completed("consumer-result")), review(true));
         var events = new CopyOnWriteArrayList<Event>();
         assertTrue(observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL).startsWith("✅"));
         var input = entered(events, "step_2").dependencies().get(0);
@@ -158,8 +159,8 @@ class TeamExecutionObservationTest {
     }
 
     @Test void threeWorkerAttemptsShareHistoryButHaveDifferentActivationsAndReviewHistoryResets() throws Exception {
-        var client = new ScriptClient(text(singlePlan()), text("attempt-one-private"), review(false),
-                text("attempt-two-private"), review(false), text("attempt-three-private"), review(true));
+        var client = new ScriptClient(text(singlePlan()), text(TeamWorkerReplies.completed("attempt-one-private")), review(false),
+                text(TeamWorkerReplies.completed("attempt-two-private")), review(false), text(TeamWorkerReplies.completed("attempt-three-private")), review(true));
         var events = new CopyOnWriteArrayList<Event>();
         String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
         assertTrue(result.contains("attempt-three-private")); assertFalse(result.contains("attempt-one-private"));
@@ -179,8 +180,8 @@ class TeamExecutionObservationTest {
             assertEquals(1 + index * 2, input.userMessageIndex());
             assertEquals(TextFingerprint.of(request.get(input.userMessageIndex()).content()), input.userText());
         }
-        assertTrue(client.requests.get(3).stream().anyMatch(message -> "attempt-one-private".equals(message.content())));
-        assertTrue(client.requests.get(5).stream().anyMatch(message -> "attempt-two-private".equals(message.content())));
+        assertTrue(client.requests.get(3).stream().anyMatch(message -> TeamWorkerReplies.completed("attempt-one-private").equals(message.content())));
+        assertTrue(client.requests.get(5).stream().anyMatch(message -> TeamWorkerReplies.completed("attempt-two-private").equals(message.content())));
         var reviews = select(events, ReviewEvaluated.class);
         assertEquals(List.of(ReviewDecision.REJECTED, ReviewDecision.REJECTED, ReviewDecision.APPROVED), reviews.stream().map(ReviewEvaluated::decision).toList());
         for (int index = 0; index < 3; index++) {
@@ -192,13 +193,13 @@ class TeamExecutionObservationTest {
     }
 
     @ParameterizedTest @ValueSource(ints = {1, 2})
-    void reviewerIoErrorFailsWhileRetainingActualWorkerResult(int attempt) throws Exception {
+    void reviewerIoErrorRetainsOutputButFailsStep(int attempt) throws Exception {
         var failure = new IOException("REVIEW_ERROR_PRIVATE_DETAIL");
-        ScriptClient client = attempt == 1 ? new ScriptClient(text(singlePlan()), text("retained-one"), failure)
-                : new ScriptClient(text(singlePlan()), text("rejected-one"), review(false), text("retained-two"), failure);
+        ScriptClient client = attempt == 1 ? new ScriptClient(text(singlePlan()), text(TeamWorkerReplies.completed("retained-one")), failure)
+                : new ScriptClient(text(singlePlan()), text(TeamWorkerReplies.completed("rejected-one")), review(false), text(TeamWorkerReplies.completed("retained-two")), failure);
         var events = new CopyOnWriteArrayList<Event>();
         String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
-        assertTrue(result.startsWith("⚠️ 多 Agent 协作任务未完全完成")); assertTrue(result.contains(attempt == 1 ? "retained-one" : "retained-two"));
+        assertTrue(result.contains("未完全完成")); assertTrue(result.contains(attempt == 1 ? "retained-one" : "retained-two"));
         var reviews = select(events, ReviewEvaluated.class);
         assertEquals(attempt, reviews.size()); assertEquals(ReviewDecision.ERROR, reviews.get(attempt - 1).decision());
         assertTrue(reviews.stream().noneMatch(event -> event.decision() == ReviewDecision.APPROVED));
@@ -209,51 +210,116 @@ class TeamExecutionObservationTest {
         assertNoRaw(events, "REVIEW_ERROR_PRIVATE_DETAIL");
     }
 
-    @Test void finalReviewerRejectionFailsTheProduct() throws Exception {
-        var client = new ScriptClient(text(singlePlan()), text("first"), review(false), text("second"), review(false), text("third"), review(false));
+    @Test void finalReviewerRejectionBlocksDependentStep() throws Exception {
+        String plan = """
+                {"steps":[{"id":"a","description":"SOURCE","dependencies":[]},
+                          {"id":"b","description":"CONSUMER","dependencies":["a"]}]}
+                """;
+        var client = new ScriptClient(text(plan), text(TeamWorkerReplies.completed("first")), review(false), text(TeamWorkerReplies.completed("second")), review(false), text(TeamWorkerReplies.completed("third")), review(false));
         var events = new CopyOnWriteArrayList<Event>();
-        assertTrue(observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL).startsWith("⚠️"));
+        String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
+        assertTrue(result.contains("重试 2 次后仍未通过审查"));
+        assertTrue(result.contains("保留的结果：third"));
+        assertTrue(result.contains("[step_2] ⏭️ CONSUMER"));
+        assertEquals(StepExitReason.BLOCKED_DEPENDENCY, exited(events, "step_2").reason());
+        assertEquals(1, select(events, StepEntered.class).size());
         assertEquals(3, activations(events, AgentRole.WORKER).size());
         assertTrue(select(events, ReviewEvaluated.class).stream().allMatch(event -> event.decision() == ReviewDecision.REJECTED));
         assertEquals(3, select(events, ReviewEvaluated.class).size());
-        assertEquals(ProductStatus.FAILED, only(events, StepExited.class).productStatus());
-        assertEquals(StepExitReason.RETRIES_EXHAUSTED_RETAINED, only(events, StepExited.class).reason());
-        assertEquals(TextFingerprint.of("third"), only(events, StepExited.class).result());
+        assertEquals(ProductStatus.FAILED, exited(events, "step_1").productStatus());
+        assertEquals(StepExitReason.RETRIES_EXHAUSTED_RETAINED, exited(events, "step_1").reason());
+        assertEquals(TextFingerprint.of("third"), exited(events, "step_1").result());
     }
 
-    @Test void failedWorkerRetriesDoNotReplaceTheIdentityOfTheRetainedEarlierResult() throws Exception {
-        var client = new ScriptClient(text(singlePlan()), text("retained-original-worker"), review(false),
-                new IOException("PRIVATE_RETRY_ERROR_ONE"), new IOException("PRIVATE_RETRY_ERROR_TWO"));
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void unsuccessfulWorkerRetryRetainsEarlierOutputAndStops(boolean ioError) throws Exception {
+        var client = new ScriptClient(text(singlePlan()), text(TeamWorkerReplies.completed("retained-original-worker")), review(false),
+                ioError ? new IOException("PRIVATE_RETRY_ERROR") : text(""));
         var events = new CopyOnWriteArrayList<Event>();
         String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
-        assertTrue(result.startsWith("⚠️")); assertTrue(result.contains("retained-original-worker"));
-        var workers = activations(events, AgentRole.WORKER); assertEquals(3, workers.size());
+        assertTrue(result.contains("未完全完成"));
+        assertTrue(result.contains("保留的结果：retained-original-worker"));
+        var workers = activations(events, AgentRole.WORKER);
+        assertEquals(2, workers.size());
+        assertEquals(4, client.requests.size());
         assertEquals(1, select(events, ReviewEvaluated.class).size());
         var exit = only(events, StepExited.class);
         assertEquals(ProductStatus.FAILED, exit.productStatus());
-        assertEquals(StepExitReason.RETRIES_EXHAUSTED_RETAINED, exit.reason());
+        assertEquals(ioError ? StepExitReason.WORKER_ERROR : StepExitReason.EMPTY_RESULT, exit.reason());
         assertEquals(workers.get(0).activation().activationId(), exit.acceptedWorkerActivationId());
         assertEquals(TextFingerprint.of("retained-original-worker"), exit.result());
-        assertEquals(List.of(ExitKind.NORMAL, ExitKind.ERROR, ExitKind.ERROR), select(events, ActivationExited.class).stream()
-                .filter(event -> event.activation().role() == AgentRole.WORKER).map(ActivationExited::kind).toList());
-        assertNoRaw(events, "PRIVATE_RETRY_ERROR_ONE", "PRIVATE_RETRY_ERROR_TWO", "retained-original-worker");
+        assertNoRaw(events, "PRIVATE_RETRY_ERROR", "retained-original-worker");
     }
 
-    @Test void budgetFinalizationIsPartialWithNoToolsWithoutChangingNativeCompletion() throws Exception {
+    @Test void blockedWorkerKeepsProgressAndSkipsAllDependentsWithoutReview() throws Exception {
+        var plan = """
+                {"steps":[{"id":"a","description":"读取验收码","dependencies":[]},
+                          {"id":"b","description":"写回执","dependencies":["a"]},
+                          {"id":"c","description":"检查回执","dependencies":["b"]}]}
+                """;
+        var blocked = "{\"status\":\"blocked\",\"reason\":\"缺少验收码文件\",\"result\":\"已读取说明\"}";
+        var client = new ScriptClient(text(plan), text(blocked));
+        var events = new CopyOnWriteArrayList<Event>();
+        String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
+        assertTrue(result.contains("存在受阻步骤"));
+        assertTrue(result.contains("缺少验收码文件"));
+        assertTrue(result.contains("保留的结果：已读取说明"));
+        assertEquals(2, client.requests.size());
+        assertEquals(0, activations(events, AgentRole.REVIEWER).size());
+        assertEquals(ProductStatus.BLOCKED, exited(events, "step_1").productStatus());
+        assertEquals(StepExitReason.WORKER_BLOCKED, exited(events, "step_1").reason());
+        assertEquals(TextFingerprint.of("已读取说明"), exited(events, "step_1").result());
+        assertEquals(StepExitReason.BLOCKED_DEPENDENCY, exited(events, "step_2").reason());
+        assertEquals(StepExitReason.BLOCKED_DEPENDENCY, exited(events, "step_3").reason());
+        assertEquals(RunExitReason.INCOMPLETE, only(events, RunExited.class).reason());
+    }
+
+    @Test void blockedOnRetryKeepsTheEarlierAttemptWhenThereIsNoNewOutput() throws Exception {
+        var client = new ScriptClient(text(singlePlan()), text(TeamWorkerReplies.completed("已读第一份文件")),
+                review(false), text("{\"status\":\"blocked\",\"reason\":\"缺少第二份文件\"}"));
+        var events = new CopyOnWriteArrayList<Event>();
+        String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
+        assertTrue(result.contains("保留的结果：已读第一份文件"));
+        var exit = only(events, StepExited.class);
+        assertEquals(StepExitReason.WORKER_BLOCKED, exit.reason());
+        assertEquals(activations(events, AgentRole.WORKER).get(0).activation().activationId(), exit.acceptedWorkerActivationId());
+        assertEquals(1, activations(events, AgentRole.REVIEWER).size());
+        assertEquals(4, client.requests.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"读不到，但任务已完成", "{\"result\":\"完成\"}", "{\"status\":\"unknown\"}",
+            "{\"status\":\"blocked\",\"reason\":\" \"}", "{\"status\":\"completed\",\"result\":123}",
+            "{\"status\":\"completed\",\"result\":\"输出\",\"reason\":\"仍然缺文件\"}"})
+    void invalidWorkerReportCannotReachReview(String malformed) throws Exception {
+        var client = new ScriptClient(text(singlePlan()), text(malformed));
+        var events = new CopyOnWriteArrayList<Event>();
+        String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
+        assertTrue(result.contains("无法确认执行者的交付状态"));
+        assertTrue(result.contains("保留的结果：" + malformed));
+        assertEquals(2, client.requests.size());
+        assertEquals(ProductStatus.FAILED, only(events, StepExited.class).productStatus());
+        assertEquals(StepExitReason.INVALID_WORKER_REPORT, only(events, StepExited.class).reason());
+    }
+
+    @Test void budgetFinalizationStopsStepWithPartialOutput() throws Exception {
         String property = "paicli.react.hard.max.iterations", prior = System.getProperty(property);
         try {
             System.setProperty(property, "1");
-            var client = new ScriptClient(text(singlePlan()), tools(call("shared", "read_file", "{\"path\":\"input.txt\"}")), text("仅完成读取，未完成业务"), review(true));
+            var client = new ScriptClient(text(singlePlan()), tools(call("shared", "read_file", "{\"path\":\"input.txt\"}")), text("仅完成读取，未完成业务"));
             var events = new CopyOnWriteArrayList<Event>();
             String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
-            assertTrue(result.contains("部分完成")); assertTrue(result.startsWith("✅"));
-            assertEquals(4, client.requests.size()); assertTrue(client.exposedTools.get(2).isEmpty());
+            assertTrue(result.contains("部分完成")); assertTrue(result.contains("未完全完成"));
+            assertEquals(3, client.requests.size());
+            assertTrue(activations(events, AgentRole.REVIEWER).isEmpty());
+            assertEquals(StepExitReason.WORKER_PARTIAL, only(events, StepExited.class).reason());
+            assertTrue(client.exposedTools.get(2).isEmpty());
             BudgetFinalization budget = only(events, BudgetFinalization.class);
             assertEquals(AgentRole.WORKER, budget.activation().role()); assertEquals(1, budget.iteration());
             assertEquals("HARD_ITERATION_LIMIT", budget.exitReason());
             var exit = select(events, ActivationExited.class).stream().filter(event -> event.activation().activationId().equals(budget.activation().activationId())).findFirst().orElseThrow();
             assertEquals(ExitKind.PARTIAL, exit.kind());
-            assertEquals(ProductStatus.COMPLETED, only(events, StepExited.class).productStatus());
+            assertEquals(ProductStatus.FAILED, only(events, StepExited.class).productStatus());
         } finally {
             if (prior == null) System.clearProperty(property); else System.setProperty(property, prior);
         }
@@ -272,6 +338,51 @@ class TeamExecutionObservationTest {
         assertNoRaw(events, "PRIVATE_THROW_DETAIL");
         var disabled = agent(new ScriptClient(text(singlePlan()), exception), new ToolRegistry());
         assertSame(exception, assertThrows(IllegalStateException.class, () -> disabled.runExplicitTask(GOAL, GOAL)));
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void toolCallFromPlannerOrReviewerEndsThatRoleWithoutAnotherRequest(boolean reviewer) throws Exception {
+        var call = tools(call("unexpected", "write_file", "{\"path\":\"unexpected.txt\",\"content\":\"bad\"}"));
+        var client = reviewer ? new ScriptClient(text(singlePlan()), text(TeamWorkerReplies.completed("worker output")), call) : new ScriptClient(call);
+        var events = new CopyOnWriteArrayList<Event>();
+        String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
+        assertTrue(result.contains("工具调用未执行"));
+        assertFalse(Files.exists(temp.resolve("unexpected.txt")));
+        assertTrue(select(events, ToolBatchReturned.class).isEmpty());
+        int roleRequest = reviewer ? 2 : 0;
+        assertEquals(roleRequest + 1, client.requests.size());
+        assertTrue(client.exposedTools.get(roleRequest).isEmpty());
+        assertTrue(client.requests.get(roleRequest).get(0).content().contains("本角色不提供工具"));
+        assertEquals(reviewer ? RunExitReason.INCOMPLETE : RunExitReason.PLAN_ERROR, only(events, RunExited.class).reason());
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void cancellationDuringWorkerOrReviewStopsBeforeToolExecutionOrRetry(boolean duringReview) throws Exception {
+        var token = CancellationContext.startRun();
+        try {
+            var calls = new AtomicInteger();
+            var client = new BaseClient() {
+                @Override public ChatResponse chat(List<Message> messages, List<Tool> definitions, StreamListener listener) {
+                    int index = calls.incrementAndGet();
+                    if (index == 1) return text(singlePlan());
+                    if (duringReview && index == 2) return text(TeamWorkerReplies.completed("worker output"));
+                    token.cancel();
+                    return duringReview ? review(false) : tools(call("late", "write_file",
+                            "{\"path\":\"cancelled.txt\",\"content\":\"bad\"}"));
+                }
+            };
+            var events = new CopyOnWriteArrayList<Event>();
+            String result = observed(client, new ToolRegistry(), events::add).runExplicitTask(GOAL, GOAL);
+            assertTrue(result.contains("已取消"));
+            assertEquals(duringReview ? 3 : 2, calls.get());
+            assertFalse(Files.exists(temp.resolve("cancelled.txt")));
+            assertTrue(select(events, ToolBatchReturned.class).isEmpty());
+            assertTrue(select(events, ReviewEvaluated.class).isEmpty());
+            assertEquals(StepExitReason.CANCELLED, only(events, StepExited.class).reason());
+            assertEquals(RunExitReason.CANCELLED, only(events, RunExited.class).reason());
+        } finally {
+            CancellationContext.clear(token);
+        }
     }
 
     @Test void caughtWorkerIoErrorRemainsFailedAndDependentStepNeverEnters() throws Exception {
@@ -334,7 +445,7 @@ class TeamExecutionObservationTest {
                 call("image-one", "read_file", "{\"path\":\"input.txt\",\"limit\":1}"),
                 call("image-two", "read_file", "{\"path\":\"input.txt\",\"limit\":2}"),
                 call("image-three", "read_file", "{\"path\":\"input.txt\",\"limit\":3}")),
-                text(summary), text("compacted-worker-result"), review(true));
+                text(summary), text(TeamWorkerReplies.completed("compacted-worker-result")), review(true));
         var client = new BaseClient() {
             @Override public ChatResponse chat(List<Message> messages, List<Tool> tools, StreamListener listener) throws IOException {
                 if (messages.get(0).content().equals("你是一个对话摘要助手，只输出摘要本身，不输出元描述。")) {
@@ -385,8 +496,8 @@ class TeamExecutionObservationTest {
     @Test void deniedToolsAndRepeatedCallIdsKeepPostPolicyOrderAcrossIterationsAndActivations() throws Exception {
         String read = "{\"path\":\"input.txt\"}", denied = "{\"url\":\"https://untrusted.invalid/PRIVATE_TOOL_ARG\"}";
         var batch = tools(call("same-call", "read_file", read), call("same-denied", "web_fetch", denied));
-        var client = new ScriptClient(text(singlePlan()), batch, tools(call("same-call", "read_file", read)), text("first worker"),
-                review(false), batch, text("second worker"), review(true));
+        var client = new ScriptClient(text(singlePlan()), batch, tools(call("same-call", "read_file", read)), text(TeamWorkerReplies.completed("first worker")),
+                review(false), batch, text(TeamWorkerReplies.completed("second worker")), review(true));
         var events = new CopyOnWriteArrayList<Event>(); var registry = new RecordingRegistry();
         assertTrue(observed(client, registry, events::add).runExplicitTask(GOAL, GOAL).startsWith("✅"));
         var batches = select(events, ToolBatchReturned.class);
@@ -410,7 +521,7 @@ class TeamExecutionObservationTest {
     }
 
     @Test void subsequentRunsReuseActorsOnlyWithFreshRunAndActivationAndClearedHistories() throws Exception {
-        var client = new ScriptClient(text(singlePlan()), text("first-run-result"), review(true), text(singlePlan()), text("second-run-result"), review(true));
+        var client = new ScriptClient(text(singlePlan()), text(TeamWorkerReplies.completed("first-run-result")), review(true), text(singlePlan()), text(TeamWorkerReplies.completed("second-run-result")), review(true));
         var events = new CopyOnWriteArrayList<Event>(); var orchestrator = observed(client, new ToolRegistry(), events::add);
         assertTrue(orchestrator.runExplicitTask(GOAL, GOAL).contains("first-run-result"));
         assertTrue(orchestrator.runExplicitTask(GOAL, GOAL).contains("second-run-result"));
@@ -422,7 +533,7 @@ class TeamExecutionObservationTest {
             assertNotEquals(first.runId(), second.runId()); assertTrue(second.historyGeneration() > first.historyGeneration());
             assertEquals(1, entries.get(0).historyMessagesBefore()); assertEquals(1, entries.get(1).historyMessagesBefore());
         }
-        assertTrue(client.requests.get(4).stream().noneMatch(message -> "first-run-result".equals(message.content())));
+        assertTrue(client.requests.get(4).stream().noneMatch(message -> TeamWorkerReplies.completed("first-run-result").equals(message.content())));
     }
 
     @Test void nullEmptyAndUtf8FingerprintsDoNotCollapseDifferentText() {
@@ -575,7 +686,7 @@ class TeamExecutionObservationTest {
                         Map.of("path", label.toLowerCase() + ".txt", "content", content))));
             }
             if (iteration != 2) throw new IOException("unexpected worker continuation");
-            return text(label.equals("CODE") ? CODE : label.equals("TEST") ? TEST : DOCUMENT);
+            return text(TeamWorkerReplies.completed(label.equals("CODE") ? CODE : label.equals("TEST") ? TEST : DOCUMENT));
         }
     }
 

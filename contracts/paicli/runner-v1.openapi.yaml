@@ -346,7 +346,9 @@ paths:
           description: 图片归属、用途、租约或有效期不符
   /memory:
     post:
-      summary: 通过已消费save_memory许可写中心正式记忆
+      summary: 按租约读取双作用域记忆，或按已消费许可写入和执行冻结控制命令
+      description: 纯文本问答任务对所有memory动作明确403，Runner须装配无网络空只读记忆视图。普通对话分别以scope=project、global读取并合并，中心从当前lease限定owner及目录；list响应带ownerUserId与directoryContextId，Runner核对后规范化PERSONAL为global。write须已消费save_memory许可；proposeAutomatic只登记来源于本次原始用户文本的待核实引用，不创建正式验证记忆。verify/delete/clear须已消费匹配冻结控制命令；顶层version仅用于task
+        lease，memoryVersion仅用于记忆CAS，scope/id不得改变身份。
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -354,29 +356,280 @@ paths:
         content:
           application/json:
             schema:
-              allOf:
-              - $ref: '#/components/schemas/Binding'
-              - type: object
-                required:
-                - permitToken
-                - fact
-                - scope
-                properties:
-                  fact:
-                    type: string
-                    maxLength: 8192
-                  scope:
-                    type: string
-                    enum:
-                    - global
-                    - project
-                    - PERSONAL
-                    - PROJECT
+              oneOf:
+              - allOf:
+                - $ref: '#/components/schemas/Lease'
+                - type: object
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                      - list
+                    scope:
+                      type: string
+                      enum:
+                      - global
+                      - project
+                      - PERSONAL
+                      - PROJECT
+                  required:
+                  - action
+                  - scope
+              - allOf:
+                - $ref: '#/components/schemas/Binding'
+                - type: object
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                      - write
+                    permitToken:
+                      type: string
+                    fact:
+                      type: string
+                      maxLength: 8192
+                    scope:
+                      type: string
+                      enum:
+                      - global
+                      - project
+                      - PERSONAL
+                      - PROJECT
+                    id:
+                      type: string
+                    allowConflict:
+                      type: boolean
+                  required:
+                  - action
+                  - permitToken
+                  - fact
+                  - scope
+              - allOf:
+                - $ref: '#/components/schemas/Lease'
+                - type: object
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                      - proposeAutomatic
+                    fact:
+                      type: string
+                      maxLength: 8192
+                    originalUserText:
+                      type: string
+                    scope:
+                      type: string
+                      enum:
+                      - global
+                      - project
+                      - PERSONAL
+                      - PROJECT
+                  required:
+                  - action
+                  - fact
+                  - originalUserText
+                  - scope
+              - allOf:
+                - $ref: '#/components/schemas/Binding'
+                - type: object
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                      - verify
+                    permitToken:
+                      type: string
+                    scope:
+                      type: string
+                      enum:
+                      - global
+                      - project
+                      - PERSONAL
+                      - PROJECT
+                    id:
+                      type: string
+                    memoryVersion:
+                      type: integer
+                      format: int64
+                      minimum: 1
+                      description: 记忆资源CAS版本，须等于被冻结控制arguments.version；顶层version始终是任务版本。
+                  required:
+                  - action
+                  - permitToken
+                  - scope
+                  - id
+                  - memoryVersion
+              - allOf:
+                - $ref: '#/components/schemas/Binding'
+                - type: object
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                      - delete
+                    permitToken:
+                      type: string
+                    scope:
+                      type: string
+                      enum:
+                      - global
+                      - project
+                      - PERSONAL
+                      - PROJECT
+                    id:
+                      type: string
+                    memoryVersion:
+                      type: integer
+                      format: int64
+                      minimum: 1
+                      description: 记忆资源CAS版本，须等于被冻结控制arguments.version；顶层version始终是任务版本。
+                  required:
+                  - action
+                  - permitToken
+                  - scope
+                  - id
+                  - memoryVersion
+              - allOf:
+                - $ref: '#/components/schemas/Binding'
+                - type: object
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                      - clear
+                    permitToken:
+                      type: string
+                    scope:
+                      type: string
+                      enum:
+                      - global
+                      - project
+                      - PERSONAL
+                      - PROJECT
+                  required:
+                  - action
+                  - permitToken
+                  - scope
       responses:
         '200':
-          description: 内容与批准参数一致；正式记忆与许可回执按中心事务更新，禁止本地JSON正式写入
+          description: data为对应动作结果；list完整绑定owner/目录，其他结果沿用正式记忆状态。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: object
+                  properties:
+                    entries:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                          content:
+                            type: string
+                          type:
+                            type: string
+                            enum:
+                            - FACT
+                            - CONVERSATION
+                            - SUMMARY
+                            - TOOL_RESULT
+                          timestamp:
+                            type: string
+                            format: date-time
+                          lastVerifiedAt:
+                            type: string
+                            format: date-time
+                          metadata:
+                            type: object
+                            properties:
+                              scope:
+                                type: string
+                                enum:
+                                - global
+                                - project
+                                - PERSONAL
+                                - PROJECT
+                            required:
+                            - scope
+                          ownerUserId:
+                            type: string
+                          directoryContextId:
+                            type: string
+                            nullable: true
+                          tokenCount:
+                            type: integer
+                            minimum: 0
+                          version:
+                            type: integer
+                            format: int64
+                        required:
+                        - id
+                        - content
+                        - type
+                        - timestamp
+                        - lastVerifiedAt
+                        - metadata
+                        - ownerUserId
+                        - directoryContextId
+                  required:
+                  - entries
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                    entry:
+                      type: object
+                    conflicts:
+                      type: array
+                      items:
+                        type: object
+                    scope:
+                      type: string
+                      enum:
+                      - global
+                      - project
+                      - PERSONAL
+                      - PROJECT
+                  required:
+                  - status
+                  not:
+                    required:
+                    - accepted
+                - type: object
+                  properties:
+                    accepted:
+                      type: boolean
+                    status:
+                      type: string
+                  required:
+                  - accepted
+                - type: object
+                  properties:
+                    entry:
+                      type: object
+                  required:
+                  - entry
+                  not:
+                    required:
+                    - status
+                - type: object
+                  properties:
+                    deleted:
+                      type: boolean
+                  required:
+                  - deleted
+                - type: object
+                  properties:
+                    cleared:
+                      type: boolean
+                  required:
+                  - cleared
+        '403':
+          description: 纯文本问答、归属或冻结控制/许可不符，禁止宿主记忆fallback
         '409':
-          description: 内容、范围或已消费许可不符
+          description: 租约、任务版本、记忆memoryVersion或消费许可冲突
   /plans/review:
     post:
       summary: 查询当前计划版本的用户批准、取消或修订决定
@@ -872,6 +1125,48 @@ paths:
             SNAPSHOT_CLEAN_PREVIEW报告完整cache proof；SNAPSHOT_CLEAN只接受同正式预览记录及先行可恢复私有备份的成功结果。
         '409':
           description: 租约/版本无效或尚有未决审批、回执或审查
+  /skill-references/read:
+    post:
+      summary: 使用已消费的技能附件许可读取中心有界附件
+      description: 参数仅取已消费TOOL_CALL冻结的arguments；核对owner、目录、lease、fencing、版本、argsHash、resourceHash、policyVersion、planVersion和rootFingerprint。写入结果在同事务保存至TOOL_CALL，换幂等键也不重复追加；不访问宿主用户技能目录。
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskId, leaseId, fencingToken, version, toolCallId, permitToken, argsHash, resourceHash, policyVersion, planVersion, rootFingerprint]
+              additionalProperties: true
+      responses:
+        '200':
+          description: AjaxResult.data包含taskId/toolCallId/leaseId/fencingToken/version（本次任务许可版本）、name/file/text/fingerprint（操作后资源指纹）。写入额外sha256/size/referenceVersion。Runner验证绑定后更新该Skill指纹，再提交正常receipt；读取仍受offset/limit约束。
+        '403':
+          description: 未消费、用途错误、参数或归属不符
+        '409':
+          description: 技能或附件指纹变化、信任或名称开关失效
+  /skill-references/write:
+    post:
+      summary: 使用已消费的技能附件许可写入中心个人补充
+      description: 参数仅取已消费TOOL_CALL冻结的arguments；核对owner、目录、lease、fencing、版本、argsHash、resourceHash、policyVersion、planVersion和rootFingerprint。写入结果在同事务保存至TOOL_CALL，换幂等键也不重复追加；不访问宿主用户技能目录。
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskId, leaseId, fencingToken, version, toolCallId, permitToken, argsHash, resourceHash, policyVersion, planVersion, rootFingerprint]
+              additionalProperties: true
+      responses:
+        '200':
+          description: AjaxResult.data包含taskId/toolCallId/leaseId/fencingToken/version（本次任务许可版本）、name/file/text/fingerprint（操作后资源指纹）。写入额外sha256/size/referenceVersion。Runner验证绑定后更新该Skill指纹，再提交正常receipt；读取仍受offset/limit约束。
+        '403':
+          description: 未消费、用途错误、参数或归属不符
+        '409':
+          description: 技能或附件指纹变化、信任或名称开关失效
 components:
   securitySchemes:
     runnerToken:
@@ -1250,7 +1545,7 @@ components:
           resourceHash:
             type: string
             pattern: ^[0-9a-f]{64}$
-            description: load_skill为当前生效配置{id,version,sha256}三个字符串字段的canonical JSON摘要；提案、许可查询及消费重新核对名称开关和层级版本。其他工具按对应文件/目录/产物资源摘要绑定。
+            description: load_skill/save_skill_reference优先使用skillsConfigs.resourceFingerprint；无附件时为当前生效配置{id,version,sha256}三个字符串字段的canonical JSON摘要，有附件时增加referencesHash（canonical {references,referenceOverlay}摘要）；提案、许可查询及消费重新核对名称开关和层级版本。其他工具按对应文件/目录/产物资源摘要绑定。
           planVersion:
             type: integer
             format: int64

@@ -887,7 +887,7 @@
         "x-required-permissions": [
           "paicli:session:write"
         ],
-        "description": "同时校验当前若依用户的按钮权限、owner、目录版本及用途边界；ID和客户端参数不能扩大授权。旧工作区/成员仅历史元数据，不参与现行业务判权。",
+        "description": "同时校验当前若依用户的按钮权限、owner、目录版本及用途边界；ID和客户端参数不能扩大授权。旧工作区/成员仅历史元数据，不参与现行业务判权。 /resume仅恢复本人同目录原会话；源和目标不得有含排队/目录准备的未结束任务，托管终端不得跨绑定会话。mcp/skill trust先预览，批准须冻结--hash与--version；简式无人交互不自动批准。",
         "parameters": [
           {
             "name": "id",
@@ -1723,7 +1723,7 @@
         "x-required-permissions": [
           "paicli:connection:manage"
         ],
-        "description": "同时校验当前若依用户的按钮权限、owner、目录版本及用途边界；ID和客户端参数不能扩大授权。旧工作区/成员仅历史元数据，不参与现行业务判权。",
+        "description": "同时校验当前若依用户的按钮权限、owner、目录版本及用途边界；ID和客户端参数不能扩大授权。旧工作区/成员仅历史元数据，不参与现行业务判权。 保存完整SKILL.md时按唯一共用解析源码校验frontmatter/name及全文SHA-256；登记批准不扩展工具权限。更新须If-Match当前配置版本；前端保存原configuredEnabled与参考资料，不用名称禁用投影覆盖层级开关。",
         "parameters": [
           {
             "name": "If-Match",
@@ -1813,6 +1813,24 @@
                   "sha256": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "references": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "maxProperties": 64
+                  },
+                  "referenceOverlay": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "maxProperties": 64
                   },
                   "enabled": {
                     "type": "boolean"

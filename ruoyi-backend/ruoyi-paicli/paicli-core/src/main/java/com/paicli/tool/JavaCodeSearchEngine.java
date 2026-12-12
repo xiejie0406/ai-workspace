@@ -9,10 +9,11 @@ import java.nio.file.PathMatcher;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -42,17 +43,19 @@ final class JavaCodeSearchEngine implements CodeSearchEngine {
             fileNameGlobMatcher = request.projectRoot().getFileSystem().getPathMatcher("glob:" + normalizeFileNameGlob(request.glob()));
         }
 
-        List<GrepMatch> matches = new ArrayList<>();
-        Map<String, Integer> perFileMatches = new HashMap<>();
-        boolean[] headLimited = new boolean[]{false};
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        List<Path> files = new ArrayList<>();
         PathMatcher finalGlobMatcher = globMatcher;
         PathMatcher finalFileNameGlobMatcher = fileNameGlobMatcher;
+        GrepPage page = new GrepPage(request);
         try {
             Files.walkFileTree(request.root(), new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                    checkDeadline(deadline);
                     String name = dir.getFileName() == null ? "" : dir.getFileName().toString();
-                    if (!dir.equals(request.projectRoot()) && excludedDirs.contains(name)) {
+                    if (!dir.equals(request.projectRoot()) && (excludedDirs.contains(name)
+                            || dir.endsWith(Path.of(".claude", "worktrees")))) {
                         return FileVisitResult.SKIP_SUBTREE;
                     }
                     return FileVisitResult.CONTINUE;
@@ -60,16 +63,12 @@ final class JavaCodeSearchEngine implements CodeSearchEngine {
 
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if (matches.size() >= request.maxResults() || !Files.isRegularFile(file)) {
-                        return FileVisitResult.CONTINUE;
+                    checkDeadline(deadline);
+                    if (attrs.isRegularFile() && attrs.size() <= MAX_SEARCH_FILE_BYTES
+                            && (finalGlobMatcher == null || finalGlobMatcher.matches(request.projectRoot().relativize(file))
+                            || finalFileNameGlobMatcher.matches(file.getFileName()))) {
+                        files.add(file);
                     }
-                    Path relative = request.projectRoot().relativize(file);
-                    if (finalGlobMatcher != null
-                            && !finalGlobMatcher.matches(relative)
-                            && !finalFileNameGlobMatcher.matches(file.getFileName())) {
-                        return FileVisitResult.CONTINUE;
-                    }
-                    collectMatches(file, relative, contentPattern, request, matches, perFileMatches, headLimited);
                     return FileVisitResult.CONTINUE;
                 }
 
@@ -78,61 +77,63 @@ final class JavaCodeSearchEngine implements CodeSearchEngine {
                     return FileVisitResult.CONTINUE;
                 }
             });
-        } catch (Exception e) {
-            return new CodeSearchResult("java", matches, false, e.getMessage());
+            files.sort(Comparator.comparing(Path::toString));
+            for (Path file : files) {
+                checkDeadline(deadline);
+                if (page.full()) break;
+                collectMatches(file, contentPattern, request, page, deadline);
+            }
+        } catch (IOException | CancellationException e) {
+            return new CodeSearchResult("java", List.of(), false, e.getMessage());
         }
-
-        boolean partial = matches.size() >= request.maxResults() || headLimited[0];
-        String partialReason = matches.size() >= request.maxResults()
-                ? "已达到 max_results=" + request.maxResults()
-                : headLimited[0] ? "部分文件已达到 head_limit=" + request.headLimit() : "";
-        return new CodeSearchResult("java", matches, partial, partialReason);
+        return page.result("java");
     }
 
-    private void collectMatches(Path file, Path relative, Pattern contentPattern, CodeSearchRequest request,
-                                List<GrepMatch> matches, Map<String, Integer> perFileMatches,
-                                boolean[] headLimited) {
+    private void collectMatches(Path file, Pattern pattern, CodeSearchRequest request, GrepPage page, long deadline) {
         try {
-            if (Files.size(file) > MAX_SEARCH_FILE_BYTES || isLikelyBinary(file)) {
-                return;
+            try (var input = Files.newInputStream(file)) {
+                for (byte b : input.readNBytes(4096)) if (b == 0) return;
             }
             List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-            String fileKey = relative.toString().replace('\\', '/');
-            for (int i = 0; i < lines.size() && matches.size() < request.maxResults(); i++) {
-                int currentFileMatches = perFileMatches.getOrDefault(fileKey, 0);
-                if (currentFileMatches >= request.headLimit()) {
-                    if (contentPattern.matcher(lines.get(i)).find()) {
-                        headLimited[0] = true;
-                        break;
-                    }
-                    continue;
-                }
-                String line = lines.get(i);
-                if (contentPattern.matcher(line).find()) {
-                    int from = Math.max(0, i - request.contextLines());
-                    int to = Math.min(lines.size() - 1, i + request.contextLines());
-                    List<ContextLine> context = new ArrayList<>();
-                    for (int j = from; j <= to; j++) {
-                        context.add(new ContextLine(j + 1, lines.get(j)));
-                    }
-                    matches.add(new GrepMatch(fileKey, i + 1, context));
-                    perFileMatches.put(fileKey, currentFileMatches + 1);
-                }
+            String path = request.projectRoot().relativize(file).toString();
+            int count = 0;
+            for (int i = 0; i < lines.size(); i++) {
+                checkDeadline(deadline);
+                CharSequence line = request.regex() ? new TimedLine(lines.get(i), deadline) : lines.get(i);
+                if (!pattern.matcher(line).find()) continue;
+                count++;
+                if (request.mode().equals("files_with_matches")) break;
+                if (!request.mode().equals("content")) continue;
+                List<ContextLine> context = new ArrayList<>();
+                int from = Math.max(0, i - request.contextLines());
+                int to = Math.min(lines.size() - 1, i + request.contextLines());
+                for (int j = from; j <= to; j++) context.add(new ContextLine(j + 1, lines.get(j)));
+                if (!page.offer(new GrepMatch(path, i + 1, context))) return;
             }
-        } catch (Exception ignored) {
-            // 编码不支持、权限异常或短暂文件变化时跳过该文件，保持搜索路径 fail-soft。
+            if (count > 0 && !request.mode().equals("content")) {
+                page.offer(new GrepMatch(path, 0, List.of(), count));
+            }
+        } catch (IOException ignored) {
+            // 跳过无法解码或在搜索期间已移除的文件。
         }
     }
 
-    private boolean isLikelyBinary(Path file) throws IOException {
-        byte[] bytes = Files.readAllBytes(file);
-        int sample = Math.min(bytes.length, 4096);
-        for (int i = 0; i < sample; i++) {
-            if (bytes[i] == 0) {
-                return true;
-            }
+    private static void checkDeadline(long deadline) {
+        if (Thread.currentThread().isInterrupted()) throw new CancellationException("搜索已取消");
+        if (System.nanoTime() - deadline >= 0) throw new CancellationException("Java 搜索超时 8 秒");
+    }
+
+    // 正则引擎可能长时间回溯同一行，在读取字符时也检查取消和超时。
+    private record TimedLine(String text, long deadline) implements CharSequence {
+        public int length() { return text.length(); }
+        public char charAt(int index) {
+            checkDeadline(deadline);
+            return text.charAt(index);
         }
-        return false;
+        public CharSequence subSequence(int start, int end) {
+            return new TimedLine(text.substring(start, end), deadline);
+        }
+        public String toString() { return text; }
     }
 
     private static String normalizeGlob(String pattern) {

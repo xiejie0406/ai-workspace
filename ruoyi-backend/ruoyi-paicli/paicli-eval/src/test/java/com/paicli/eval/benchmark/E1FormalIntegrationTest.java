@@ -97,7 +97,7 @@ class E1FormalIntegrationTest {
             String id = JSON.readTree(evidence.toFile()).path("caseId").asText(); assertNotEquals("E1", id);
             return FormalBatchRunnerTest.verification(ready.plan().requireCase(id), 100, false, 0);
         }, Clock.systemUTC());
-        assertEquals(9, dispatched.get()); assertEquals(252, report.summary().attemptedEpisodes());
+        assertEquals(9, dispatched.get(), () -> report.summary().episodes().get(report.summary().episodes().size() - 1).outcome().toString()); assertEquals(252, report.summary().attemptedEpisodes());
         assertTrue(report.summary().completeValidCoverage()); assertFalse(report.summary().publishable()); assertNull(report.summary().formalScores());
         for (var episode : report.summary().episodes()) if (episode.key().caseId().equals("E1")) {
             assertEquals(0, assertInstanceOf(FormalEpisodeOutcome.Scored.class, episode.outcome()).score());

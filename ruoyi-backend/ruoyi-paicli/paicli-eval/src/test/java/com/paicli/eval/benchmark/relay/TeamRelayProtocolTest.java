@@ -3,6 +3,7 @@ package com.paicli.eval.benchmark.relay;
 import com.paicli.agent.AgentRole;
 import com.paicli.agent.TeamExecutionObserver;
 import com.paicli.llm.LlmClient;
+import com.paicli.prompt.TurnReminder;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -92,7 +93,7 @@ class TeamRelayProtocolTest {
 
             serving = harness.pool.submit(provider::serveNext);
             LlmClient.ChatResponse response = worker.chat(
-                    List.of(LlmClient.Message.system("sys"), LlmClient.Message.user(USER_TEXT)),
+                    List.of(LlmClient.Message.system("sys"), taskMessage()),
                     List.of(new LlmClient.Tool("read_file", "read",
                             new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("type", "object"))),
                     LlmClient.StreamListener.NO_OP);
@@ -132,7 +133,7 @@ class TeamRelayProtocolTest {
             connecting.get();
 
             IOException error = assertThrows(IOException.class, () -> worker.chat(
-                    List.of(LlmClient.Message.system("sys"), LlmClient.Message.user(USER_TEXT)),
+                    List.of(LlmClient.Message.system("sys"), taskMessage()),
                     List.of(), LlmClient.StreamListener.NO_OP));
             assertTrue(error.getMessage().contains("no acknowledged text-only activation"),
                     "unexpected error: " + error.getMessage());
@@ -165,13 +166,13 @@ class TeamRelayProtocolTest {
                     identity, 3, 1, TextFingerprint.of(USER_TEXT), 0)));
 
             Future<BenchmarkProviderRelay.ServeResult> first = harness.pool.submit(provider::serveNext);
-            worker.chat(List.of(LlmClient.Message.system("sys"), LlmClient.Message.user(USER_TEXT)),
+            worker.chat(List.of(LlmClient.Message.system("sys"), taskMessage()),
                     List.of(), LlmClient.StreamListener.NO_OP);
             assertEquals(BenchmarkProviderRelay.ServeResult.CHAT_SERVED, first.get());
 
             Future<BenchmarkProviderRelay.ServeResult> second = harness.pool.submit(provider::serveNext);
             IOException denied = assertThrows(IOException.class, () -> worker.chat(
-                    List.of(LlmClient.Message.system("sys"), LlmClient.Message.user(USER_TEXT)),
+                    List.of(LlmClient.Message.system("sys"), taskMessage()),
                     List.of(), LlmClient.StreamListener.NO_OP));
             assertEquals(BenchmarkProviderRelay.ServeResult.CHAT_SERVED, second.get());
             assertTrue(denied.getMessage().contains("EPISODE_BUDGET_EXHAUSTED"),
@@ -212,7 +213,7 @@ class TeamRelayProtocolTest {
 
             // Normal request consumes the whole episode budget.
             Future<BenchmarkProviderRelay.ServeResult> first = harness.pool.submit(provider::serveNext);
-            worker.chat(List.of(LlmClient.Message.system("sys"), LlmClient.Message.user(USER_TEXT)),
+            worker.chat(List.of(LlmClient.Message.system("sys"), taskMessage()),
                     List.of(), LlmClient.StreamListener.NO_OP);
             assertEquals(BenchmarkProviderRelay.ServeResult.CHAT_SERVED, first.get());
 
@@ -220,7 +221,7 @@ class TeamRelayProtocolTest {
             serveEvent(harness, provider, () -> worker.observeTeam(new TeamExecutionObserver.BudgetFinalization(
                     identity, 4, 1, "TOKEN_BUDGET_EXCEEDED")));
             Future<BenchmarkProviderRelay.ServeResult> closing = harness.pool.submit(provider::serveNext);
-            worker.chat(List.of(LlmClient.Message.system("sys"), LlmClient.Message.user(USER_TEXT)),
+            worker.chat(List.of(LlmClient.Message.system("sys"), taskMessage()),
                     List.of(), LlmClient.StreamListener.NO_OP);
             assertEquals(BenchmarkProviderRelay.ServeResult.CHAT_SERVED, closing.get());
             assertEquals(2, delegate.calls.get(), "the closing call reaches the provider");
@@ -228,7 +229,7 @@ class TeamRelayProtocolTest {
             // A second closing-style call is denied: emptiness alone is never a permit.
             Future<BenchmarkProviderRelay.ServeResult> second = harness.pool.submit(provider::serveNext);
             IOException denied = assertThrows(IOException.class, () -> worker.chat(
-                    List.of(LlmClient.Message.system("sys"), LlmClient.Message.user(USER_TEXT)),
+                    List.of(LlmClient.Message.system("sys"), taskMessage()),
                     List.of(), LlmClient.StreamListener.NO_OP));
             assertEquals(BenchmarkProviderRelay.ServeResult.CHAT_SERVED, second.get());
             assertTrue(denied.getMessage().contains("EPISODE_BUDGET_EXHAUSTED"));
@@ -274,6 +275,27 @@ class TeamRelayProtocolTest {
     private static TeamExecutionObserver.ActivationIdentity identity(String runId) {
         return new TeamExecutionObserver.ActivationIdentity(runId, "step_1", 1, AgentRole.WORKER,
                 UUID.randomUUID().toString(), UUID.randomUUID().toString(), 0);
+    }
+
+    @Test
+    void teamAuditRejectsClockDriftEvenWithTheExactTaskText() throws Exception {
+        String runId = UUID.randomUUID().toString();
+        var identity = identity(runId);
+        var audit = new TeamRequestAudit(GOAL);
+        audit.accept(new TeamExecutionObserver.RunStarted(runId, 1,
+                TextFingerprint.of(GOAL), TextFingerprint.of(GOAL), true, 1, 2));
+        audit.accept(new TeamExecutionObserver.ActivationEntered(identity, 2, Thread.currentThread().getId(), 2));
+        audit.accept(new TeamExecutionObserver.ActivationInputPrepared(identity, 3, 1, TextFingerprint.of(USER_TEXT), 0));
+        var error = assertThrows(TeamRequestAudit.Failure.class, () -> audit.begin("team:" + identity.activationId(),
+                List.of(LlmClient.Message.system("sys"), taskMessage()), List.of(),
+                new TurnReminder("2026-09-08", "UTC", "")));
+        assertTrue(error.getMessage().contains("turn reminder differs"));
+        assertTrue(audit.failed());
+    }
+
+    private static LlmClient.Message taskMessage() {
+        return new LlmClient.Message("user", USER_TEXT, null, null, null, null, null,
+                new TurnReminder("2026-09-07", "UTC", ""));
     }
 
     private static BenchmarkRelayProtocol.SessionStart start(FakeDelegate delegate, long deadlineMillis) {

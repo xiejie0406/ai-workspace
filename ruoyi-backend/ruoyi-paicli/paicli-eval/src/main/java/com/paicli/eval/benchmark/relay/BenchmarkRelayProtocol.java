@@ -5,6 +5,8 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.paicli.prompt.TurnReminder;
 import com.paicli.tool.CommandExecutionObserver;
 
 import java.io.IOException;
@@ -23,7 +25,7 @@ import java.util.regex.Pattern;
  * Those values must remain on the coordinator side of the isolation boundary.
  */
 public final class BenchmarkRelayProtocol {
-    public static final int VERSION = 12;
+    public static final int VERSION = 13;
     public static final int MAX_MCP_SERVERS = 8;
     public static final int MAX_TEXT_CHARS = 1_048_576;
     public static final int MAX_RESULT_CHARS = 4 * 1_048_576;
@@ -75,6 +77,8 @@ public final class BenchmarkRelayProtocol {
         TEAM_EVENT_ACK,
         F3_TOOL_RESULT,
         F3_TOOL_RESULT_ACK,
+        CONTEXT_EVENT,
+        CONTEXT_EVENT_ACK,
         WORKER_COMPLETE,
         WORKER_FAILURE,
         SESSION_CANCEL
@@ -88,9 +92,9 @@ public final class BenchmarkRelayProtocol {
     public enum AgentMode { REACT, PLAN, TEAM }
 
     /** Closed workflow, not a Candidate-controlled number of turns or arbitrary host callbacks. */
-    public enum InteractionMode { SINGLE_TURN, TWO_TURN_APPROVAL }
+    public enum InteractionMode { SINGLE_TURN, TWO_TURN_APPROVAL, NINE_TURN_CONTINUATION }
 
-    public enum ToolProfile { REASONING_ONLY, READ_ONLY, CODE_RAG, FILE_ONLY, LOCAL_COMMAND, MOCK_MCP, MOCK_WEB, MOCK_MCP_FILE_ONLY }
+    public enum ToolProfile { REASONING_ONLY, READ_ONLY, CODE_RAG, FILE_ONLY, LOCAL_COMMAND, MOCK_MCP, MOCK_WEB, MOCK_MCP_FILE_ONLY, MOCK_BROWSER }
     public enum WebOperation { SEARCH, CHECK_URL, FETCH }
 
     public enum EndpointRole { COORDINATOR, WORKER }
@@ -113,7 +117,7 @@ public final class BenchmarkRelayProtocol {
             ChatComplete, ChatFailure, McpRequest, McpComplete, TurnComplete, TurnContinue,
             ApprovalRequest, ApprovalComplete, WebRequest, WebComplete, PlanEvent, PlanEventAck,
             TeamEvent, TeamEventAck,
-            F3ToolResult, F3ToolResultAck,
+            F3ToolResult, F3ToolResultAck, ContextEvent, ContextEventAck,
             WorkerComplete, WorkerFailure, SessionCancel {
         Header header();
 
@@ -177,7 +181,13 @@ public final class BenchmarkRelayProtocol {
             if (toolProfile == ToolProfile.MOCK_MCP_FILE_ONLY && (mode != AgentMode.REACT
                     || interactionMode != InteractionMode.SINGLE_TURN || !mockServers.equals(List.of("support"))))
                 throw new IllegalArgumentException("F3 requires single-turn ReAct and support MCP");
-            if ((toolProfile == ToolProfile.MOCK_MCP || toolProfile == ToolProfile.MOCK_MCP_FILE_ONLY) != !mockServers.isEmpty()
+            if (interactionMode == InteractionMode.NINE_TURN_CONTINUATION
+                    && (mode != AgentMode.REACT || toolProfile != ToolProfile.FILE_ONLY || !mockServers.isEmpty()))
+                throw new IllegalArgumentException("continuation requires ReAct and FILE_ONLY");
+            if (toolProfile == ToolProfile.MOCK_BROWSER && (mode != AgentMode.REACT
+                    || interactionMode != InteractionMode.SINGLE_TURN || !mockServers.equals(List.of("browser"))))
+                throw new IllegalArgumentException("browser requires its isolated host server");
+            if ((toolProfile == ToolProfile.MOCK_MCP || toolProfile == ToolProfile.MOCK_MCP_FILE_ONLY || toolProfile == ToolProfile.MOCK_BROWSER) != !mockServers.isEmpty()
                     || mockServers.size() > MAX_MCP_SERVERS
                     || new java.util.HashSet<>(mockServers).size() != mockServers.size())
                 throw new IllegalArgumentException("invalid frozen MCP server set");
@@ -227,17 +237,18 @@ public final class BenchmarkRelayProtocol {
                                List<WireToolExecution> toolExecutions) implements Frame {
         public TurnComplete {
             validateHeader(header, Direction.WORKER_TO_COORDINATOR, FrameType.TURN_COMPLETE, true, true);
-            if (turn != 1) throw new IllegalArgumentException("only turn one has a continuation");
+            if (turn < 1 || turn > 8) throw new IllegalArgumentException("invalid completed turn");
             answer = nullableText(answer, MAX_RESULT_CHARS, "answer");
             toolExecutions = executionCopy(toolExecutions);
         }
         @Override public String toString() { return "TurnComplete[header=" + header + ", turn=" + turn + ", evidence=<redacted>]"; }
     }
 
-    public record TurnContinue(Header header, int turn, String userMessage) implements Frame {
+    public record TurnContinue(Header header, int turn, String userMessage, boolean compactBeforeTurn) implements Frame {
+        public TurnContinue(Header header, int turn, String userMessage) { this(header, turn, userMessage, false); }
         public TurnContinue {
             validateHeader(header, Direction.COORDINATOR_TO_WORKER, FrameType.TURN_CONTINUE, true, false);
-            if (turn != 2) throw new IllegalArgumentException("only turn two can be continued");
+            if (turn < 2 || turn > 9 || compactBeforeTurn && turn != 9) throw new IllegalArgumentException("invalid next turn");
             requireText(userMessage, MAX_TEXT_CHARS, "userMessage");
         }
         @Override public String toString() { return "TurnContinue[header=" + header + ", turn=" + turn + ", userMessage=<redacted>]"; }
@@ -430,7 +441,19 @@ public final class BenchmarkRelayProtocol {
 
     public record WireMessage(String role, String content, String reasoningContent,
                               List<WireToolCall> toolCalls, String toolCallId,
-                              List<WireContentPart> contentParts) {
+                              List<WireContentPart> contentParts,
+                              @JsonInclude(JsonInclude.Include.NON_EMPTY) List<JsonNode> responseItems,
+                              @JsonInclude(JsonInclude.Include.NON_NULL) TurnReminder turnReminder) {
+        public WireMessage(String role, String content, String reasoningContent,
+                           List<WireToolCall> toolCalls, String toolCallId, List<WireContentPart> contentParts) {
+            this(role, content, reasoningContent, toolCalls, toolCallId, contentParts, null, null);
+        }
+
+        public WireMessage(String role, String content, String reasoningContent,
+                           List<WireToolCall> toolCalls, String toolCallId, List<WireContentPart> contentParts, TurnReminder reminder) {
+            this(role, content, reasoningContent, toolCalls, toolCallId, contentParts, null, reminder);
+        }
+
         public WireMessage(String role, String content, String reasoningContent,
                            List<WireToolCall> toolCalls, String toolCallId) {
             this(role, content, reasoningContent, toolCalls, toolCallId, List.of());
@@ -447,10 +470,19 @@ public final class BenchmarkRelayProtocol {
             toolCalls = boundedCopy(toolCalls, MAX_TOOL_CALLS, "message.toolCalls");
             toolCallId = nullableOptionalText(toolCallId, 128, "message.toolCallId");
             contentParts = boundedCopy(contentParts, MAX_CONTENT_PARTS, "message.contentParts");
+            responseItems = boundedCopy(responseItems, MAX_CONTENT_PARTS, "message.responseItems").stream().map(item -> {
+                if (!item.isObject() || item.toString().length() > MAX_TEXT_CHARS) throw new IllegalArgumentException("invalid response item");
+                return (JsonNode)item.deepCopy();
+            }).toList();
+            if (turnReminder != null && (!"user".equals(role) || turnReminder.memory().length() > MAX_TEXT_CHARS)) {
+                throw new IllegalArgumentException("invalid message.turnReminder");
+            }
             if ("tool".equals(role) && (toolCallId == null || toolCallId.isBlank())) {
                 throw new IllegalArgumentException("tool message requires toolCallId");
             }
         }
+
+        @Override public List<JsonNode> responseItems() { return responseItems.stream().map(item -> (JsonNode)item.deepCopy()).toList(); }
 
         @Override
         public String toString() {
@@ -581,7 +613,15 @@ public final class BenchmarkRelayProtocol {
 
     public record WireChatResponse(String role, String content, String reasoningContent,
                                    List<WireToolCall> toolCalls, int inputTokens, int outputTokens,
-                                   int cachedInputTokens, String resolvedModel, boolean usagePresent) {
+                                   int cachedInputTokens, String resolvedModel, boolean usagePresent,
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<JsonNode> responseItems) {
+        public WireChatResponse(String role, String content, String reasoningContent,
+                                List<WireToolCall> toolCalls, int inputTokens, int outputTokens,
+                                int cachedInputTokens, String resolvedModel, boolean usagePresent) {
+            this(role, content, reasoningContent, toolCalls, inputTokens, outputTokens,
+                    cachedInputTokens, resolvedModel, usagePresent, null);
+        }
+
         public WireChatResponse {
             requireText(role, 32, "response.role");
             role = role.toLowerCase(Locale.ROOT);
@@ -591,6 +631,11 @@ public final class BenchmarkRelayProtocol {
             content = nullableText(content, MAX_TEXT_CHARS, "response.content");
             reasoningContent = nullableOptionalText(reasoningContent, MAX_TEXT_CHARS, "response.reasoningContent");
             toolCalls = boundedCopy(toolCalls, MAX_TOOL_CALLS, "response.toolCalls");
+            responseItems = boundedCopy(responseItems, MAX_CONTENT_PARTS, "response.responseItems").stream().map(item -> {
+                if (!item.isObject() || item.toString().length() > MAX_TEXT_CHARS)
+                    throw new IllegalArgumentException("invalid response item");
+                return (JsonNode)item.deepCopy();
+            }).toList();
             if (inputTokens < 0 || outputTokens < 0 || cachedInputTokens < 0) {
                 throw new IllegalArgumentException("token counts must be non-negative");
             }
@@ -803,6 +848,30 @@ public final class BenchmarkRelayProtocol {
         }
     }
 
+    /** Native observation channel, unavailable to model tools. Bounded and acknowledged. */
+    public record ContextEvent(Header header, int turn, String kind, JsonNode data) implements Frame {
+        public ContextEvent {
+            validateHeader(header, Direction.WORKER_TO_COORDINATOR, FrameType.CONTEXT_EVENT, true, true);
+            if (turn < 1 || turn > 9 || !List.of("TOOL_RESULT", "PRE_COMPACTION", "POST_COMPACTION").contains(kind)
+                    || data == null || !data.isObject() || data.toString().length() > MAX_RESULT_CHARS)
+                throw new IllegalArgumentException("invalid native context observation");
+            if (!kind.equals("TOOL_RESULT")) {
+                var fields = new java.util.HashSet<String>(); data.fieldNames().forEachRemaining(fields::add);
+                if (!fields.equals(java.util.Set.of("view", "ledger")) || !data.path("view").isArray() || !data.path("ledger").isTextual())
+                    throw new IllegalArgumentException("invalid compaction observation");
+            }
+            data = data.deepCopy();
+        }
+        @Override public JsonNode data() { return data.deepCopy(); }
+        @Override public String toString() { return "ContextEvent[turn=" + turn + ", kind=" + kind + ", data=<redacted>]"; }
+    }
+    public record ContextEventAck(Header header) implements Frame {
+        public ContextEventAck {
+            validateHeader(header, Direction.COORDINATOR_TO_WORKER, FrameType.CONTEXT_EVENT_ACK, true, false);
+            if (header.eventSequence() != 1) throw new IllegalArgumentException("context acknowledgement sequence");
+        }
+    }
+
     private record WireEnvelope(int protocolVersion, Direction direction, FrameType type,
                                 String callId, long eventSequence, JsonNode payload) {
     }
@@ -871,6 +940,16 @@ public final class BenchmarkRelayProtocol {
         }
         Frame frame;
         try {
+            if (envelope.type() == FrameType.CONTEXT_EVENT || envelope.type() == FrameType.CONTEXT_EVENT_ACK
+                    || envelope.type() == FrameType.TURN_CONTINUE) {
+                JsonNode payload = envelope.payload();
+                requireKeys(payload, envelope.type() == FrameType.CONTEXT_EVENT ? java.util.Set.of("header", "turn", "kind", "data")
+                        : envelope.type() == FrameType.CONTEXT_EVENT_ACK ? java.util.Set.of("header")
+                        : java.util.Set.of("header", "turn", "userMessage", "compactBeforeTurn"));
+                if (envelope.type() != FrameType.CONTEXT_EVENT_ACK) requireNode(payload.path("turn").isIntegralNumber() && payload.path("turn").canConvertToInt());
+                if (envelope.type() == FrameType.CONTEXT_EVENT) requireNode(payload.path("kind").isTextual() && payload.path("data").isObject());
+                if (envelope.type() == FrameType.TURN_CONTINUE) requireNode(payload.path("userMessage").isTextual() && payload.path("compactBeforeTurn").isBoolean());
+            }
             if (envelope.type() == FrameType.F3_TOOL_RESULT || envelope.type() == FrameType.F3_TOOL_RESULT_ACK)
                 validateF3Payload(envelope.payload(), envelope.type() == FrameType.F3_TOOL_RESULT);
             if (envelope.type() == FrameType.SESSION_START && ("MOCK_MCP_FILE_ONLY".equals(envelope.payload().path("toolProfile").asText())
@@ -917,6 +996,8 @@ public final class BenchmarkRelayProtocol {
                 case TEAM_EVENT_ACK -> MAPPER.treeToValue(envelope.payload(), TeamEventAck.class);
                 case F3_TOOL_RESULT -> MAPPER.treeToValue(envelope.payload(), F3ToolResult.class);
                 case F3_TOOL_RESULT_ACK -> MAPPER.treeToValue(envelope.payload(), F3ToolResultAck.class);
+                case CONTEXT_EVENT -> MAPPER.treeToValue(envelope.payload(), ContextEvent.class);
+                case CONTEXT_EVENT_ACK -> MAPPER.treeToValue(envelope.payload(), ContextEventAck.class);
                 case WORKER_COMPLETE -> MAPPER.treeToValue(envelope.payload(), WorkerComplete.class);
                 case WORKER_FAILURE -> MAPPER.treeToValue(envelope.payload(), WorkerFailure.class);
                 case SESSION_CANCEL -> MAPPER.treeToValue(envelope.payload(), SessionCancel.class);
@@ -1091,23 +1172,37 @@ public final class BenchmarkRelayProtocol {
                 }
                 case STREAM_DELTA -> acceptCallEvent(frame, false);
                 case CHAT_COMPLETE, CHAT_FAILURE -> acceptCallEvent(frame, true);
+                case CONTEXT_EVENT -> {
+                    requireState(State.READY, frame);
+                    if (interactionMode != InteractionMode.NINE_TURN_CONTINUATION || ((ContextEvent) frame).turn() != turn
+                            || interactionIds.size() >= MAX_TOOL_EXECUTIONS || !interactionIds.add(frame.callId())) throw invalidOrder(frame);
+                    activeCallId = frame.callId(); state = State.CONTEXT_ACTIVE;
+                }
+                case CONTEXT_EVENT_ACK -> {
+                    requireState(State.CONTEXT_ACTIVE, frame);
+                    if (!frame.callId().equals(activeCallId) || frame.eventSequence() != 1) throw invalidOrder(frame);
+                    activeCallId = null; state = State.READY;
+                }
                 case TURN_COMPLETE -> {
                     requireState(State.READY, frame);
                     requireInteraction(frame);
-                    if (turn != 1 || !interactionIds.add(frame.callId())) throw invalidOrder(frame);
+                    if (((TurnComplete) frame).turn() != turn || turn >= (interactionMode == InteractionMode.NINE_TURN_CONTINUATION ? 9 : 2)
+                            || !interactionIds.add(frame.callId())) throw invalidOrder(frame);
                     activeCallId = frame.callId();
                     state = State.TURN_ACTIVE;
                 }
                 case TURN_CONTINUE -> {
                     requireState(State.TURN_ACTIVE, frame);
                     if (!frame.callId().equals(activeCallId) || frame.eventSequence() != 1) throw invalidOrder(frame);
-                    turn = 2;
+                    TurnContinue next = (TurnContinue) frame;
+                    if (next.turn() != turn + 1 || next.compactBeforeTurn() && interactionMode != InteractionMode.NINE_TURN_CONTINUATION) throw invalidOrder(frame);
+                    turn = next.turn();
                     activeCallId = null;
                     state = State.READY;
                 }
                 case APPROVAL_REQUEST -> {
                     requireState(State.READY, frame);
-                    requireInteraction(frame);
+                    if (interactionMode != InteractionMode.TWO_TURN_APPROVAL) throw invalidOrder(frame);
                     ApprovalRequest request = (ApprovalRequest) frame;
                     if (request.turn() != turn || !mockServers.stream().anyMatch(s -> request.toolName().startsWith("mcp__" + s + "__"))
                             || interactionIds.size() >= MAX_TOOL_EXECUTIONS || !interactionIds.add(frame.callId())) throw invalidOrder(frame);
@@ -1126,7 +1221,7 @@ public final class BenchmarkRelayProtocol {
                 }
                 case WORKER_COMPLETE -> {
                     requireState(State.READY, frame);
-                    if (interactionMode == InteractionMode.TWO_TURN_APPROVAL && turn != 2) throw invalidOrder(frame);
+                    if (interactionMode != InteractionMode.SINGLE_TURN && turn != (interactionMode == InteractionMode.NINE_TURN_CONTINUATION ? 9 : 2)) throw invalidOrder(frame);
                     WorkerComplete complete = (WorkerComplete) frame;
                     if (profile != ToolProfile.LOCAL_COMMAND && (!complete.commandObservations().isEmpty()
                             || complete.commandObservationFailures() != 0))
@@ -1152,7 +1247,7 @@ public final class BenchmarkRelayProtocol {
         }
 
         private void requireInteraction(Frame frame) {
-            if (interactionMode != InteractionMode.TWO_TURN_APPROVAL) throw invalidOrder(frame);
+            if (interactionMode == InteractionMode.SINGLE_TURN) throw invalidOrder(frame);
         }
 
         private void acceptCallEvent(Frame frame, boolean terminal) {
@@ -1178,7 +1273,7 @@ public final class BenchmarkRelayProtocol {
             return new IllegalStateException("out-of-order relay frame " + frame.type() + " in state " + state);
         }
 
-        private enum State { NEW, STARTED, READY, CHAT_ACTIVE, MCP_ACTIVE, WEB_ACTIVE, TURN_ACTIVE, APPROVAL_ACTIVE, PLAN_EVENT_ACTIVE, TEAM_EVENT_ACTIVE, F3_RESULT_ACTIVE, TERMINAL }
+        private enum State { NEW, STARTED, READY, CHAT_ACTIVE, MCP_ACTIVE, WEB_ACTIVE, TURN_ACTIVE, APPROVAL_ACTIVE, PLAN_EVENT_ACTIVE, TEAM_EVENT_ACTIVE, F3_RESULT_ACTIVE, CONTEXT_ACTIVE, TERMINAL }
     }
 
     private static List<WireToolExecution> executionCopy(List<WireToolExecution> executions) {

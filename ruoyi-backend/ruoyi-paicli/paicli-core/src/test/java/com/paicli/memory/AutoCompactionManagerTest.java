@@ -102,6 +102,49 @@ class AutoCompactionManagerTest {
         }
     }
 
+    @Test
+    void explicitCentralPolicyIgnoresHostConfigurationAndDisablesEveryAutomaticStage() {
+        String old = System.getProperty(AutoCompactionManager.SESSION_MEMORY_PROPERTY);
+        String oldClear = System.getProperty(ToolResultClearer.ENABLED_PROPERTY);
+        AtomicInteger calls = new AtomicInteger();
+        LlmClient client = new LlmClient() {
+            public ChatResponse chat(List<Message> messages, List<Tool> tools) { calls.incrementAndGet(); return new ChatResponse("assistant", "summary", null, 1, 1); }
+            public ChatResponse chat(List<Message> messages, List<Tool> tools, StreamListener listener) { return chat(messages, tools); }
+            public String getModelName() { return "fixture"; }
+            public String getProviderName() { return "fixture"; }
+        };
+        try {
+            System.setProperty(AutoCompactionManager.SESSION_MEMORY_PROPERTY, "true");
+            System.setProperty(ToolResultClearer.ENABLED_PROPERTY, "false");
+            AutoCompactionManager off = new AutoCompactionManager(client, new AutoCompactionManager.Policy(false, false));
+            List<LlmClient.Message> history = ToolResultClearerTest.historyWithToolRounds(10, "read_file");
+            List<LlmClient.Message> before = List.copyOf(history);
+            assertEquals(AutoCompactionManager.Strategy.NONE, off.compactIfNeeded(history, 1).strategy());
+            assertEquals(before, history);
+            assertEquals(0, calls.get());
+            assertFalse(off.isAutomaticEnabled());
+            assertFalse(off.isSessionMemoryEnabled());
+            assertEquals(0, off.toolResultClearTriggerTokens(10_000));
+            AutoCompactionManager on = new AutoCompactionManager(client, new AutoCompactionManager.Policy(true, true));
+            assertTrue(on.isAutomaticEnabled());
+            assertTrue(on.isSessionMemoryEnabled());
+            assertTrue(on.toolResultClearingConfig().enabled());
+            // 自动禁用不能吞掉用户显式 /compact；仍会调用稳定摘要模型。
+            List<LlmClient.Message> manualHistory = new ArrayList<>();
+            manualHistory.add(LlmClient.Message.system("rules"));
+            for (int round = 0; round < 5; round++) {
+                manualHistory.add(LlmClient.Message.user("question ".repeat(100)));
+                manualHistory.add(LlmClient.Message.assistant("answer ".repeat(100)));
+            }
+            off.compactNow(manualHistory);
+            assertTrue(calls.get() > 0);
+
+        } finally {
+            if (old == null) System.clearProperty(AutoCompactionManager.SESSION_MEMORY_PROPERTY); else System.setProperty(AutoCompactionManager.SESSION_MEMORY_PROPERTY, old);
+            if (oldClear == null) System.clearProperty(ToolResultClearer.ENABLED_PROPERTY); else System.setProperty(ToolResultClearer.ENABLED_PROPERTY, oldClear);
+        }
+    }
+
     private static List<LlmClient.Message> largeHistory() {
         List<LlmClient.Message> history = new ArrayList<>();
         history.add(LlmClient.Message.system("system"));

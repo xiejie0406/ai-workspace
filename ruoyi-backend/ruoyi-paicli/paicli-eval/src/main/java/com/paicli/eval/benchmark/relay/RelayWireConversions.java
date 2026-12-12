@@ -8,11 +8,11 @@ import java.util.Locale;
 import java.util.Objects;
 
 /** Strict, lossless conversion at the provider-relay isolation boundary. */
-final class RelayWireConversions {
+public final class RelayWireConversions {
     private RelayWireConversions() {
     }
 
-    static List<BenchmarkRelayProtocol.WireMessage> toWireMessages(List<LlmClient.Message> messages) {
+    public static List<BenchmarkRelayProtocol.WireMessage> toWireMessages(List<LlmClient.Message> messages) {
         if (messages == null || messages.isEmpty()) {
             throw new IllegalArgumentException("messages must not be empty");
         }
@@ -26,12 +26,12 @@ final class RelayWireConversions {
             result.add(new BenchmarkRelayProtocol.WireMessage(
                     message.role(), message.content(), message.reasoningContent(),
                     toWireToolCalls(message.toolCalls()), message.toolCallId(),
-                    toWireContentParts(message.contentParts())));
+                    toWireContentParts(message.contentParts()), message.responseItems(), message.turnReminder()));
         }
         return List.copyOf(result);
     }
 
-    static List<LlmClient.Message> fromWireMessages(List<BenchmarkRelayProtocol.WireMessage> messages) {
+    public static List<LlmClient.Message> fromWireMessages(List<BenchmarkRelayProtocol.WireMessage> messages) {
         if (messages == null || messages.isEmpty()) {
             throw new IllegalArgumentException("messages must not be empty");
         }
@@ -42,12 +42,12 @@ final class RelayWireConversions {
             result.add(new LlmClient.Message(
                     message.role(), message.content(), message.reasoningContent(),
                     fromWireToolCalls(message.toolCalls()), message.toolCallId(),
-                    fromWireContentParts(message.contentParts())));
+                    fromWireContentParts(message.contentParts()), message.responseItems().isEmpty() ? null : message.responseItems(), message.turnReminder()));
         }
         return List.copyOf(result);
     }
 
-    static List<BenchmarkRelayProtocol.WireTool> toWireTools(List<LlmClient.Tool> tools) {
+    public static List<BenchmarkRelayProtocol.WireTool> toWireTools(List<LlmClient.Tool> tools) {
         List<LlmClient.Tool> source = tools == null ? List.of() : List.copyOf(tools);
         if (source.size() > BenchmarkRelayProtocol.MAX_TOOLS) {
             throw new IllegalArgumentException("tools exceeds relay limit");
@@ -61,7 +61,7 @@ final class RelayWireConversions {
         return List.copyOf(result);
     }
 
-    static List<LlmClient.Tool> fromWireTools(List<BenchmarkRelayProtocol.WireTool> tools) {
+    public static List<LlmClient.Tool> fromWireTools(List<BenchmarkRelayProtocol.WireTool> tools) {
         List<BenchmarkRelayProtocol.WireTool> source = tools == null ? List.of() : List.copyOf(tools);
         List<LlmClient.Tool> result = new ArrayList<>(source.size());
         for (BenchmarkRelayProtocol.WireTool tool : source) {
@@ -79,10 +79,10 @@ final class RelayWireConversions {
         return new BenchmarkRelayProtocol.WireChatResponse(
                 response.role(), response.content(), response.reasoningContent(),
                 toWireToolCalls(response.toolCalls()), response.inputTokens(), response.outputTokens(),
-                response.cachedInputTokens(), response.resolvedModel(), response.usagePresent());
+                response.cachedInputTokens(), response.resolvedModel(), response.usagePresent(), response.responseItems());
     }
 
-    static LlmClient.ChatResponse fromWireResponse(BenchmarkRelayProtocol.WireChatResponse response) {
+    public static LlmClient.ChatResponse fromWireResponse(BenchmarkRelayProtocol.WireChatResponse response) {
         Objects.requireNonNull(response, "wire response");
         if (!"assistant".equals(normalizeRole(response.role()))) {
             throw new IllegalArgumentException("chat response role must be assistant");
@@ -90,7 +90,8 @@ final class RelayWireConversions {
         return new LlmClient.ChatResponse(
                 response.role(), response.content(), response.reasoningContent(),
                 fromWireToolCalls(response.toolCalls()), response.inputTokens(), response.outputTokens(),
-                response.cachedInputTokens(), response.resolvedModel(), response.usagePresent());
+                response.cachedInputTokens(), response.resolvedModel(), response.usagePresent(),
+                response.responseItems().isEmpty() ? null : response.responseItems());
     }
 
     static BenchmarkRelayProtocol.Capabilities capabilitiesOf(LlmClient client) {

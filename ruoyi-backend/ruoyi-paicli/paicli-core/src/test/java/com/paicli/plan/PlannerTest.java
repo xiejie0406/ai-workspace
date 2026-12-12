@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlannerTest {
@@ -29,6 +32,27 @@ class PlannerTest {
         assertEquals(1, client.calls, "一步就能完成的目标也由模型规划，不在调用前按关键词短路");
         assertEquals(List.of("task_1"), plan.getExecutionOrder());
         assertEquals("列出当前目录的文件", plan.getTask("task_1").getDescription());
+        assertNull(client.lastTools, "规划请求不开放工具");
+        assertFalse(client.lastSystemPrompt.contains("## Tools"));
+        assertFalse(client.lastSystemPrompt.contains("## Tool Policy"));
+        assertFalse(client.lastSystemPrompt.contains("当前模型不支持 PaiCLI 原生工具调用"),
+                "规划阶段不提供工具，不代表当前供应商不支持工具");
+        assertTrue(client.lastSystemPrompt.contains("本轮只生成计划，不执行任务"));
+        assertTrue(client.lastSystemPrompt.contains("需要读取文件、搜索代码或运行命令时，把这些操作写成计划里的任务"));
+    }
+
+    @Test
+    void rejectsUnexpectedNativeToolCallsEvenWhenContentIsAValidPlan() {
+        StubGLMClient client = new StubGLMClient("{\"tasks\":[{\"id\":\"a\"}]}");
+        client.toolCalls = List.of(new LlmClient.ToolCall("call_1",
+                new LlmClient.ToolCall.Function("read_file", "{\"path\":\"README.md\"}")));
+
+        IOException error = assertThrows(IOException.class,
+                () -> new Planner(client).createPlan("读取 README 后制定演示计划"));
+
+        assertTrue(error.getMessage().contains("工具调用未执行"));
+        assertTrue(error.getMessage().contains("规划阶段不提供工具"));
+        assertEquals(1, client.calls, "不自动重试，也不执行意外返回的工具调用");
     }
 
     @Test
@@ -79,6 +103,8 @@ class PlannerTest {
     private static final class StubGLMClient extends GLMClient {
         private final String content;
         private String lastSystemPrompt = "";
+        private List<Tool> lastTools;
+        private List<ToolCall> toolCalls;
         private int calls;
 
         private StubGLMClient(String content) {
@@ -89,8 +115,9 @@ class PlannerTest {
         @Override
         public ChatResponse chat(List<Message> messages, List<Tool> tools, StreamListener listener) {
             this.lastSystemPrompt = messages.get(0).content();
+            this.lastTools = tools;
             calls++;
-            return new ChatResponse("assistant", content, null, 100, 20);
+            return new ChatResponse("assistant", content, toolCalls, 100, 20);
         }
     }
 }

@@ -117,10 +117,7 @@ public abstract class AbstractOpenAiCompatibleClient implements LlmClient, Manag
             throw new IOException("LLM request cancelled");
         }
         StreamListener streamListener = listener == null ? StreamListener.NO_OP : listener;
-        RequestBody body = RequestBody.create(
-                buildRequestBody(messages, tools).toString(),
-                MediaType.parse("application/json")
-        );
+        RequestBody body = new JsonRequestBody(buildRequestBody(messages, tools));
 
         Request.Builder request = new Request.Builder()
                 .url(getApiUrl())
@@ -529,11 +526,14 @@ public abstract class AbstractOpenAiCompatibleClient implements LlmClient, Manag
         }
 
         if (!msg.hasContentParts()) {
-            msgNode.put("content", msg.content());
+            msgNode.put("content", msg.modelText());
             return;
         }
 
         ArrayNode contentArray = msgNode.putArray("content");
+        if (msg.turnReminder() != null) {
+            contentArray.addObject().put("type", "text").put("text", msg.turnReminder().prefix());
+        }
         for (LlmClient.ContentPart part : msg.contentParts()) {
             if (part == null) {
                 continue;
@@ -559,7 +559,7 @@ public abstract class AbstractOpenAiCompatibleClient implements LlmClient, Manag
         }
 
         if (contentArray.isEmpty()) {
-            msgNode.put("content", msg.content());
+            msgNode.put("content", msg.modelText());
         }
     }
 

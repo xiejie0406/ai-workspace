@@ -327,7 +327,24 @@ class PcArtifactServiceTest {
     }
     private static void directoryLink(Path link,Path target)throws Exception {
         if(Files.getFileAttributeView(target,PosixFileAttributeView.class)!=null){Files.createSymbolicLink(link,target);return;}
-        String command="mklink /J \""+link.toAbsolutePath()+"\" \""+target.toAbsolutePath()+"\"";assertFalse(command.matches(".*[&|<>%\r\n].*"));Process process=new ProcessBuilder(Path.of(System.getenv("SystemRoot"),"System32","cmd.exe").toString(),"/d","/c",command).redirectErrorStream(true).start();try{assertTrue(process.waitFor(3,java.util.concurrent.TimeUnit.SECONDS));assertEquals(0,process.exitValue());}finally{process.destroyForcibly();}
+        String command="mklink /J \""+link.toAbsolutePath()+"\" \""+target.toAbsolutePath()+"\"";
+        assertFalse(command.matches(".*[&|<>%\\r\\n].*"));
+        Path diagnostic=Files.createTempFile(link.getParent(),"junction-fixture-",".log");
+        Process process=null;
+        try {
+            process=new ProcessBuilder(Path.of(System.getenv("SystemRoot"),"System32","cmd.exe").toString(),"/d","/c",command)
+                    .redirectErrorStream(true).redirectOutput(diagnostic.toFile()).start();
+            // 这是Windows子进程启动等待；不改变待测的权限、重解析点或产物拒绝条件。
+            boolean finished=process.waitFor(30,java.util.concurrent.TimeUnit.SECONDS);
+            if(!finished){process.destroyForcibly();process.waitFor(5,java.util.concurrent.TimeUnit.SECONDS);}
+            String output=new String(Files.readAllBytes(diagnostic),java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(finished,"mklink fixture did not exit within 30 seconds: "+output);
+            assertEquals(0,process.exitValue(),"mklink fixture failed: "+output);
+            assertTrue(Files.isDirectory(link)&&Files.isSameFile(link,target),"mklink must create the actual redirected directory fixture: "+output);
+        } finally {
+            if(process!=null&&process.isAlive()){process.destroyForcibly();process.waitFor(5,java.util.concurrent.TimeUnit.SECONDS);}
+            Files.deleteIfExists(diagnostic);
+        }
     }
     /** 真实 Store/Access/Idempotency，只有 MyBatis 传输和审计依赖为 fixture。 */
     private static final class Fixture {

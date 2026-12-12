@@ -6,6 +6,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ToolRegistryWebDependenciesTest {
+    @Test void downloadTruncationWarningReachesTheModelWithoutGrantingNewUrls() {
+        var mock = new D4WebMock(new byte[32]);
+        var registry = new EmbeddedRegistry();
+        registry.installWebDependencies(mock.searchProvider(), new com.paicli.web.WebFetcher() {
+            @Override public RawResponse fetch(String url) {
+                return new RawResponse("https://final.example/page", "<p>部分正文</p>", "text/html", "UTF-8", true);
+            }
+        }, mock.networkPolicy());
+        var output = registry.executeToolOutput("web_fetch", "{\"url\":\"" + mock.definition().releaseUrl() + "\"}");
+        assertTrue(output.text().contains("部分正文"));
+        assertTrue(output.text().contains("已截断"));
+        assertTrue(output.text().contains("全文长度未知"));
+        assertTrue(output.text().contains("已提取正文"));
+        assertTrue(output.discoveredUrls().isEmpty());
+    }
+
     @Test void partialInstallHasNoEffectAndCompleteInstallCannotBeReplaced() {
         var mock = new D4WebMock(new byte[32]);
         var registry = new EmbeddedRegistry();

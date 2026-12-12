@@ -6,6 +6,7 @@ package com.paicli.agent;
  * 消息类型说明：
  * - TASK:      主控分配给子代理的任务
  * - RESULT:    子代理返回的执行结果
+ * - PARTIAL: 执行预算用完，保留已有工作供用户查看
  * - FEEDBACK:  检查者对结果的反馈（可能包含改进建议）
  * - APPROVAL:  检查者认可结果
  * - REJECTION: 检查者拒绝结果，需要重新执行
@@ -20,6 +21,7 @@ public record AgentMessage(
     public enum Type {
         TASK,
         RESULT,
+        PARTIAL,
         FEEDBACK,
         APPROVAL,
         REJECTION,
@@ -38,6 +40,10 @@ public record AgentMessage(
      */
     public static AgentMessage result(String fromAgent, AgentRole role, String content) {
         return new AgentMessage(fromAgent, role, content, Type.RESULT);
+    }
+
+    public static AgentMessage partial(String fromAgent, AgentRole role, String content) {
+        return new AgentMessage(fromAgent, role, content, Type.PARTIAL);
     }
 
     /**

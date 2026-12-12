@@ -1,4 +1,5 @@
 package com.paicli.mcp.transport;
+import java.util.concurrent.CompletableFuture;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -167,6 +168,7 @@ class StdioTransportTest {
     @Test void oversizedStdoutStopsActualProcessAndOnlyReportsIncompleteResult() throws Exception {
         ProcessBuilder child = javaChild("stdout");
         try (StdioTransport transport = new StdioTransport(child, 512)) {
+            awaitFixtureReady(transport);
             CountDownLatch incomplete = new CountDownLatch(1);
             AtomicReference<JsonNode> received = new AtomicReference<>();
             AtomicReference<IOException> failure = new AtomicReference<>();
@@ -192,6 +194,7 @@ class StdioTransportTest {
 
     @Test void oversizedStderrCannotAllocateAnUnboundedLineOrLeaveProcessRunning() throws Exception {
         try (StdioTransport transport = new StdioTransport(javaChild("stderr"), 128)) {
+            awaitFixtureReady(transport);
             CountDownLatch failure = new CountDownLatch(1);
             transport.onFailure(ignored -> failure.countDown());
             transport.send(MAPPER.createObjectNode().put("id", 1));
@@ -203,6 +206,7 @@ class StdioTransportTest {
 
     @Test void stderrRetentionIsBoundedByBothLinesAndActualUtf8Bytes() throws Exception {
         try(StdioTransport transport=new StdioTransport(javaChild("stderr-ring"),128)) {
+            awaitFixtureReady(transport);
             transport.send(MAPPER.createObjectNode().put("id",1));
             long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
             while(transport.stderrLines().stream().noneMatch("ring-end"::equals)&&System.nanoTime()<deadline)Thread.sleep(20);
@@ -216,19 +220,183 @@ class StdioTransportTest {
         return new ProcessBuilder(executable, "-cp", System.getProperty("java.class.path"), FrameChild.class.getName(), mode);
     }
 
+    private static StdioTransport localJavaChild(String mode, Map<String,String> environment) throws IOException {
+        List<String> command = javaChild(mode).command();
+        return new StdioTransport(command.get(0), command.subList(1, command.size()), environment, null);
+    }
+
+    private static void awaitFixtureReady(StdioTransport transport) throws Exception {
+        CountDownLatch ready = new CountDownLatch(1);
+        transport.onReceive(node -> { if ("fixture/ready".equals(node.path("method").asText())) ready.countDown(); });
+        transport.send(MAPPER.createObjectNode().put("method", "fixture/prepare"));
+        assertTrue(ready.await(15, TimeUnit.SECONDS), "Java fixture未就绪；" + transport.stderrLines());
+    }
+
     public static final class FrameChild {
         public static void main(String[] args) throws Exception {
-            new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)).readLine();
-            if (args[0].equals("stderr")) { System.err.print("x".repeat(65537)); System.err.flush(); }
-            else if(args[0].equals("stderr-ring")){
-                // 明确按协议UTF8发字节，不使用Windows子Java的本机stderr字符集。
-                // 211行且>1.2MB已经同时超过两项保留上限，无需发送4.8MB吞吐负载。
-                var logs=new java.io.BufferedWriter(new java.io.OutputStreamWriter(System.err,StandardCharsets.UTF_8));
-                for(int i=0;i<210;i++){logs.write("中".repeat(2000));logs.newLine();}
-                logs.write("ring-end\n");logs.flush();
+            var input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+            var json = new ObjectMapper();
+            String ready = json.createObjectNode().put("method", "fixture/ready").toString();
+            if (input.readLine() == null) return;
+            writeStdout(ready + "\n");
+            if (input.readLine() == null) return;
+            switch (args[0]) {
+                case "stderr" -> { System.err.write("x".repeat(65537).getBytes(StandardCharsets.UTF_8)); System.err.flush(); }
+                case "stderr-ring" -> {
+                    var logs = new java.io.BufferedWriter(new java.io.OutputStreamWriter(System.err, StandardCharsets.UTF_8));
+                    for (int i=0;i<210;i++) { logs.write("中".repeat(2000)); logs.newLine(); }
+                    logs.write("ring-end\n"); logs.flush();
+                }
+                case "non-json" -> writeStdout("Server started on stdio\n42\n{\"id\":7,\"method\":\"ok\"}\n");
+                case "listener" -> writeStdout("{\"id\":1,\"method\":\"boom\"}\n{\"id\":2,\"method\":\"ok\"}\n");
+                case "environment" -> writeStdout(json.createObjectNode().put("path", System.getenv().getOrDefault("PATH", System.getenv().getOrDefault("Path", "")))
+                        .put("token", System.getenv("MY_TOKEN")).toString() + "\n");
+                case "orphan" -> {
+                    var command = javaChild("unused").command();
+                    Process child = new ProcessBuilder(command.get(0), "-cp", System.getProperty("java.class.path"), OrphanChild.class.getName())
+                            .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                    writeStdout("{\"pid\":" + child.pid() + "}\n");
+                    // EOF closes this root; the child deliberately stays alive until the transport terminates its tree.
+                    input.readLine();
+                    return;
+                }
+                default -> writeStdout("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"fixture-secret" + "中".repeat(100) + "\"}\n");
             }
-            else { System.out.print("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"fixture-secret" + "中".repeat(100) + "\"}\n"); System.out.flush(); }
             Thread.sleep(30000);
         }
+        private static void writeStdout(String text) throws IOException {
+            System.out.write(text.getBytes(StandardCharsets.UTF_8)); System.out.flush();
+        }
     }
+    public static final class OrphanChild {
+        public static void main(String[] args) throws Exception { Thread.sleep(60000); }
+    }
+    @Test
+    void nonJsonStdoutLineIsSkippedAndReaderKeepsWorking() throws Exception {
+        // 先等一行 stdin 再输出，保证 listener 已注册；日志行和非对象 JSON 都要跳过，后面的消息照常收到
+        StdioTransport transport = localJavaChild("non-json", Map.of());
+        try {
+            awaitFixtureReady(transport);
+            CountDownLatch received = new CountDownLatch(1);
+            transport.onReceive(node -> {
+                if ("ok".equals(node.path("method").asText())) {
+                    received.countDown();
+                }
+            });
+            transport.send(MAPPER.readTree("{}"));
+
+            assertTrue(received.await(3, TimeUnit.SECONDS), "非 JSON 行之后的消息应照常收到");
+            String logs = String.join("\n", transport.stderrLines());
+            assertTrue(logs.contains("Server started on stdio"), logs);
+            assertFalse(logs.contains("stdout reader stopped"), logs);
+        } finally {
+            transport.close();
+        }
+    }
+
+    @Test
+    void listenerExceptionDoesNotStopReader() throws Exception {
+        StdioTransport transport = localJavaChild("listener", Map.of());
+        try {
+            awaitFixtureReady(transport);
+            CountDownLatch received = new CountDownLatch(1);
+            transport.onReceive(node -> {
+                if ("boom".equals(node.path("method").asText())) {
+                    throw new IllegalStateException("handler failed");
+                }
+                received.countDown();
+            });
+            transport.send(MAPPER.readTree("{}"));
+            assertTrue(received.await(3, TimeUnit.SECONDS));
+        } finally {
+            transport.close();
+        }
+    }
+
+    @Test
+    void childGetsWhitelistedAndConfiguredEnvOnly() throws Exception {
+        StdioTransport transport = localJavaChild("environment", Map.of("MY_TOKEN", "abc"));
+        try {
+            awaitFixtureReady(transport);
+            CountDownLatch received = new CountDownLatch(1);
+            AtomicReference<JsonNode> holder = new AtomicReference<>();
+            transport.onReceive(node -> {
+                holder.set(node);
+                received.countDown();
+            });
+            transport.send(MAPPER.readTree("{}"));
+            assertTrue(received.await(3, TimeUnit.SECONDS));
+            assertFalse(holder.get().path("path").asText().isBlank(), "PATH 应保留");
+            assertEquals("abc", holder.get().path("token").asText(), "配置里的 env 应传给子进程");
+        } finally {
+            transport.close();
+        }
+    }
+
+    @Test
+    void closeAlsoKillsChildThatOutlivesTheRootProcess() throws Exception {
+        // 根进程按EOF退出；另一个真实Java子进程保持运行，关闭transport须结束整棵树。
+        try (StdioTransport transport = localJavaChild("orphan", Map.of())) {
+            awaitFixtureReady(transport);
+            CountDownLatch received = new CountDownLatch(1);
+            AtomicReference<Long> childPid = new AtomicReference<>();
+            transport.onReceive(node -> { childPid.set(node.path("pid").asLong()); received.countDown(); });
+            transport.send(MAPPER.readTree("{}"));
+            assertTrue(received.await(3, TimeUnit.SECONDS));
+            ProcessHandle child = ProcessHandle.of(childPid.get()).orElseThrow();
+            assertTrue(child.isAlive());
+            transport.close();
+            child.onExit().get(3, TimeUnit.SECONDS);
+            assertFalse(child.isAlive(), "根进程退出后，它拉起的子进程也要被结束");
+        }
+    }
+
+    @Test
+    void unexpectedExitNotifiesListenersButCloseDoesNot() throws Exception {
+        StdioTransport crashing = new StdioTransport("sh", List.of("-c", "read x; exit 3"), Map.of(), null);
+        CompletableFuture<String> reason = new CompletableFuture<>();
+        crashing.onUnexpectedClose(reason::complete);
+        crashing.send(MAPPER.readTree("{}"));
+        assertTrue(reason.get(3, TimeUnit.SECONDS).contains("exit code 3"));
+        // 已经退出后再注册，立即回调
+        CompletableFuture<String> late = new CompletableFuture<>();
+        crashing.onUnexpectedClose(late::complete);
+        assertTrue(late.isDone());
+        crashing.close();
+
+        StdioTransport normal = new StdioTransport("sh", List.of("-c", "cat"), Map.of(), null);
+        CompletableFuture<String> closed = new CompletableFuture<>();
+        normal.onUnexpectedClose(closed::complete);
+        normal.close();
+        Thread.sleep(200);
+        assertFalse(closed.isDone(), "主动关闭不算意外断开");
+    }
+
+    @Test
+    void pendingRequestFailsAsSoonAsProcessExits() throws Exception {
+        StdioTransport transport = new StdioTransport("sh", List.of("-c", "read x; exit 3"), Map.of(), null);
+        com.paicli.mcp.jsonrpc.JsonRpcClient client = new com.paicli.mcp.jsonrpc.JsonRpcClient(transport);
+        long start = System.currentTimeMillis();
+
+        IOException error = assertThrows(IOException.class,
+                () -> client.request("tools/list", MAPPER.createObjectNode(), 30));
+
+        assertTrue(System.currentTimeMillis() - start < 5000, "不能等到 30 秒超时");
+        assertTrue(error.getMessage().contains("exit code 3"), error.getMessage());
+        assertThrows(IOException.class, () -> client.request("ping", MAPPER.createObjectNode(), 30),
+                "断开后的新请求直接失败");
+        client.close();
+    }
+
+    @Test
+    void processTreeIsRecordedInPidFileAndRemovedOnClose(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path file = dir.resolve("mcp-pids.json");
+        StdioTransport transport = new StdioTransport("sh", List.of("-c", "cat"), Map.of(), null, new McpPidFile(file));
+        assertTrue(java.nio.file.Files.readString(file).contains(String.valueOf(transport.processId())));
+
+        transport.close();
+
+        assertFalse(java.nio.file.Files.readString(file).contains(String.valueOf(transport.processId())));
+    }
+
 }

@@ -68,13 +68,15 @@ final class BenchmarkToolRegistry extends HitlToolRegistry {
 
     /** Bind the complete host-declared set atomically; never expose a partially loaded catalog. */
     void bindMockMcp(java.util.Map<String, McpClient> clients) throws IOException {
-        if (profile != BenchmarkToolProfile.MOCK_MCP && profile != BenchmarkToolProfile.MOCK_MCP_FILE_ONLY || mockCatalogBound) {
+        if (profile != BenchmarkToolProfile.MOCK_MCP && profile != BenchmarkToolProfile.MOCK_MCP_FILE_ONLY && profile != BenchmarkToolProfile.MOCK_BROWSER || mockCatalogBound) {
             throw new IOException("mock MCP catalog cannot be rebound");
         }
         if (clients.isEmpty() || clients.size() > com.paicli.eval.benchmark.relay.BenchmarkRelayProtocol.MAX_MCP_SERVERS)
             throw new IOException("invalid mock MCP server count");
         if (profile == BenchmarkToolProfile.MOCK_MCP_FILE_ONLY && !clients.keySet().equals(Set.of("support")))
             throw new IOException("F3 requires exactly its frozen support MCP server");
+        if (profile == BenchmarkToolProfile.MOCK_BROWSER && !clients.keySet().equals(Set.of("browser")))
+            throw new IOException("browser requires its frozen isolated server");
         List<McpToolDescriptor> catalog = new java.util.ArrayList<>();
         Set<String> names = new java.util.HashSet<>();
         for (var entry : clients.entrySet()) {
@@ -111,7 +113,7 @@ final class BenchmarkToolRegistry extends HitlToolRegistry {
             var names = new java.util.HashSet<>(profile.allowedTools()); names.addAll(mockTools); return Set.copyOf(names);
         }
         if (profile == BenchmarkToolProfile.MOCK_WEB && !mockWebBound) return Set.of();
-        return profile == BenchmarkToolProfile.MOCK_MCP ? mockTools : profile.allowedTools();
+        return profile == BenchmarkToolProfile.MOCK_MCP || profile == BenchmarkToolProfile.MOCK_BROWSER ? mockTools : profile.allowedTools();
     }
 
     /** Offline native-control path; Docker requires a separate host relay before it can use this profile. */

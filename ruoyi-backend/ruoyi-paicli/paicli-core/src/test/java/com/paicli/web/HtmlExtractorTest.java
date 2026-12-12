@@ -93,4 +93,28 @@ class HtmlExtractorTest {
         String md = extractor.extract(html, "").markdown();
         assertTrue(md.contains("正文段落"), "应选中文本密度高的块: " + md);
     }
+
+    @Test void preservesLayoutAndNamesContainingNoiseSubstrings() {
+        for (String marker : java.util.List.of("with-sidebar", "downloads", "threads", "no-ads")) {
+            String body = "<html><body class='" + marker + "'><div class='" + marker
+                    + "'><p>正文必须保留</p></div></body></html>";
+            assertTrue(extractor.extract(body, "").markdown().contains("正文必须保留"), marker);
+        }
+    }
+
+    @Test void preservesSemanticContentInsideMisleadingWrapper() {
+        for (String tag : java.util.List.of("article", "main", "div role='main'")) {
+            String html = "<div class='sidebar'><" + tag + " class='ads'><p>正文必须保留</p></"
+                    + tag.split(" ")[0] + "></div>";
+            assertTrue(extractor.extract(html, "").markdown().contains("正文必须保留"));
+        }
+    }
+
+    @Test void stillRemovesExplicitNoiseComponents() {
+        String html = "<body><p>正文必须保留</p><div class='sidebar-left'>侧栏噪声</div>"
+                + "<div id='ads'>广告噪声</div><div class='comment_list'>评论噪声</div></body>";
+        String md = extractor.extract(html, "").markdown();
+        assertTrue(md.contains("正文必须保留"));
+        assertFalse(md.contains("噪声"));
+    }
 }

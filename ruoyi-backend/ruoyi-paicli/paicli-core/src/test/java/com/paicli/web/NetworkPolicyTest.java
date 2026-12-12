@@ -1,6 +1,13 @@
 package com.paicli.web;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.net.InetAddress;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -54,7 +61,9 @@ class NetworkPolicyTest {
     }
 
     @Test
-    void allowsPublicHttps() {
+    void allowsPublicHttps() throws Exception {
+        NetworkPolicy policy = new NetworkPolicy(60_000, 30,
+                host -> List.of(InetAddress.getByName("8.8.8.8")), () -> 0);
         assertNull(policy.checkUrl("https://example.com/path"));
         assertNull(policy.checkUrl("https://paicoding.com"));
     }
@@ -68,5 +77,52 @@ class NetworkPolicyTest {
         String denied = bucket.acquire();
         assertNotNull(denied);
         assertTrue(denied.contains("过于频繁"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://[fc00::1]/", "http://[fd12::1]/", "http://[::ffff:127.0.0.1]/",
+            "http://[64:ff9b::a00:1]/", "http://[2002:a00:1::]/", "http://[ff02::1]/",
+            "http://[2001::1]/", "http://224.0.0.1/", "http://100.64.0.1/", "http://0.1.2.3/",
+            "http://255.255.255.255/", "http://198.18.0.1/", "http://user:secret@example.com/",
+            "http://localhost./", "http://127.1/"})
+    void rejectsSpecialAddressesAndCredentials(String url) {
+        assertNotNull(policy.checkUrl(url), url);
+    }
+
+    @Test void rejectsMixedPublicAndPrivateDnsResults() {
+        NetworkPolicy mixed = new NetworkPolicy(60_000, 30,
+                host -> List.of(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("10.0.0.1")), () -> 0);
+        assertNotNull(mixed.checkUrl("https://mixed.test/"));
+    }
+
+    @Test void acceptsOrdinaryPublicIpv6() {
+        assertNull(policy.checkUrl("https://[2606:4700:4700::1111]/"));
+    }
+
+    @Test void concurrentRequestsRespectLimitAtStartupAndWindowRollover() throws Exception {
+        AtomicLong clock = new AtomicLong(0);
+        NetworkPolicy limited = new NetworkPolicy(60_000, 3, host -> List.of(), clock::get);
+        ExecutorService executor = Executors.newFixedThreadPool(16);
+        try {
+            for (int window = 0; window < 3; window++) {
+                clock.set(window * 60_000L);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<Boolean>> requests = new ArrayList<>();
+                for (int i = 0; i < 32; i++) {
+                    requests.add(executor.submit(() -> {
+                        start.await();
+                        return limited.acquire() == null;
+                    }));
+                }
+                start.countDown();
+                int allowed = 0;
+                for (Future<Boolean> request : requests) if (request.get(3, TimeUnit.SECONDS)) allowed++;
+                org.junit.jupiter.api.Assertions.assertEquals(3, allowed);
+                assertNotNull(limited.acquire());
+            }
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(3, TimeUnit.SECONDS));
+        }
     }
 }

@@ -224,7 +224,10 @@ final class ContextWindowCappedLlmClient implements LlmClient {
                 }
                 estimate = saturatedAdd(estimate, MESSAGE_OVERHEAD_UNITS);
                 estimate = addJsonStringBytes(estimate, message.role());
-                estimate = addJsonStringBytes(estimate, message.content());
+                estimate = addJsonStringBytes(estimate, message.modelText());
+                if (message.turnReminder() != null && message.hasContentParts()) {
+                    estimate = saturatedAdd(estimate, CONTENT_PART_OVERHEAD_UNITS);
+                }
                 estimate = addJsonStringBytes(estimate, message.reasoningContent());
                 estimate = addJsonStringBytes(estimate, message.toolCallId());
                 if (message.toolCalls() != null) {

@@ -282,4 +282,34 @@ class SideGitManagerTest {
         assertEquals(SnapshotPhase.POST_TURN, all.get(0).phase());
         assertEquals(SnapshotPhase.PRE_TURN, all.get(1).phase());
     }
+    @Test
+    void reportsIndexLockCauseAndRecoversAfterStaleLockRemoval() throws Exception {
+        Path project = Files.createDirectories(tempDir.resolve("locked-project"));
+        Files.writeString(project.resolve("a.txt"), "before");
+        SideGitManager manager = new SideGitManager(project,
+                new SnapshotConfig(true, tempDir.resolve("snapshots"), 50, List.of(".git")));
+        manager.preTurnSnapshot("initial", "initialize repository");
+        Path lock = manager.gitDir().resolve("index.lock");
+        Files.createFile(lock);
+
+        Exception failure = org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
+                () -> manager.preTurnSnapshot("locked", "must fail"));
+        String detail = SnapshotService.describeFailure(failure);
+        assertTrue(detail.contains("LockFailedException"), detail);
+        assertTrue(detail.contains("index.lock"), detail);
+        assertTrue(Files.exists(lock), "不能擅自删除可能属于另一个进程的锁");
+
+        Files.delete(lock);
+        try (SnapshotService service = new SnapshotService(manager)) {
+            service.runTurn("react", "update file", () -> {
+                Files.writeString(project.resolve("a.txt"), "after");
+                return "ok";
+            });
+            service.awaitIdle();
+            assertEquals(3, service.listSnapshots(10).size());
+            assertTrue(service.restorePreTurn(1).success());
+            assertEquals("before", Files.readString(project.resolve("a.txt")));
+        }
+    }
+
 }

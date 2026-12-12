@@ -55,7 +55,7 @@ final class FormalMockWebBinding {
             List<D4WebMock.RelayExchange> relayEvents, List<D4WebMock.ProviderTurn> providerTurns) {
         MockEvidence {
             if (schemaVersion != 1 || !"D4".equals(caseId) || !D4FrozenOracle.PROFILE.equals(profile)
-                    || (relayVersion != 8 && relayVersion != 9 && relayVersion != 10 && relayVersion != 11 && relayVersion != 12)
+                    || (relayVersion != 8 && relayVersion != 9 && relayVersion != 10 && relayVersion != 11 && relayVersion != 12 && relayVersion != 13)
                     || mockSourceSha256 == null || !mockSourceSha256.matches("[a-f0-9]{64}")
                     || promptSha256 == null || !promptSha256.matches("[a-f0-9]{64}")
                     || events == null || relayEvents == null || providerTurns == null

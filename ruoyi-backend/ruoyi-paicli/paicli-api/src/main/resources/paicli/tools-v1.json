@@ -164,7 +164,7 @@
         },
         "regex": {
           "type": "boolean",
-          "description": "是否按 Java 正则解释 pattern，默认 false 表示字面量搜索"
+          "description": "是否使用搜索引擎的正则语法，默认 false 表示字面量搜索"
         },
         "case_sensitive": {
           "type": "boolean",
@@ -178,9 +178,22 @@
           "type": "integer",
           "description": "最多返回命中数，默认 50，上限 200"
         },
+        "output_mode": {
+          "type": "string",
+          "description": "content 返回行号和正文（默认），files_with_matches 只列文件，count 按文件统计匹配行数",
+          "enum": [
+            "content",
+            "files_with_matches",
+            "count"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "description": "跳过的命中行数（文件列表或计数模式为文件数），续查使用 next_offset"
+        },
         "head_limit": {
           "type": "integer",
-          "description": "单个文件最多返回多少条命中，默认 20，上限 50"
+          "description": "正文模式每页单文件最多返回多少条命中，默认 20，上限 50"
         },
         "max_chars": {
           "type": "integer",
@@ -232,7 +245,12 @@
         },
         "type": {
           "type": "string",
-          "description": "项目类型 (java/python/node)"
+          "description": "项目类型 (java/python/node)",
+          "enum": [
+            "java",
+            "python",
+            "node"
+          ]
         }
       },
       "required": [
@@ -281,7 +299,7 @@
       "properties": {
         "query": {
           "type": "string",
-          "description": "搜索关键词，例如'Java 21 新特性'、'Spring Boot 3.3 release notes'"
+          "description": "搜索关键词（DeepSeek 最多 128 字符），例如'Java 21 新特性'、'Spring Boot 3.3 release notes'"
         },
         "top_k": {
           "type": "integer",
@@ -379,6 +397,18 @@
         "name": {
           "type": "string",
           "description": "the exact kebab-case skill name (e.g. web-access)"
+        },
+        "file": {
+          "type": "string",
+          "description": "optional path relative to the skill directory, e.g. references/a.md; omit to load the SKILL.md instructions"
+        },
+        "offset": {
+          "type": "integer",
+          "description": "with file: 1-based start line"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "with file: max lines to read, up to 2000"
         }
       },
       "required": [
@@ -404,7 +434,11 @@
         },
         "scope": {
           "type": "string",
-          "description": "记忆作用域：project 或 global。默认 project；跨项目长期偏好才用 global"
+          "description": "记忆作用域：project 或 global。默认 project；跨项目长期偏好才用 global",
+          "enum": [
+            "project",
+            "global"
+          ]
         },
         "replace_id": {
           "type": "string",
@@ -443,6 +477,42 @@
     "source": "BUILTIN",
     "readOnly": false,
     "capability": "snapshot",
+    "approvalRequired": true,
+    "schemaVersion": 1
+  },
+  {
+    "name": "save_skill_reference",
+    "description": "将已验证经验写回中心本人的技能参考补充；仅references下Markdown，默认追加，overwrite=true仅替换本人补充。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "已启用的 kebab-case skill 名（如 web-access）"
+        },
+        "file": {
+          "type": "string",
+          "description": "references/ 下的 .md 路径，如 references/site-patterns/example.com.md"
+        },
+        "content": {
+          "type": "string",
+          "description": "要写入的 Markdown，单次不超过 8000 字符"
+        },
+        "overwrite": {
+          "type": "boolean",
+          "description": "true 时整体替换用户级补充文件；默认 false 追加"
+        }
+      },
+      "required": [
+        "name",
+        "file",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "source": "BUILTIN",
+    "readOnly": false,
+    "capability": "skills",
     "approvalRequired": true,
     "schemaVersion": 1
   }

@@ -72,7 +72,7 @@ final class PtyProcessManager {
         environment.put("PAICLI_HISTORY_FILE",history.toString());environment.put("PAICLI_HISTORY_SIZE","2000");environment.put("PAICLI_HISTORY_FILE_SIZE","10000");
         List<String> arguments=new ArrayList<>(List.of(javaExecutable.toString(),"--enable-native-access=ALL-UNNAMED","-Dfile.encoding=UTF-8","-Duser.home="+home,"-Djava.io.tmpdir="+temp));
         if(jlineNative!=null)arguments.add("-Dlibrary.jline.path="+jlineNative);
-        arguments.addAll(List.of("-cp",cli.toString(),"com.paicli.runner.TerminalChildMain","--directory",context,"--runner",runner,"--session",session));
+        arguments.addAll(List.of("-cp",cli.toString(),"com.paicli.runner.TerminalChildMain","--runtime","center","--directory",context,"--runner",runner,"--session",session));
         String[] command=arguments.toArray(String[]::new);
         PtyProcess process=null;
         try{

@@ -1,5 +1,8 @@
 package com.paicli.hitl;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.util.Set;
 
 /**
@@ -10,9 +13,20 @@ import java.util.Set;
  * - 写入/执行类操作（write_file、edit_file、execute_command）需要确认，有潜在破坏性
  * - create_project 属于写入操作，默认需要确认
  * - revert_turn 会批量回写工作区文件，默认需要确认
- * - MCP 工具来自外部 server，默认都需要确认
+ * - save_skill_reference 写用户级 Skill 参考资料，与 write_file 同档，只在 /hitl on 后确认
+ * - MCP 工具默认需要确认；auto 模式单独允许 Chrome 的导航和页面读取
  */
 public class ApprovalPolicy {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Set<String> AUTO_BROWSER_TOOLS = Set.of(
+            "mcp__chrome-devtools__new_page",
+            "mcp__chrome-devtools__navigate_page",
+            "mcp__chrome-devtools__list_pages",
+            "mcp__chrome-devtools__select_page",
+            "mcp__chrome-devtools__wait_for",
+            "mcp__chrome-devtools__take_snapshot",
+            "mcp__chrome-devtools__take_screenshot"
+    );
 
     // 需要人工确认的工具集合
     private static final Set<String> DANGEROUS_TOOLS = Set.of(
@@ -20,7 +34,8 @@ public class ApprovalPolicy {
             "edit_file",
             "execute_command",
             "create_project",
-            "revert_turn"
+            "revert_turn",
+            "save_skill_reference"
     );
 
     // 交互式 CLI 默认就要确认的高危操作：执行命令、批量回滚，以及全部 MCP 工具（见 requiresConfirmationByDefault）
@@ -48,6 +63,25 @@ public class ApprovalPolicy {
     }
 
     /**
+     * auto 模式只直接执行已知 Chrome 导航、页面读取工具，不允许顺带把快照写入文件。
+     * URL 来源、页面归属、参数 Schema 仍由原来的执行路径检查；ask 模式不使用此例外。
+     */
+    public static boolean canAutoApproveBrowserTool(String toolName, String argumentsJson) {
+        if (toolName == null || !AUTO_BROWSER_TOOLS.contains(toolName)) {
+            return false;
+        }
+        try {
+            JsonNode arguments = MAPPER.readTree(argumentsJson);
+            return arguments != null && arguments.isObject()
+                    && !arguments.has("filePath")
+                    && !arguments.has("file_path")
+                    && !arguments.has("path");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * 获取危险等级描述
      */
     public static String getDangerLevel(String toolName) {
@@ -56,6 +90,7 @@ public class ApprovalPolicy {
             case "revert_turn" -> "🔴 高危";
             case "write_file", "edit_file" -> "🟡 中危";
             case "create_project" -> "🟡 中危";
+            case "save_skill_reference" -> "🟡 中危";
             default -> isMcpTool(toolName) ? "🟡 MCP" : "🟢 安全";
         };
     }
@@ -70,6 +105,7 @@ public class ApprovalPolicy {
             case "write_file" -> "将写入或覆盖文件内容，原有内容将丢失";
             case "edit_file" -> "将替换文件中唯一匹配的原文片段";
             case "create_project" -> "将在磁盘上创建新目录和文件";
+            case "save_skill_reference" -> "将写入用户级 Skill 参考资料 ~/.paicli/skills/<name>/references/，后续会话会读到这些内容";
             default -> isMcpTool(toolName)
                     ? "将调用外部 MCP server 提供的工具，可能访问网络、文件或第三方服务"
                     : "安全的只读操作";

@@ -27,10 +27,10 @@ class DeepSeekSearchProviderTest {
         client = new OkHttpClient.Builder()
                 .callTimeout(3, TimeUnit.SECONDS)
                 .addInterceptor(chain -> {
-                    assertEquals("https://api.deepseek.com/anthropic/v1/messages",
-                            chain.request().url().toString());
+                    assertEquals("https", chain.request().url().scheme());
+                    assertEquals("api.deepseek.com", chain.request().url().host());
                     return chain.proceed(chain.request().newBuilder()
-                            .url(server.url("/anthropic/v1/messages")).build());
+                            .url(server.url(chain.request().url().encodedPath())).build());
                 }).build();
     }
 
@@ -40,114 +40,97 @@ class DeepSeekSearchProviderTest {
     }
 
     private DeepSeekSearchProvider provider() {
-        return new DeepSeekSearchProvider("test-key", null, client);
+        return new DeepSeekSearchProvider(client, "test-key");
     }
 
     @Test
     void sendsNativeSearchRequestAndParsesOnlyStructuredUrls() throws Exception {
         server.enqueue(new MockResponse().setBody("""
-                {"content":[
-                  {"type":"text","text":"https://invented.example/answer","citations":[
-                    {"url":"https://paicoding.com/article/1","cited_text":"Java 教程"},
-                    {"url":"https://citation-only.example/","cited_text":"不可扩充来源"}
-                  ]},
-                  {"type":"web_search_tool_result","content":[
-                    {"type":"web_search_result","url":"https://paicoding.com/article/1","title":"技术派"},
-                    {"type":"web_search_result","url":"https://example.com/","title":"无摘要来源"}
-                  ]}
+                {"results":[
+                  {"url":"file:///tmp/invalid"},
+                  {"url":"https://paicoding.com/article/1","title":"技术派","snippet":"见 https://untrusted.example"},
+                  {"url":"https://paicoding.com/article/1"},
+                  {"url":"https://example.com/2"},
+                  {"url":"https://example.com/3"}
                 ]}
                 """));
-        var results = provider().search("Java 教程", 5);
+        var results = provider().search("Java 教程", 2);
         assertEquals(2, results.size());
-        assertEquals(SearchResult.of(1, "技术派", "https://paicoding.com/article/1", "Java 教程"), results.get(0));
-        assertEquals("", results.get(1).snippet());
+        assertEquals(SearchResult.of(1, "技术派", "https://paicoding.com/article/1", "见 https://untrusted.example"), results.get(0));
+        assertEquals(SearchResult.of(2, "", "https://example.com/2", ""), results.get(1));
         var request = server.takeRequest(1, TimeUnit.SECONDS);
         assertNotNull(request);
         assertEquals("POST", request.getMethod());
-        assertEquals("/anthropic/v1/messages", request.getPath());
-        assertEquals("test-key", request.getHeader("x-api-key"));
+        assertEquals("/v1/tools/search", request.getPath());
         assertEquals("Bearer test-key", request.getHeader("Authorization"));
-        assertEquals("2023-06-01", request.getHeader("anthropic-version"));
         JsonNode body = new ObjectMapper().readTree(request.getBody().readUtf8());
-        assertEquals("deepseek-flash", body.path("model").asText());
-        assertEquals(4096, body.path("max_tokens").asInt());
-        assertEquals(1, body.path("messages").size());
-        assertEquals("user", body.at("/messages/0/role").asText());
-        assertEquals("Perform a web search for the query: Java 教程", body.at("/messages/0/content/0/text").asText());
-        assertEquals("web_search_20250305", body.at("/tools/0/type").asText());
-        assertEquals("web_search", body.at("/tools/0/name").asText());
-        assertEquals(5, body.at("/tools/0/max_uses").asInt());
+        assertEquals(2, body.size());
+        assertEquals("Java 教程", body.path("query").asText());
+        assertEquals(2, body.path("count").intValue());
     }
 
     @Test
-    void deduplicatesAcrossBlocksFiltersInvalidUrlsAndLimitsResults() throws Exception {
-        server.enqueue(new MockResponse().setBody("""
-                {"content":[
-                  {"type":"web_search_tool_result","content":[
-                    {"type":"web_search_result","url":""},
-                    {"type":"web_search_result","url":"file:///tmp/secret"},
-                    {"type":"web_search_result","url":"not a URL"},
-                    {"type":"text","url":"https://wrong-type.example/"},
-                    {"type":"web_search_result","url":"https://example.com/1"}
-                  ]},
-                  {"type":"web_search_tool_result","content":[
-                    {"type":"web_search_result","url":"https://example.com/1"},
-                    {"type":"web_search_result","url":"https://example.com/2"},
-                    {"type":"web_search_result","url":"https://example.com/3"}
-                  ]},
-                  {"type":"text","citations":[
-                    {"url":"https://example.com/2","cited_text":"第二条摘要"}
-                  ]}
-                ]}
-                """));
-        var results = provider().search("test", 2);
-        assertEquals(2, results.size());
-        assertEquals("https://example.com/1", results.get(0).url());
-        assertEquals(2, results.get(1).position());
-        assertEquals("第二条摘要", results.get(1).snippet());
-    }
-
-    @Test
-    void supportsSeparateSearchModelAndEmptySearchResults() throws Exception {
-        server.enqueue(new MockResponse().setBody("""
-                {"content":[{"type":"web_search_tool_result","content":[]}]}
-                """));
-        assertTrue(new DeepSeekSearchProvider("test-key", " deepseek-v4-flash ", client).search("test", 0).isEmpty());
-        var request = server.takeRequest(1, TimeUnit.SECONDS);
-        assertNotNull(request);
-        assertEquals("deepseek-v4-flash", new ObjectMapper().readTree(request.getBody().readUtf8()).path("model").asText());
+    void acceptsEmptyResultsAndCountsUnicodeCodePoints() throws Exception {
+        server.enqueue(new MockResponse().setBody("{\"results\":[]}"));
+        assertTrue(provider().search("🌐".repeat(128), 100).isEmpty());
+        var body = new ObjectMapper().readTree(server.takeRequest().getBody().readUtf8());
+        assertEquals(50, body.get("count").intValue());
+        assertThrows(IOException.class, () -> provider().search("🌐".repeat(129), 1));
+        assertEquals(1, server.getRequestCount());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "null", "not-json", "{}", "{\"content\":{}}",
-            "{\"content\":[{\"type\":\"text\",\"text\":\"https://invented.example\"}]}",
-            "{\"content\":[{\"type\":\"web_search_tool_result\",\"content\":null}]}"})
+    @ValueSource(strings = {"", "null", "not-json", "{}", "{\"results\":{}}", "{\"text\":\"https://example.com\"}"})
     void rejectsMissingOrMalformedSearchResults(String response) {
         server.enqueue(new MockResponse().setBody(response));
         assertThrows(IOException.class, () -> provider().search("test", 5));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "{\"type\":\"web_search_tool_result_error\",\"error_code\":\"max_uses_exceeded\"}",
-            "[{\"type\":\"web_search_tool_result_error\",\"error_code\":\"unavailable\"}]"})
-    void rejectsToolErrorsEvenAfterEnoughResults(String content) {
-        server.enqueue(new MockResponse().setBody("""
-                {"content":[
-                  {"type":"web_search_tool_result","content":[{"type":"web_search_result","url":"https://example.com/"}]},
-                  {"type":"web_search_tool_result","content":%s}
-                ]}
-                """.formatted(content)));
-        IOException error = assertThrows(IOException.class, () -> provider().search("test", 1));
-        assertTrue(error.getMessage().contains("工具执行失败"));
+    @Test
+    void fetchPreservesMarkdownAndAppliesCharacterLimit() throws Exception {
+        String url = "https://example.com/page?a=1&b=2";
+        String markdown = "## 标题\n\n`<tag>`";
+        ObjectMapper mapper = new ObjectMapper();
+        server.enqueue(new MockResponse().setBody(mapper.createObjectNode()
+                .put("title", "示例").put("content", markdown).toString()));
+        FetchResult page = provider().fetchPage(url, markdown.length() - 1);
+        assertEquals(url, page.url());
+        assertEquals("示例", page.title());
+        assertEquals(markdown.substring(0, markdown.length() - 1), page.markdown());
+        assertEquals(markdown.length(), page.contentLength());
+        assertTrue(page.truncated());
+        var request = server.takeRequest();
+        assertEquals("/v1/tools/fetch", request.getPath());
+        assertEquals("POST", request.getMethod());
+        assertEquals("Bearer test-key", request.getHeader("Authorization"));
+        assertEquals(mapper.createObjectNode().put("url", url), mapper.readTree(request.getBody().readUtf8()));
+    }
+
+    @Test
+    void distinguishesEmptyContentFromMalformedAndOversizedResponses() throws Exception {
+        String url = "https://example.com/";
+        server.enqueue(new MockResponse().setBody("{\"title\":\"\",\"content\":\"\"}"));
+        assertTrue(provider().fetchPage(url, 8000).bodyEmpty());
+        server.enqueue(new MockResponse().setBody("{\"title\":\"page\",\"content\":{}}"));
+        assertThrows(IOException.class, () -> provider().fetchPage(url, 8000));
+        server.enqueue(new MockResponse().setBody(" ".repeat(WebFetcher.DEFAULT_MAX_BYTES + 1)));
+        assertTrue(assertThrows(IOException.class, () -> provider().fetchPage(url, 8000))
+                .getMessage().contains("5 MB"));
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {401, 403, 408, 429, 500, 503})
+    @ValueSource(strings = {"https://user:password@example.com", "file:///tmp/secret", "https:///path"})
+    void rejectsInvalidFetchUrlBeforeSending(String url) {
+        assertThrows(IOException.class, () -> provider().fetchPage(url, 5));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {401, 402, 403, 408, 429, 500, 503})
     void reportsHttpErrorsWithoutLeakingBodyOrRetrying(int status) {
         server.enqueue(new MockResponse().setResponseCode(status).setHeader("Retry-After", "0").setBody("test-key"));
         server.enqueue(new MockResponse().setBody("""
-                {"content":[{"type":"web_search_tool_result","content":[]}]}
+                {"results":[]}
                 """));
         IOException error = assertThrows(IOException.class, () -> provider().search("test", 5));
         assertTrue(error.getMessage().contains(Integer.toString(status)));
@@ -173,7 +156,7 @@ class DeepSeekSearchProviderTest {
         assertTrue(provider().isReady());
         assertEquals("deepseek", provider().name());
         IOException error = assertThrows(IOException.class,
-                () -> new DeepSeekSearchProvider("", null, client).search("test", 5));
+                () -> new DeepSeekSearchProvider(client, "").search("test", 5));
         assertTrue(error.getMessage().contains("DEEPSEEK_API_KEY"));
         assertThrows(IOException.class, () -> provider().search(null, 5));
         assertThrows(IOException.class, () -> provider().search("  ", 5));

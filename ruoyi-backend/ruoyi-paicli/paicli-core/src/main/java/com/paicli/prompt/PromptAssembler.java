@@ -1,15 +1,13 @@
 package com.paicli.prompt;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.DateTimeException;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 public class PromptAssembler {
-    public static final String RUNTIME_DATE_PROPERTY = "paicli.prompt.runtime.date";
-    public static final String RUNTIME_ZONE_PROPERTY = "paicli.prompt.runtime.zone";
+    /** 兼容原先通过 PromptAssembler 配置评测时钟的调用方。 */
+    public static final String RUNTIME_DATE_PROPERTY = TurnReminder.RUNTIME_DATE_PROPERTY;
+    public static final String RUNTIME_ZONE_PROPERTY = TurnReminder.RUNTIME_ZONE_PROPERTY;
     private final PromptRepository repository;
 
     public PromptAssembler(PromptRepository repository) {
@@ -33,17 +31,16 @@ public class PromptAssembler {
         StringBuilder prompt = new StringBuilder();
         append(prompt, base);
         if (!ctx.toolsEnabled()) {
-            append(prompt, noToolsSection());
+            append(prompt, noToolsSection(mode));
         }
         append(prompt, repository.loadRequired("personalities/calm.md"));
         append(prompt, applyVariables(repository.loadRequired(mode.resourcePath()), ctx));
         append(prompt, repository.loadRequired("approvals/" + approvalMode(ctx) + ".md"));
-        append(prompt, runtimeContext());
-        append(prompt, dynamicSection("Project Context", ctx.projectMemoryContext(), ctx.memoryContext(),
-                ctx.externalContext()));
-        append(prompt, dynamicSection("Skills", ctx.skillIndex()));
         append(prompt, repository.loadRequired("context/context-management.md"));
         append(prompt, repository.loadRequired("handoff.md"));
+        append(prompt, dynamicSection("Project Context", ctx.projectMemoryContext()));
+        append(prompt, dynamicSection("Skills", ctx.skillIndex()));
+        append(prompt, ctx.externalContext());
 
         String assembled = prompt.toString().trim();
         validateLanguageSection(assembled, "assembled prompt");
@@ -60,40 +57,6 @@ public class PromptAssembler {
             case "auto", "never" -> normalized;
             default -> "suggest";
         };
-    }
-
-    private static String runtimeContext() {
-        ZoneId zone = configuredRuntimeZone();
-        LocalDate date = configuredRuntimeDate(zone);
-        return "## Runtime Context\n\n"
-                + "- 当前日期: " + date + "\n"
-                + "- 当前时区: " + zone;
-    }
-
-    private static ZoneId configuredRuntimeZone() {
-        String configured = System.getProperty(RUNTIME_ZONE_PROPERTY);
-        if (configured == null || configured.isBlank()) {
-            return ZoneId.systemDefault();
-        }
-        try {
-            return ZoneId.of(configured.trim());
-        } catch (DateTimeException error) {
-            throw new IllegalArgumentException(
-                    "invalid " + RUNTIME_ZONE_PROPERTY + ": " + configured, error);
-        }
-    }
-
-    private static LocalDate configuredRuntimeDate(ZoneId zone) {
-        String configured = System.getProperty(RUNTIME_DATE_PROPERTY);
-        if (configured == null || configured.isBlank()) {
-            return LocalDate.now(zone);
-        }
-        try {
-            return LocalDate.parse(configured.trim());
-        } catch (DateTimeException error) {
-            throw new IllegalArgumentException(
-                    "invalid " + RUNTIME_DATE_PROPERTY + ": " + configured, error);
-        }
     }
 
     private static String applyVariables(String template, PromptContext context) {
@@ -127,7 +90,22 @@ public class PromptAssembler {
         return withoutTools.replaceFirst("(?s)\\n## Tool Policy\\n.*?(?=\\n## Browser Policy\\n)", "\n");
     }
 
-    private static String noToolsSection() {
+    private static String noToolsSection(PromptMode mode) {
+        if (mode == PromptMode.TEAM_PLANNER || mode == PromptMode.TEAM_REVIEWER) {
+            String instruction = mode == PromptMode.TEAM_PLANNER
+                    ? "把需要读取文件、执行命令等操作写成计划步骤，交给执行者。"
+                    : "根据收到的任务与执行结果进行审查，证据不足时在 issues 中说明。";
+            return "## Tool Availability\n\n本角色不提供工具。" + instruction + "只返回规定格式的 JSON。";
+        }
+        if (mode == PromptMode.PLANNER) {
+            return """
+                    ## Tool Availability
+
+                    本轮只生成计划，不执行任务。规划阶段不提供工具，这与当前供应商是否支持工具无关，不要要求用户切换供应商。
+                    需要读取文件、搜索代码或运行命令时，把这些操作写成计划里的任务，交给用户审阅后的执行阶段完成。
+                    不要输出工具调用、DSML 或 XML 标签，不要声称已经读取文件或执行命令。只返回规定格式的计划 JSON。
+                    """;
+        }
         return """
                 ## Tool Availability
 

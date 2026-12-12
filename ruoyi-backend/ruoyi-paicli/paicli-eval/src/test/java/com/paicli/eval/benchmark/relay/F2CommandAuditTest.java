@@ -196,7 +196,7 @@ class F2CommandAuditTest {
                 new AgentLimits(tokenBudget, 32, 8, 1_000_000, 16_384), BenchmarkProviderRelay.capabilitiesOf(provider),
                 new Limits(BenchmarkFramedChannel.MAX_FRAME_BYTES, BenchmarkFramedChannel.MAX_SESSION_BYTES, MAX_MESSAGES, MAX_TOOLS),
                 profile == ToolProfile.MOCK_MCP_FILE_ONLY ? List.of("support")
-                        : profile == ToolProfile.MOCK_MCP ? List.of("benchmark") : List.of(), InteractionMode.SINGLE_TURN);
+                        : profile == ToolProfile.MOCK_MCP ? List.of("benchmark") : profile == ToolProfile.MOCK_BROWSER ? List.of("browser") : List.of(), InteractionMode.SINGLE_TURN);
     }
     private static final class Provider implements LlmClient {
         private final AtomicInteger calls = new AtomicInteger(); private final boolean fail;

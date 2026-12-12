@@ -171,4 +171,84 @@ class AuditLogTest {
         log.record(null);
         assertTrue(log.readRecent(5).isEmpty());
     }
+
+    @Test
+    void strictAuditRecordsIntentBeforeResult(@TempDir Path tempDir) {
+        AuditLog audit = AuditLog.strict(tempDir);
+        assertTrue(audit.isWritable());
+        assertDoesNotThrow(audit::requireWritable);
+        audit.recordBeforeExecution("write_file", "{\"path\":\"a.txt\"}");
+        audit.record(AuditLog.AuditEntry.allow("write_file", "{\"path\":\"a.txt\"}", 1));
+        List<AuditLog.AuditEntry> entries = audit.readRecent(2);
+        assertEquals(List.of("pending", "allow"), entries.stream().map(AuditLog.AuditEntry::outcome).toList());
+        assertEquals("none", entries.get(0).approver());
+        assertTrue(audit.isWritable());
+    }
+
+    @Test
+    void strictAuditFailureRemainsClosedAfterFileRestored(@TempDir Path tempDir) throws Exception {
+        AuditLog audit = AuditLog.strict(tempDir);
+        audit.recordBeforeExecution("write_file", "{}");
+        Path file = todayFile(tempDir);
+        byte[] original = Files.readAllBytes(file);
+        Files.delete(file);
+        Files.createDirectory(file);
+
+        AuditLog.AuditWriteException failure = assertThrows(AuditLog.AuditWriteException.class,
+                () -> audit.record(AuditLog.AuditEntry.allow("write_file", "{}", 1)));
+        assertFalse(audit.isWritable());
+        assertSame(failure, assertThrows(AuditLog.AuditWriteException.class, audit::requireWritable));
+
+        Files.delete(file);
+        Files.write(file, original);
+        assertSame(failure, assertThrows(AuditLog.AuditWriteException.class,
+                () -> audit.recordBeforeExecution("write_file", "{}")));
+        assertSame(failure, assertThrows(AuditLog.AuditWriteException.class, () -> audit.record(null)));
+        assertArrayEquals(original, Files.readAllBytes(file));
+    }
+
+    @Test
+    void strictDirectoryFailureDoesNotExposeSensitivePathOrExceptionCause(@TempDir Path tempDir)
+            throws Exception {
+        Path blocked = tempDir.resolve("token=private-path-value");
+        Files.writeString(blocked, "not a directory");
+        AuditLog audit = AuditLog.strict(blocked);
+        AuditLog.AuditWriteException failure = assertThrows(AuditLog.AuditWriteException.class,
+                () -> audit.recordBeforeExecution("execute_command", "token=private-command-value"));
+        assertNull(failure.getCause());
+        assertFalse(failure.toString().contains("private-path-value"));
+        assertFalse(failure.toString().contains("private-command-value"));
+        assertFalse(audit.isWritable());
+        assertEquals("not a directory", Files.readString(blocked));
+    }
+
+    @Test
+    void strictAuditSanitizesDirectEntriesIncludingReasonAndMetadata(@TempDir Path tempDir)
+            throws Exception {
+        AuditLog audit = AuditLog.strict(tempDir);
+        audit.record(new AuditLog.AuditEntry("2026-12-06T00:00:00Z", "execute_command",
+                "{\"Authorization\":\"Bearer direct-secret\",\"api_key\":\"key-secret\"}",
+                "error", "token=reason-secret", "none", 1,
+                new BrowserAuditMetadata("shared", true, "https://example.invalid/?token=url-secret")));
+        String text = Files.readString(todayFile(tempDir));
+        for (String secret : List.of("direct-secret", "key-secret", "reason-secret", "url-secret")) {
+            assertFalse(text.contains(secret), secret + " must not be written");
+        }
+        assertTrue(text.contains("***"));
+        assertEquals("error", audit.readRecent(1).get(0).outcome());
+    }
+
+    @Test
+    void legacyAuditStillToleratesIoFailure(@TempDir Path tempDir) throws Exception {
+        Path blocked = tempDir.resolve("blocked");
+        Files.writeString(blocked, "not a directory");
+        AuditLog audit = new AuditLog(blocked);
+        assertDoesNotThrow(() -> audit.record(AuditLog.AuditEntry.allow("write_file", "{}", 1)));
+        assertThrows(IllegalStateException.class, () -> audit.recordBeforeExecution("write_file", "{}"));
+        assertEquals("not a directory", Files.readString(blocked));
+    }
+
+    private static Path todayFile(Path directory) {
+        return directory.resolve("audit-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) + ".jsonl");
+    }
 }

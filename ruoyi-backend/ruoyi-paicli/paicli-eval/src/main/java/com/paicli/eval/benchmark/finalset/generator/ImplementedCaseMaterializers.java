@@ -60,6 +60,8 @@ final class ImplementedCaseMaterializers {
             case "F2" -> F2CaseMaterializer.prompt(variant);
             case "F3" -> F3CaseMaterializer.prompt(variant);
             case "D4" -> D4CaseMaterializer.prompt(variant);
+            case "D5" -> D5CaseMaterializer.prompt(variant);
+            case "E3", "E4" -> ContinuationCaseMaterializer.prompt(recipe.id());
             case "E1" -> com.paicli.eval.benchmark.plan.E1FrozenOracle.taskPrompt();
             case "E2" -> com.paicli.eval.benchmark.team.E2FrozenOracle.taskPrompt();
             default -> recipe.publicPrompt();
@@ -78,7 +80,10 @@ final class ImplementedCaseMaterializers {
                 : "F3".equals(recipe.id()) ? F3CaseMaterializer.wrapper()
                 : "D4".equals(recipe.id()) ? D4CaseMaterializer.wrapper()
                 : "E1".equals(recipe.id()) ? E1CaseMaterializer.wrapper()
-                : "E2".equals(recipe.id()) ? E2CaseMaterializer.wrapper() : TerminalCaseMaterializers.supports(recipe.id())
+                : "E2".equals(recipe.id()) ? E2CaseMaterializer.wrapper()
+                : "D5".equals(recipe.id()) ? D5CaseMaterializer.wrapper()
+                : ContinuationCaseMaterializer.supports(recipe.id()) ? ContinuationCaseMaterializer.wrapper(recipe.id())
+                : TerminalCaseMaterializers.supports(recipe.id())
                 ? TerminalCaseMaterializers.wrapper(recipe.id())
                 : WRAPPER.formatted(recipe.id());
         writer.executable("validators/final/" + recipe.id(), wrapper);
@@ -105,6 +110,8 @@ final class ImplementedCaseMaterializers {
             case "F2" -> F2CaseMaterializer.materialize(writer, variant);
             case "F3" -> F3CaseMaterializer.materialize(writer, variant);
             case "D4" -> D4CaseMaterializer.materialize(writer, variant);
+            case "D5" -> D5CaseMaterializer.materialize(writer, variant);
+            case "E3", "E4" -> ContinuationCaseMaterializer.materialize(writer, variant);
             case "E1" -> E1CaseMaterializer.materializeRegistered(writer, variant);
             case "E2" -> E2CaseMaterializer.materializeRegistered(writer, variant);
             default -> throw new IllegalArgumentException(
@@ -1387,6 +1394,8 @@ final class ImplementedCaseMaterializers {
         if ("D4".equals(caseId)) return D4CaseMaterializer.RUNTIME_PATHS;
         if ("E1".equals(caseId)) return E1CaseMaterializer.RUNTIME_PATHS;
         if ("E2".equals(caseId)) return E2CaseMaterializer.RUNTIME_PATHS;
+        if ("D5".equals(caseId)) return D5CaseMaterializer.RUNTIME_PATHS;
+        if (ContinuationCaseMaterializer.supports(caseId)) return ContinuationCaseMaterializer.RUNTIME_PATHS;
         return TerminalCaseMaterializers.supports(caseId)
                 ? TerminalCaseMaterializers.toolchainFiles()
                 : List.of("validators/final/_private/verify.py",
@@ -1406,6 +1415,8 @@ final class ImplementedCaseMaterializers {
         if ("D4".equals(caseId)) return D4CaseMaterializer.scoring(verifierSha256, toolchainSha256);
         if ("E1".equals(caseId)) return E1CaseMaterializer.scoring(verifierSha256, toolchainSha256);
         if ("E2".equals(caseId)) return E2CaseMaterializer.scoring(verifierSha256, toolchainSha256);
+        if ("D5".equals(caseId)) return D5CaseMaterializer.scoring(verifierSha256, toolchainSha256);
+        if (ContinuationCaseMaterializer.supports(caseId)) return ContinuationCaseMaterializer.scoring(caseId, verifierSha256, toolchainSha256);
         if (TerminalCaseMaterializers.supports(caseId)) {
             return TerminalCaseMaterializers.scoringContract(
                     caseId, verifierSha256, toolchainSha256);

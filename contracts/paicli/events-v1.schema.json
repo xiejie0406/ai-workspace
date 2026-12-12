@@ -128,6 +128,53 @@
         "type",
         "payload",
         "occurredAt"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "PLAN_STEP"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PlanStepPayload"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "eventArtifactId": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,18}$"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9223372036854775807
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": true,
+                    "required": [
+                      "eventArtifactId"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
       ]
     },
     "LedgerEntry": {
@@ -418,6 +465,51 @@
             "type",
             "payload"
           ]
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "PLAN_STEP"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PlanStepPayload"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "eventArtifactId": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,18}$"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9223372036854775807
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": true,
+                    "required": [
+                      "eventArtifactId"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
         }
       ]
     },
@@ -459,6 +551,31 @@
         "cursor",
         "hasMore",
         "terminal"
+      ]
+    },
+    "PlanStepPayload": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "RUNNING",
+            "COMPLETED",
+            "FAILED",
+            "BLOCKED",
+            "CANCELLED",
+            "SKIPPED"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "description": "BLOCKED是受阻终态，不能使依赖或整体任务完成。",
+      "required": [
+        "id",
+        "status"
       ]
     }
   }

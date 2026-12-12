@@ -16,7 +16,7 @@ class SearchResultFormatterTest {
                         "method",
                         "Agent.run(String userInput)",
                         "ReAct 循环：读取用户输入，思考，调用工具，再继续下一轮。",
-                        1.42
+                        1.42, 20, 40
                 )
         );
 
@@ -25,5 +25,9 @@ class SearchResultFormatterTest {
         assertTrue(output.contains("搜索摘要:"));
         assertTrue(output.contains("最相关的入口是 [method:Agent.run(String userInput)]"));
         assertTrue(output.contains("1. [method:Agent.run(String userInput)]"));
+        assertTrue(output.contains("Agent.java:20-40"));
+        assertTrue(SearchResultFormatter.formatForTool("Agent", results).contains("Agent.java:20-40"));
+        assertTrue(output.contains("综合得分: 1.420"));
+        assertTrue(SearchResultFormatter.formatForTool("Agent", results).contains("综合得分: 1.420"));
     }
 }

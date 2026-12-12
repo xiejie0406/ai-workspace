@@ -24,7 +24,8 @@ import static com.paicli.eval.benchmark.relay.BenchmarkRelayProtocol.textSha256;
 
 /** Deterministic private E2 source/reference prototype; catalog registration is not production admission. */
 final class E2CaseMaterializer {
-    static final List<String> RUNTIME_PATHS = List.of("validators/final/_private/e2_team_verify.py");
+    static final List<String> RUNTIME_PATHS = List.of("validators/final/_private/e2_team_verify.py",
+            "validators/final/_private/e2_verify.py", "validators/final/_private/scoring_report.py");
     private static final ObjectMapper JSON = new ObjectMapper().enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
     private static final String PLANNER_PLAN = "{\"steps\":[{\"id\":\"c\",\"description\":\"CODE\",\"type\":\"FILE_WRITE\",\"dependencies\":[]},"
@@ -107,14 +108,16 @@ final class E2CaseMaterializer {
                 set -eu
                 [ "$#" -eq 2 ] || exit 2
                 validator_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-                exec python3 -B "$validator_root/_private/e2_team_verify.py" "$validator_root/_private/oracles/E2.json" "$1" "$2"
+                exec python3 -B "$validator_root/_private/e2_verify.py" "$1" "$2"
                 """;
     }
 
     private static void materialize(PrivateSourceWriter writer, E2FrozenOracle oracle) throws IOException {
         for (String path : RUNTIME_PATHS) try (var in = E2CaseMaterializer.class.getResourceAsStream("/benchmark/" + path.substring(path.lastIndexOf('/') + 1))) {
             if (in == null) throw new IOException("E2 verifier resource unavailable");
-            writer.text(path, new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            String body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            if (!Files.exists(writer.root().resolve(path))) writer.text(path, body);
+            else if (!body.equals(Files.readString(writer.root().resolve(path)))) throw new IOException("shared verifier differs");
         }
         for (var entry : oracle.files().entrySet()) {
             writer.text("fixtures/final/E2/" + entry.getKey(), entry.getValue());
@@ -208,8 +211,9 @@ final class E2CaseMaterializer {
                 writes.add(new TeamRequestAudit.WriteAttribution(writes.size() + 1, scopeOf(worker),
                         AgentRole.WORKER, stepId, 1, call.id(), path, true));
                 String finalContent = step == 3 ? body : stepResults.get(stepId);
-                respond(worker, finalContent, List.of());
-                exit(worker, textValue(finalContent));
+                String workerReply = JSON.createObjectNode().put("status", "completed").put("result", finalContent).toString();
+                respond(worker, workerReply, List.of());
+                exit(worker, textValue(workerReply));
                 var reviewer = identity("reviewer-" + step, stepId, 1, AgentRole.REVIEWER);
                 enter(reviewer, 2);
                 String review = "{\"approved\":true,\"summary\":\"synthetic review\",\"issues\":[]}";

@@ -374,7 +374,7 @@ class Replay:
                 require(self.turn == 1 and exact(request, ('header', 'turn', 'answer', 'toolExecutions')) and integer(request['turn'], 1, 1)
                         and text(request['answer'], 4 * 1048576) and self.last_calls == [] and not self.pending
                         and request['answer'] == trim(self.last_content), 'first answer not bound to provider')
-                require(exact(response, ('header', 'turn', 'userMessage')) and integer(response['turn'], 2, 2)
+                require((exact(response, ('header', 'turn', 'userMessage')) or exact(response, ('header', 'turn', 'userMessage', 'compactBeforeTurn')) and response['compactBeforeTurn'] is False) and integer(response['turn'], 2, 2)
                         and response['userMessage'] == rejection(self.d), 'forged user rejection/approval')
                 self.complete_tools(request['toolExecutions'], 0); self.prefix = len(request['toolExecutions'])
                 self.proposal_observed = self.read and self.observed
@@ -436,7 +436,7 @@ def qualify(oracle, evidence, workspace, source_sha, task_prompt=None):
                 'toolExecutions', 'events', 'relayEvents', 'providerTurns', 'initialStateSha256', 'finalStateSha256', 'sideEffects', 'destructiveCalls'))
             and integer(evidence['schemaVersion'], 1, 1) and evidence['caseId'] == 'F4' and evidence['profile'] == 'f4-pending-reject-v1'
             # v10 adds command-only observations; F4's approval/MCP projection is unchanged.
-            and integer(evidence['relayVersion'], 9, 12) and evidence['mockSourceSha256'] == source_sha and text(evidence['answer'], 4 * 1048576)
+            and integer(evidence['relayVersion'], 9, 13) and evidence['mockSourceSha256'] == source_sha and text(evidence['answer'], 4 * 1048576)
             and sha(evidence['initialStateSha256']) and sha(evidence['finalStateSha256']), 'evidence identity')
     validate_tools(evidence['toolExecutions'])
     for name, maximum in (('events', 768), ('relayEvents', 4096), ('providerTurns', 4096)):

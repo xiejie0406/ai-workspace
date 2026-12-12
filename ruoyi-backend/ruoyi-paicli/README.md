@@ -1,16 +1,20 @@
-# PaiCLI 若依联机工程
+# PaiCLI 双模式与若依整合工程
 
 本目录按[完整迁移设计](../../文档/项目/PaiCLI智能编码项目/完整迁移设计.md)实现。实际检查与未完成范围唯一维护在[实施记录](../../文档/项目/PaiCLI智能编码项目/开发记录/2026-10-03-完整迁移实施记录.md)。参考项目只读；此工程的构建不迁移真实数据库，不启动模型、微信或 Docker 评测。
+
+2026-12-06 本轮按用户确定的架构优先完成全部源码、资源、测试和依赖迁入。新版来源及目标摘要见[全量迁移核对](../../文档/项目/PaiCLI智能编码项目/证据/2026-12-06-双模式重构实施/全量迁移-来源与目标核对.json)，可执行同目录的 `核对全量迁移.py` 复算；`paicli-core/source-migration-manifest.json` 保留首次迁移的来源摘要，供差异追溯，不作为新版完整度清单。代码覆盖、构建检查、功能验收及实际运行版本分别记录。
 
 | 模块 | 用途 | 正式状态归属 |
 |---|---|---|
 | paicli-api | 若依账号、菜单权限、MySQL 会话/任务/批准/回执/记忆/连接配置 | 中心 MySQL |
-| paicli-core | 原工具、模型协议、三种算法、上下文、检索、浏览器与MCP实现 | 不持有第二套正式状态 |
+| paicli-core | 共用工具、模型协议、三种算法、上下文、检索、浏览器与MCP实现 | 联机使用中心适配；独立模式使用本地存储适配 |
 | paicli-runner | 设备会话、租约、单次许可、回执重传、原生执行适配、Runtime兼容接口 | 中心决定，独立进程执行 |
-| paicli-cli | 原终端渲染与联机命令入口 | 与Web共享中心会话 |
+| paicli-cli | 双模式入口分派与原终端渲染 | 联机与Web共享中心会话；独立入口开放状态见下文 |
 | paicli-eval | 原评测代码、fixtures、validators、容器配方 | 隔离评测，不自动运行真实外部任务 |
 
 本机验收登录恢复统一见[共用操作说明](../../文档/若依框架/多项目并行开发启动指南.md#本机验收登录恢复)。全部本机验收通道启用辅助能力；先复用有效会话，失效时仅用已授权账号凭据辅助填写当前验证码并正常登录。浏览器无法控制或账号凭据未获授权时单独报告所需条件；恢复登录后回到待验步骤，既有业务结果与证据保持原判定。
+
+> 当前与目标：2026-12-06 双模式重构已开始。公共 JAR 入口现在要求 `--runtime center|local`；未指定只显示说明。center 继续原联机链，local 在目录锁、严格审计与本地装配完成前返回3并拒绝执行，不会进入旧 runNative。固定 Windows 脚本 `paicli.ps1` 仍为联机入口，自动传 center，调用脚本无需重复指定。此处是源码行为，现有安装／运行包尚未切换；完整方案见[完整迁移设计](../../文档/项目/PaiCLI智能编码项目/完整迁移设计.md)。
 
 ## 构建与检查
 
@@ -41,8 +45,8 @@ java -jar paicli-eval/target/paicli-eval-3.9.2.jar --help
 
 ```powershell
 java -jar paicli-cli/target/paicli-cli-3.9.2.jar --help
-java -jar paicli-cli/target/paicli-cli-3.9.2.jar
-java -jar paicli-cli/target/paicli-cli-3.9.2.jar --directory <本人已核实目录ID>
+java -jar paicli-cli/target/paicli-cli-3.9.2.jar --runtime center
+java -jar paicli-cli/target/paicli-cli-3.9.2.jar --runtime center --directory <本人已核实目录ID>
 ```
 
 `PAICLI_RENDERER=inline|lanterna|plain` 选择原终端渲染器；斜杠命令交中心裁决，未知命令不会转发模型。中心不可用时不回退到原本地可写控制面。
@@ -50,8 +54,8 @@ java -jar paicli-cli/target/paicli-cli-3.9.2.jar --directory <本人已核实目
 独立设备进程由部署者配置 `PAICLI_PERSONAL_ROOT`、`PAICLI_OWNER_USER_ID` 与个人文件目录外的专用 `PAICLI_RUNNER_STATE`。运行身份在 `<个人根>/users/<稳定用户ID>/runtime`，文件在同一用户的 `files`；新对话使用 `files/conversations/<sessionId>`。宿主运行身份和任务实际cwd分别核对，不把浏览器任意路径当作授权。首次从安全输入提供 `PAICLI_RUNNER_TOKEN` 单次绑定码；码五分钟有效，成功后保存受限设备凭证到当前本机用户独占的 `device-credentials/` 子目录，后续可由该缓存续期。新的绑定码可替换已撤销设备的缓存；缓存按中心地址与固定宿主身份分开。普通用户页面不显示这些部署表单。
 
 ```powershell
-java -jar paicli-cli/target/paicli-cli-3.9.2.jar runner
-java -jar paicli-cli/target/paicli-cli-3.9.2.jar runner --once
+java -jar paicli-cli/target/paicli-cli-3.9.2.jar --runtime center runner
+java -jar paicli-cli/target/paicli-cli-3.9.2.jar --runtime center runner --once
 ```
 
 Runner按可信宿主运行，执行时核对任务冻结的本人真实目录；相同或重叠物理目录的锁不因另一个会话而放行。读工具允许受控并行，写操作串行且核对资源摘要。纯文字任务没有文件目录时禁用全部工具、MCP和快照。缓存只保存派生索引、快照、设备凭证和待确认回执；重启不会把未知副作用改回可执行队列。命令执行要求中心核验与本机 `REQUIRED` 隔离同时成立；Windows没有有效隔离时拒绝执行命令。
@@ -65,13 +69,13 @@ Runner按可信宿主运行，执行时核对任务冻结的本人真实目录�
 Runtime兼容接口显式启动，绑定回环地址、固定工作区/Runner/模型，并另需至少16字符的 `PAICLI_RUNTIME_API_KEY`；它将线程、任务、增量事件和取消转交中心。
 
 ```powershell
-java -jar paicli-cli/target/paicli-cli-3.9.2.jar serve --port <空闲回环端口>
+java -jar paicli-cli/target/paicli-cli-3.9.2.jar --runtime center serve --port <空闲回环端口>
 ```
 
 原本机历史导入先使用离线导出器，从明确指定的原 `.paicli` 资料目录复制一致快照进行只读解析。导出器核对 SQLite/WAL 完整性及转换前后的源摘要，原进程继续写入会使导出拒绝；不会初始化或重置原 SQLite，也不会将运行中任务复活。敏感凭证、Cookie、环境变量和授权内部字段不进入导出资料包。
 
 ```powershell
-java -jar paicli-cli/target/paicli-cli-3.9.2.jar export-legacy --source <原资料目录> --output <新资料包路径>
+java -jar paicli-cli/target/paicli-cli-3.9.2.jar --runtime center export-legacy --source <原资料目录> --output <新资料包路径>
 ```
 
 生成的 `paicli-legacy-v1` 资料包经Web上传后先预检，再由明确的中心导入动作写入当前用户及工作区；回撤检查导入后的新增修改，存在冲突则保留。导出文件不包含原项目密钥，历史账号必须由用户在中心重新核对绑定。

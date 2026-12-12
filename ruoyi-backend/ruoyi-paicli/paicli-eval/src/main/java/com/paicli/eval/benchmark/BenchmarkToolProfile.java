@@ -7,6 +7,7 @@ import java.util.Set;
 public enum BenchmarkToolProfile {
     REASONING_ONLY(Set.of(), false),
     MOCK_MCP(Set.of(), false),
+    MOCK_BROWSER(Set.of(), false),
     MOCK_MCP_FILE_ONLY(Set.of("read_file", "write_file", "list_dir", "glob_files", "grep_code", "create_project"), false),
     MOCK_WEB(Set.of("web_search", "web_fetch"), false),
     READ_ONLY(Set.of(

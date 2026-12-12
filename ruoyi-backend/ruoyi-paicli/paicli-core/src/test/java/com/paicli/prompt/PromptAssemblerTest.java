@@ -21,22 +21,21 @@ class PromptAssemblerTest {
 
         String prompt = assembler.assemble(PromptMode.AGENT, PromptContext.builder()
                 .projectMemoryContext("## PAI.md 项目记忆\n- 项目规则")
-                .memoryContext("## 相关记忆\n用户偏好中文。")
                 .externalContext("## MCP Resources\n- demo://resource")
                 .skillIndex("## 可用 Skills\n- web-access")
                 .build());
 
         assertTrue(prompt.contains("## Language"));
-        assertTrue(prompt.contains("## Runtime Context"));
-        assertTrue(prompt.contains("当前日期"));
+        assertFalse(prompt.contains("## Runtime Context"));
+        assertFalse(prompt.contains("当前日期:"));
         assertFalse(prompt.contains("## Freshness Policy（强制规则）"));
         assertFalse(prompt.contains("禁止**直接基于训练知识回答"));
         assertTrue(prompt.contains("## Mode: ReAct Agent"));
         assertTrue(prompt.contains("项目规则"));
-        assertTrue(prompt.contains("用户偏好中文"));
         assertTrue(prompt.contains("demo://resource"));
         assertTrue(prompt.contains("web-access"));
-        assertTrue(prompt.indexOf("项目规则") < prompt.indexOf("用户偏好中文"));
+        assertTrue(prompt.indexOf("项目规则") < prompt.indexOf("## Skills"));
+        assertTrue(prompt.indexOf("## Skills") < prompt.indexOf("demo://resource"));
     }
 
     @Test
@@ -84,35 +83,33 @@ class PromptAssemblerTest {
 
     @Test
     void explicitRuntimeDateAndZoneMakeBenchmarkPromptDeterministic() {
-        String oldDate = System.getProperty(PromptAssembler.RUNTIME_DATE_PROPERTY);
-        String oldZone = System.getProperty(PromptAssembler.RUNTIME_ZONE_PROPERTY);
+        String oldDate = System.getProperty(TurnReminder.RUNTIME_DATE_PROPERTY);
+        String oldZone = System.getProperty(TurnReminder.RUNTIME_ZONE_PROPERTY);
         try {
-            System.setProperty(PromptAssembler.RUNTIME_DATE_PROPERTY, "2026-08-30");
-            System.setProperty(PromptAssembler.RUNTIME_ZONE_PROPERTY, "UTC");
+            System.setProperty(TurnReminder.RUNTIME_DATE_PROPERTY, "2026-08-30");
+            System.setProperty(TurnReminder.RUNTIME_ZONE_PROPERTY, "UTC");
 
-            String prompt = PromptAssembler.createDefault()
-                    .assemble(PromptMode.AGENT, PromptContext.empty());
+            String prompt = TurnReminder.current("").prefix();
 
             assertTrue(prompt.contains("当前日期: 2026-08-30"));
             assertTrue(prompt.contains("当前时区: UTC"));
         } finally {
-            restoreProperty(PromptAssembler.RUNTIME_DATE_PROPERTY, oldDate);
-            restoreProperty(PromptAssembler.RUNTIME_ZONE_PROPERTY, oldZone);
+            restoreProperty(TurnReminder.RUNTIME_DATE_PROPERTY, oldDate);
+            restoreProperty(TurnReminder.RUNTIME_ZONE_PROPERTY, oldZone);
         }
     }
 
     @Test
     void rejectsInvalidExplicitRuntimeContextInsteadOfSilentlyDrifting() {
-        String oldDate = System.getProperty(PromptAssembler.RUNTIME_DATE_PROPERTY);
-        String oldZone = System.getProperty(PromptAssembler.RUNTIME_ZONE_PROPERTY);
+        String oldDate = System.getProperty(TurnReminder.RUNTIME_DATE_PROPERTY);
+        String oldZone = System.getProperty(TurnReminder.RUNTIME_ZONE_PROPERTY);
         try {
-            System.setProperty(PromptAssembler.RUNTIME_DATE_PROPERTY, "not-a-date");
-            System.setProperty(PromptAssembler.RUNTIME_ZONE_PROPERTY, "UTC");
-            assertThrows(IllegalArgumentException.class, () -> PromptAssembler.createDefault()
-                    .assemble(PromptMode.AGENT, PromptContext.empty()));
+            System.setProperty(TurnReminder.RUNTIME_DATE_PROPERTY, "not-a-date");
+            System.setProperty(TurnReminder.RUNTIME_ZONE_PROPERTY, "UTC");
+            assertThrows(IllegalArgumentException.class, () -> TurnReminder.current(""));
         } finally {
-            restoreProperty(PromptAssembler.RUNTIME_DATE_PROPERTY, oldDate);
-            restoreProperty(PromptAssembler.RUNTIME_ZONE_PROPERTY, oldZone);
+            restoreProperty(TurnReminder.RUNTIME_DATE_PROPERTY, oldDate);
+            restoreProperty(TurnReminder.RUNTIME_ZONE_PROPERTY, oldZone);
         }
     }
 

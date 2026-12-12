@@ -14,8 +14,14 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
+    <!-- 仅契约回归跨真实HTTP校验Runner请求与中心控制器；不进入中心运行依赖。 -->
+    <dependency><groupId>com.ruoyi</groupId><artifactId>paicli-runner</artifactId><version>${ruoyi.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><version>3.49.1.0</version><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>
+    <!-- 共用唯一无依赖的Skill格式解析源码，不把原生工具/LLM实现加入中心运行包。 -->
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><executions><execution><id>shared-skill-frontmatter</id><phase>generate-sources</phase><goals><goal>copy-resources</goal></goals><configuration><outputDirectory>${project.build.directory}/generated-sources/skill-contract</outputDirectory><resources><resource><directory>${project.basedir}/../paicli-core/src/main/java</directory><filtering>false</filtering><includes><include>com/paicli/skill/SkillFrontmatterParser.java</include></includes></resource></resources></configuration></execution></executions></plugin>
+    <plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.6.0</version><executions><execution><id>skill-contract-source</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals><configuration><sources><source>${project.build.directory}/generated-sources/skill-contract</source></sources></configuration></execution></executions></plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><configuration><release>17</release><parameters>true</parameters></configuration></plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin>
   </plugins></build>

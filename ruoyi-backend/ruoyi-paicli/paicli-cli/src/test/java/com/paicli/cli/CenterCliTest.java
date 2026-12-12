@@ -168,13 +168,27 @@ class CenterCliTest {
         public com.paicli.hitl.ApprovalResult promptApproval(com.paicli.hitl.ApprovalRequest request) { return com.paicli.hitl.ApprovalResult.reject("fixture"); }
         public int openPalette(String title,List<String> items) { return -1; }
     }
+    @Test void resumeSwitchesNextSubmissionToOriginalIdAndNeverCreatesOrCopiesSession()throws Exception{
+        FakeGateway gateway=new FakeGateway();gateway.response=new CenterCommandGateway.CommandResult(true,"restored",Map.of("resumeSession",Map.of("id","11","directoryContextId","20","runnerId","30","mode","REACT","approvalMode","ASK","modelId","40","model","restored-model","eventCursor",7)));
+        var cli=cli(gateway);try(var renderer=renderer()){
+            assertTrue(cli.dispatch("/resume 11",renderer));gateway.events=List.of(new CenterCommandGateway.Event(8,"TASK_COMPLETED",Map.of("taskId","99"),true));
+            assertTrue(cli.dispatch("继续原对话",renderer));
+        }
+        assertEquals(List.of("11"),gateway.submittedSessions);assertEquals("restored-model",cli.status().model());assertEquals(List.of("resume"),gateway.commands);
+    }
+    @Test void oneShotTrustPreviewOrFailedPreviewNeverApprovesImplicitly()throws Exception{
+        FakeGateway gateway=new FakeGateway();gateway.response=new CenterCommandGateway.CommandResult(true,"preview",Map.of("trustConfirmationRequired",true,"configId","5","hash","a".repeat(64),"version",1));
+        try(var renderer=renderer()){assertFalse(cli(gateway).dispatch("/mcp trust test",renderer));}assertEquals(List.of("trust test"),gateway.arguments);assertEquals(0,gateway.submissions);
+        gateway.response=new CenterCommandGateway.CommandResult(false,"preview denied",Map.of());try(var renderer=renderer()){assertFalse(cli(gateway).dispatch("/skill trust denied",renderer));}assertEquals(2,gateway.commands.size());
+    }
     private static final class FakeGateway implements CenterCommandGateway {
+        final List<String> submittedSessions=new ArrayList<>();
         final List<String> commands = new ArrayList<>(), executionModes = new ArrayList<>(), arguments=new ArrayList<>();
         final Deque<CommandResult> responses=new ArrayDeque<>(); int submissions; int polls;
         final List<String> taskPolls=new ArrayList<>();
         CommandResult response = new CommandResult(true, "ok", Map.of()); List<Event> events = List.of();
         public Session open(OpenSession request) { throw new UnsupportedOperationException(); }
-        public Turn submit(String session, String text, String mode, List<Attachment> attachments) { submissions++; executionModes.add(mode); return new Turn("99", "ENQUEUED"); }
+        public Turn submit(String session, String text, String mode, List<Attachment> attachments) { submissions++; submittedSessions.add(session); executionModes.add(mode); return new Turn("99", "ENQUEUED"); }
         public CommandResult command(String session, String name, String argument) { commands.add(name);arguments.add(argument);return commands.size()>1&&!responses.isEmpty()?responses.removeFirst():response; }
         public List<Event> events(String session, long after, int limit) { polls++; return events; }
         public List<Event> taskEvents(String task,long after,int limit){taskPolls.add(task+":"+after);assertEquals(200,limit);return List.of(new Event(after==0?1:2,after==0?"APPROVAL_REQUIRED":"TASK_COMPLETED",Map.of("taskId",task),after!=0));}

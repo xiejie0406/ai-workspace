@@ -1,6 +1,7 @@
 package com.paicli.llm;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.paicli.prompt.TurnReminder;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -83,7 +84,28 @@ public interface LlmClient {
     record Message(String role, String content, String reasoningContent, List<ToolCall> toolCalls,
                    String toolCallId, List<ContentPart> contentParts,
                    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-                   List<JsonNode> responseItems) {
+                   List<JsonNode> responseItems,
+                   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                   TurnReminder turnReminder) {
+        public Message {
+            if (turnReminder != null && !"user".equals(role))
+                throw new IllegalArgumentException("Only user messages may carry a turn reminder");
+        }
+
+        public Message(String role, String content, String reasoningContent, List<ToolCall> toolCalls,
+                       String toolCallId, List<ContentPart> contentParts, List<JsonNode> responseItems) {
+            this(role, content, reasoningContent, toolCalls, toolCallId, contentParts, responseItems, null);
+        }
+
+        public Message withTurnReminder(String memory) {
+            return new Message(role, content, reasoningContent, toolCalls, toolCallId, contentParts,
+                    responseItems, TurnReminder.current(memory));
+        }
+
+        public String modelText() {
+            return turnReminder == null ? content : turnReminder.prefix() + (content == null ? "" : content);
+        }
+
         public Message(String role, String content, String reasoningContent, List<ToolCall> toolCalls,
                        String toolCallId, List<ContentPart> contentParts) {
             this(role, content, reasoningContent, toolCalls, toolCallId, contentParts, null);
@@ -181,14 +203,14 @@ public interface LlmClient {
                     ? "图片附件已省略 {count} 张。"
                     : noticeTemplate;
             stripped.add(ContentPart.text("[" + notice.replace("{count}", String.valueOf(omitted)) + "]"));
-            return new Message(role, plainText(stripped), reasoningContent, toolCalls, toolCallId, List.copyOf(stripped), responseItems);
+            return new Message(role, plainText(stripped), reasoningContent, toolCalls, toolCallId, List.copyOf(stripped), responseItems, turnReminder);
         }
 
         public Message withoutReasoningContent() {
             if (reasoningContent == null || reasoningContent.isBlank()) {
                 return this;
             }
-            return new Message(role, content, null, toolCalls, toolCallId, contentParts, responseItems);
+            return new Message(role, content, null, toolCalls, toolCallId, contentParts, responseItems, turnReminder);
         }
 
         private static String plainText(List<ContentPart> parts) {

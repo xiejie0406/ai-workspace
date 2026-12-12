@@ -13,6 +13,14 @@ class CodeAnalyzerTest {
     private final CodeAnalyzer analyzer = new CodeAnalyzer();
 
     @Test
+    void callInInnerClassBelongsOnlyToItsDeclaringMethod() {
+        var unit = JavaSourceParser.parse("class Outer { class Inner { void run() { helper(); } } }");
+        var calls = analyzer.analyze(Path.of("Outer.java"), unit).stream()
+                .filter(r -> r.relationType().equals("calls")).toList();
+        assertEquals(List.of(new CodeRelation("Outer.java", "Inner.run", null, "helper", "calls")), calls);
+    }
+
+    @Test
     void testAnalyzeSampleService() throws Exception {
         Path path = Paths.get("src/test/resources/rag/SampleService.java").toAbsolutePath();
         List<CodeRelation> relations = analyzer.analyzeFile(path);

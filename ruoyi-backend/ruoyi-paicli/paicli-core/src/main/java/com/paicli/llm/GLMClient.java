@@ -143,4 +143,8 @@ public class GLMClient extends AbstractOpenAiCompatibleClient {
         }
         return value;
     }
+    @Override LlmRetryPolicy retryPolicy() {
+        return benchmarkMaxOutputTokens == null ? super.retryPolicy() : LlmRetryPolicy.singleAttempt();
+    }
+
 }

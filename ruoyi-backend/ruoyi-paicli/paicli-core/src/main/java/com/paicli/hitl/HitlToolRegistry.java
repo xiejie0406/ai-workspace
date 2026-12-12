@@ -28,7 +28,12 @@ public class HitlToolRegistry extends ToolRegistry {
     static final int AUTO_ESCALATE_AFTER = 3;
 
     public HitlToolRegistry(HitlHandler hitlHandler) {
-        super();
+        this(hitlHandler, new AuditLog());
+    }
+
+    /** 本地严格审计和默认兼容审计复用同一授权、工具执行路径。 */
+    protected HitlToolRegistry(HitlHandler hitlHandler, AuditLog auditLog) {
+        super(auditLog);
         this.hitlHandler = hitlHandler;
     }
 
@@ -53,7 +58,8 @@ public class HitlToolRegistry extends ToolRegistry {
         boolean needsApproval = hitlHandler.isEnabled()
                 ? ApprovalPolicy.requiresApproval(name)
                 : hitlHandler.isHighRiskConfirmationEnabled() && ApprovalPolicy.requiresConfirmationByDefault(name);
-        if (!needsApproval) {
+        // 参数不合法的调用注定失败：不弹确认框、不调审查模型、不计入 auto 连续被拦次数，直接走执行路径拿到校验错误
+        if (!needsApproval || argumentError(name, argumentsJson) != null) {
             return super.doExecuteTool(name, argumentsJson);
         }
         BrowserCheckResult browserCheck = checkBrowserTool(name, argumentsJson, true);
@@ -68,13 +74,22 @@ public class HitlToolRegistry extends ToolRegistry {
             }
         }
         if (inAutoMode()) {
+            if (sensitiveNotice == null && ApprovalPolicy.canAutoApproveBrowserTool(name, argumentsJson)) {
+                consecutiveAutoDenials.set(0);
+                String reason = "Chrome 导航或页面读取，网址来源和标签页归属仍由策略检查";
+                getAuditLog().record(AuditLog.AuditEntry.allowByAutoBrowser(
+                        name, argumentsJson, reason, 0L, browserCheck.metadata()));
+                hitlHandler.onAutoApproved(name, reason);
+                return super.doExecuteTool(name, argumentsJson);
+            }
             return executeInAutoMode(name, argumentsJson, sensitiveNotice);
         }
         return executeAfterExplicitApproval(name, argumentsJson, sensitiveNotice, null);
     }
 
     /**
-     * auto 模式不打断用户：Shell 命令由分类器审查，放行就执行；不放行、审查失败，以及 MCP 工具、回滚快照、
+     * auto 模式直接执行已知 Chrome 导航和页面读取；Shell 命令由分类器审查，放行就执行。
+     * 不放行、审查失败，以及其他 MCP 工具、回滚快照、
      * 敏感页面改写这些不交给分类器的操作，都作为失败结果交回模型，让它换做法或向用户说明。
      * 同一轮连续被拦到 {@link #AUTO_ESCALATE_AFTER} 次才转人工审批，避免模型反复试探把任务卡住。
      */
@@ -100,7 +115,7 @@ public class HitlToolRegistry extends ToolRegistry {
                 reason = review.reason();
             }
         } else if (ApprovalPolicy.mcpServerName(name) != null) {
-            reason = "auto 模式不自动执行 MCP 工具，它的实际行为由外部 server 决定";
+            reason = "auto 模式仅自动执行 Chrome 导航和页面读取；其他 MCP 操作需要确认";
         } else {
             reason = "auto 模式不自动执行" + ("revert_turn".equals(name) ? "回滚快照，它会批量覆盖工作区文件" : "该操作");
         }

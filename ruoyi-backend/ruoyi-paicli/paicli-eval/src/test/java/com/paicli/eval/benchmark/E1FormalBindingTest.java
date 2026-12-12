@@ -39,7 +39,7 @@ class E1FormalBindingTest {
         assertThrows(IOException.class, () -> a.begin(request, dirs.workspace, dirs.home));
         a.finish(null); assertThrows(IOException.class, a::evidence); assertThrows(IOException.class, a::audit);
         assertThrows(IOException.class, () -> a.begin(request, dirs.workspace, dirs.home));
-        assertEquals(24, FinalSourceRecipeCatalog.implementedIds().size()); assertFalse(FinalSourceRecipeCatalog.missingIds().contains("E1"));
+        assertTrue(FinalSourceRecipeCatalog.implementedIds().contains("E1")); assertFalse(FinalSourceRecipeCatalog.missingIds().contains("E1"));
     }
     @Test void rejectsPromptModeToolAndInputDriftBeforeClaimingSession() throws Exception {
         var plan = E1BindingTestSource.generate(temp.resolve("source")); var binding = FormalPlanBinding.capture(plan);

@@ -80,6 +80,23 @@ class AgentMemoryHintTest {
         }
     }
 
+    @Test
+    void centralChromeRememberHintDoesNotBypassConsumedToolPermission() {
+        StubGLMClient client = new StubGLMClient(List.of(
+                new LlmClient.ChatResponse("assistant", "已打开链接。", null, 20, 10),
+                new LlmClient.ChatResponse("assistant", "请通过已授权记忆工具保存。", null, 20, 10)));
+        com.paicli.tool.ToolRegistry tools = new com.paicli.tool.ToolRegistry();
+        tools.setCentralStateMode(true);
+        var memory = new com.paicli.memory.MemoryManager(client, 0, 100_000,
+                new com.paicli.memory.LongTermMemory(new com.paicli.memory.EmptyReadOnlyMemoryStore()));
+        Agent agent = new Agent(client, tools, memory);
+        agent.runExplicitTask("打开 https://www.yuque.com/itwanger/gykdzg 这个语雀文档", "打开 https://www.yuque.com/itwanger/gykdzg 这个语雀文档");
+        String result = agent.runExplicitTask("你可以直接复用我已经登录的Chrome，记一下", "你可以直接复用我已经登录的Chrome，记一下");
+        assertEquals(Agent.RunOutcome.COMPLETED, agent.getLastRunOutcome());
+        assertTrue(result.contains("授权"));
+        assertTrue(memory.getLongTermMemory().getAll().isEmpty());
+    }
+
     private static void restore(String key, String value) {
         if (value == null) {
             System.clearProperty(key);

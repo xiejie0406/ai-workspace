@@ -28,6 +28,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -44,7 +45,7 @@ public final class CenterCli {
             .map(hint -> hint.insertText().split("\\s+", 2)[0].substring(1))
             .collect(Collectors.toSet());
     private final CenterCommandGateway gateway;
-    private final CenterCommandGateway.Session session;
+    private volatile CenterCommandGateway.Session session;
     private final AtomicBoolean cancellation = new AtomicBoolean();
     private long cursor;
     private String mode;
@@ -304,6 +305,35 @@ public final class CenterCli {
             }
             cancellation.set(false);
             CenterCommandGateway.CommandResult result = gateway.command(session.id(), name, arguments);
+            if(result.successful()&&result.data().get("resumeChoices") instanceof List<?> choices){
+                if(!interactiveApprovals){renderCommandData(name,arguments,result.data(),renderer);return true;}
+                int selected=renderer.openPalette("恢复原中心会话",choices.stream().map(value->{Map<?,?> row=(Map<?,?>)value;return row.get("id")+" · "+row.get("title");}).toList());
+                if(selected<0||selected>=choices.size())return false;
+                Map<?,?> choice=(Map<?,?>)choices.get(selected);
+                return dispatch("/resume "+choice.get("id")+" --version "+choice.get("version"),renderer);
+            }
+            if(result.successful()&&Boolean.TRUE.equals(result.data().get("trustConfirmationRequired"))){
+                renderCommandData(name,arguments,result.data(),renderer);
+                if(!interactiveApprovals){renderer.stream().println("尚未批准。核对摘要后使用 trust <ID> --hash <摘要> --version <版本>。");return false;}
+                if(renderer.openPalette("仅批准刚才显示的配置摘要及版本",List.of("确认批准","取消"))!=0)return false;
+                Object id=result.data().get("configId"),hash=result.data().get("hash"),version=result.data().get("version");
+                if(id==null||hash==null||version==null||!id.toString().matches("[1-9][0-9]{0,18}")||!hash.toString().matches("[a-f0-9]{64}")||!version.toString().matches("[1-9][0-9]{0,18}"))throw new IOException("中心信任预览不完整，未批准");
+                return dispatch("/"+name+" trust "+id+" --hash "+hash+" --version "+version,renderer);
+            }
+            if(result.successful()&&result.data().get("resumeSession") instanceof Map<?,?> restored){
+                String id=String.valueOf(restored.get("id")),directory=Objects.toString(restored.get("directoryContextId"),""),runner=Objects.toString(restored.get("runnerId"),"");
+                String restoredMode=Objects.toString(restored.get("mode"),""),modelId=Objects.toString(restored.get("modelId"),"");
+                if(!id.matches("[1-9][0-9]{0,18}")||!id.equals(arguments.split("\\s+")[0])||!Set.of("REACT","PLAN","TEAM").contains(restoredMode)||!modelId.matches("[1-9][0-9]{0,18}"))throw new IOException("中心恢复回执损坏，当前会话未切换");
+                if(gateway.browserHosted()&&!session.id().equals(id))throw new IOException("网页终端不能切换其绑定会话");
+                if(!Objects.toString(session.directoryContextId(),"").equals(directory))throw new IOException("恢复回执越过当前目录，未切换会话");
+                String selectedMode="REACT".equals(restoredMode)?Objects.toString(restored.get("approvalMode"),"ASK").toLowerCase(java.util.Locale.ROOT):restoredMode.toLowerCase(java.util.Locale.ROOT);
+                long last=Long.parseLong(Objects.toString(restored.get("eventCursor"),"0"));if(last<0)throw new IOException("恢复游标非法");
+                session=new CenterCommandGateway.Session(id,directory,runner,selectedMode,Objects.toString(restored.get("provider"),""),Objects.toString(restored.get("model"),""),modelId,last);
+                cursor=last;mode=selectedMode;hitlEnabled="ask".equals(mode);model=session.model();restoredTurn=null;activeTurn=null;pendingExecution=null;
+                contextWindow=0;contextTokens=0;inputTokens=0;outputTokens=0;cachedTokens=0;estimatedCost=null;runtimeMcpSummary=null;runtimeSkillSummary=null;
+                Map<String,Object> restoredPresentation=new java.util.LinkedHashMap<>();restored.forEach((key,value)->restoredPresentation.put(String.valueOf(key),value));updatePresentation(restoredPresentation);
+                if(completion!=null)completion.refresh(gateway,id);
+            }
             renderer.stream().println(result.message());
             if (result.successful()) updatePresentation(result.data());
             if (result.successful() && !result.data().isEmpty() && queuedTask(result.data()) == null)

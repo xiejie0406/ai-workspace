@@ -11,18 +11,7 @@ import java.util.Locale;
 /**
  * 按环境变量 / .env / 系统属性选择 SearchProvider 实现。
  *
- * 自动选择优先级（未显式 SEARCH_PROVIDER 时）：
- * <ol>
- *   <li>有 {@code GLM_API_KEY} → zhipu（智谱 Web Search，与 GLM 推理共用 Key，国内首选）</li>
- *   <li>有 {@code SERPAPI_KEY} → serpapi（国际通用，付费即开即用）</li>
- *   <li>有 {@code SEARXNG_URL} → searxng（开源自托管，免费）</li>
- *   <li>有 {@code DEEPSEEK_API_KEY} → deepseek（原生搜索，包含一次独立模型调用）</li>
- *   <li>都没有 → 占位 zhipu provider，isReady() 为 false，由调用方提示用户</li>
- * </ol>
- *
- * 显式 {@code SEARCH_PROVIDER}（zhipu / serpapi / searxng / deepseek）会跳过自动判断。
- *
- * 这里不做单例缓存，由调用方按需缓存（如 ToolRegistry 的 webSearchProvider 字段）。
+ * 自动选择顺序是 DeepSeek、智谱、SerpAPI、SearXNG。有显式配置时优先使用配置。
  */
 public final class SearchProviderFactory {
 
@@ -42,7 +31,7 @@ public final class SearchProviderFactory {
         log.info("SearchProvider chosen: {}", chosen);
 
         return switch (chosen) {
-            case "deepseek" -> new DeepSeekSearchProvider(deepseekKey, readEnv("DEEPSEEK_SEARCH_MODEL"));
+            case "deepseek" -> new DeepSeekSearchProvider(deepseekKey);
             case "searxng" -> new SearxngSearchProvider(searxngUrl);
             case "serpapi" -> new SerpApiSearchProvider(serpKey);
             default -> new ZhipuSearchProvider(glmKey, zhipuEngine);
@@ -54,6 +43,9 @@ public final class SearchProviderFactory {
         if (explicit != null && !explicit.isBlank()) {
             return explicit.trim().toLowerCase(Locale.ROOT);
         }
+        if (deepseekKey != null && !deepseekKey.isBlank()) {
+            return "deepseek";
+        }
         if (glmKey != null && !glmKey.isBlank()) {
             return "zhipu";
         }
@@ -63,10 +55,7 @@ public final class SearchProviderFactory {
         if (searxngUrl != null && !searxngUrl.isBlank()) {
             return "searxng";
         }
-        if (deepseekKey != null && !deepseekKey.isBlank()) {
-            return "deepseek";
-        }
-        return "zhipu"; // 默认占位，isReady() 会为 false
+        return "deepseek"; // 默认占位，isReady() 会为 false
     }
 
     private static String readEnv(String key) {

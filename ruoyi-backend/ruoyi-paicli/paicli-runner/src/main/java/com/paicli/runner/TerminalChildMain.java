@@ -18,7 +18,8 @@ public final class TerminalChildMain {
                 catch(Exception expired){System.exit(2);}
             },5,5,TimeUnit.SECONDS);
             // 同原Main的正式分派入口：所有业务仍经CenterCli和中心Gateway，绝不进入runNative。
-            int result=CenterGateway.run(args);watchdog.shutdownNow();System.exit(result);
+            var request=com.paicli.runtime.RuntimeLaunchRequest.hosted(args);
+            int result=CenterGateway.run(request.arguments());watchdog.shutdownNow();System.exit(result);
         }catch(Exception failed){watchdog.shutdownNow();System.err.println("网页终端短期身份不可用");System.exit(2);}
     }
 }

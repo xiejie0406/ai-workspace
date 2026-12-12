@@ -43,11 +43,9 @@ class FinalSourceRecipeCatalogTest {
     void onlyTheReferencePrototypeRecipesAreImplementedAndEveryOtherRecipeFailsClosed() {
         assertEquals(List.of(
                         "A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "B5", "B6",
-                        "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E1", "E2", "F1", "F2", "F3", "F4", "G1", "G2"),
+                        "C1", "C2", "C3", "D1", "D2", "D3", "D4", "D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F4", "G1", "G2"),
                 FinalSourceRecipeCatalog.implementedIds());
-        assertEquals(3, FinalSourceRecipeCatalog.missingIds().size());
-        assertEquals("D5", FinalSourceRecipeCatalog.missingIds().get(0));
-        assertEquals("E4", FinalSourceRecipeCatalog.missingIds().get(2));
+        assertEquals(List.of(), FinalSourceRecipeCatalog.missingIds());
         assertEquals("MOCK_MCP_FILE_ONLY", FinalSourceRecipeCatalog.require("F3").toolProfile());
         assertEquals("FILE_ONLY", FinalSourceRecipeCatalog.require("E1").toolProfile());
         assertTrue(FinalSourceRecipeCatalog.recipes().stream()

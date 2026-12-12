@@ -161,7 +161,7 @@ class SubAgentTest {
                     AgentMessage.task("orchestrator", "列出当前目录并分析"),
                     new PrintStream(new ByteArrayOutputStream()));
 
-            assertEquals(AgentMessage.Type.RESULT, result.type());
+            assertEquals(AgentMessage.Type.PARTIAL, result.type());
             assertTrue(result.content().contains("部分完成"));
             assertEquals(2, llm.toolSnapshots.size());
             assertTrue(llm.toolSnapshots.get(1).isEmpty(), "SubAgent 收尾调用不得暴露工具");

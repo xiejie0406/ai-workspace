@@ -99,10 +99,13 @@ public class TokenBudget {
         if (messages == null) return 0;
         int total = 0;
         for (LlmClient.Message msg : messages) {
+            if (msg.turnReminder() != null) {
+                total += MemoryEntry.estimateTokens(msg.turnReminder().prefix());
+            }
             if (msg.responseItems() != null) for (var item : msg.responseItems()) {
                 if ("reasoning".equals(item.path("type").asText())) total += MemoryEntry.estimateTokens(item.toString());
             }
-            if (msg.contentParts() != null) {
+            if (msg.hasContentParts()) {
                 for (LlmClient.ContentPart part : msg.contentParts()) {
                     if (part == null) {
                         continue;

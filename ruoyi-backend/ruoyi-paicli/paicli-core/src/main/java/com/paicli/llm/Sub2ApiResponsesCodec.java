@@ -36,6 +36,9 @@ final class Sub2ApiResponsesCodec {
             if (message.hasContentParts()) {
                 ObjectNode item=input.addObject().put("role",message.role());
                 ArrayNode parts=item.putArray("content");
+                if (message.turnReminder()!=null) {
+                    parts.addObject().put("type","input_text").put("text",message.turnReminder().prefix());
+                }
                 for (LlmClient.ContentPart part : message.contentParts()) {
                     if (part.isText()) {
                         parts.addObject().put("type","assistant".equals(message.role())?"output_text":"input_text").put("text",part.text());
@@ -43,9 +46,9 @@ final class Sub2ApiResponsesCodec {
                         parts.addObject().put("type","input_image").put("image_url","data:"+part.mimeType()+";base64,"+part.imageBase64());
                     }
                 }
-            } else if (message.content()!=null && !message.content().isEmpty()) {
+            } else if (message.modelText()!=null && !message.modelText().isEmpty()) {
                 ObjectNode text=input.addObject().put("role",message.role());
-                text.putArray("content").addObject().put("type","assistant".equals(message.role())?"output_text":"input_text").put("text",message.content());
+                text.putArray("content").addObject().put("type","assistant".equals(message.role())?"output_text":"input_text").put("text",message.modelText());
             }
             if (message.toolCalls()!=null) for (LlmClient.ToolCall call : message.toolCalls()) {
                 input.addObject().put("type","function_call").put("call_id",call.id()).put("name",call.function().name()).put("arguments",call.function().arguments());

@@ -230,7 +230,13 @@ def header(value, direction, kind, call=True, seq=None):
 
 
 def message(value):
-    require(exact(value, MESSAGE_KEYS) and value['role'] in ('system', 'user', 'assistant', 'tool')
+    keys = MESSAGE_KEYS
+    if 'turnReminder' in value:
+        keys += ' turnReminder'
+        clock = value['turnReminder']
+        require(value['role'] == 'user' and exact(clock, 'date zone memory') and clock['zone'] == 'UTC'
+                and clock['memory'] == '' and re.fullmatch(r'\d{4}-\d{2}-\d{2}', clock['date']), 'frozen user reminder')
+    require(exact(value, keys) and value['role'] in ('system', 'user', 'assistant', 'tool')
             and text(value['content']) and (value['reasoningContent'] is None or text(value['reasoningContent']))
             and (value['toolCallId'] is None or text(value['toolCallId'], 128))
             and value['contentParts'] == [] and isinstance(value['toolCalls'], list), 'text message schema')
@@ -288,7 +294,8 @@ def audit_trace(audit, evidence, source):
             message(m)
         if history is None:
             require(len(request['messages']) == 2 and request['messages'][0]['role'] == 'system'
-                    and request['messages'][1] == history_message('user', source['prompt']), 'frozen first user input')
+                    and {k: v for k, v in request['messages'][1].items() if k != 'turnReminder'}
+                    == history_message('user', source['prompt']), 'frozen first user input')
             require(request['messages'][0]['toolCalls'] == [] and request['messages'][0]['toolCallId'] is None
                     and request['messages'][0]['reasoningContent'] is None, 'initial system shape')
             history = request['messages'][:]
@@ -448,19 +455,35 @@ def read_integer(value, fallback):
 
 
 def read_coverage(args, result, path, content):
-    lines = content.splitlines()
+    lines = re.split(r'\r\n|\r|\n', content)
+    if lines[-1] == '':
+        lines.pop()
     if 'offset' not in args and 'limit' not in args:
-        return set(range(len(lines))) if result == '文件内容:\n' + content else set()
+        if result == '文件内容:\n' + content:  # 兼容旧记录
+            return set(range(len(lines)))
+        clipped = re.sub(r'[^\r\n]{2001,}', lambda m: m[0][:2000] + '…（单行已截断）', content)
+        return {i for i, line in enumerate(lines) if len(line) <= 2000} if result == '文件内容:\n' + clipped else set()
     offset = max(1, read_integer(args.get('offset'), 1))
     limit = max(1, min(read_integer(args.get('limit'), 200), 2000))
     if offset > len(lines):
         return set()
     end = min(offset - 1 + limit, len(lines))
-    expected = '文件内容: ' + posixpath.basename(path) + f' (lines {offset}-{end} of {len(lines)})\n'
-    expected += ''.join(f'{i + 1:5d} | {lines[i]}\n' for i in range(offset - 1, end))
-    if end < len(lines):
-        expected += f'...(已截断，可用 offset={end + 1} 继续读取)'
-    return set(range(offset - 1, end)) if result == expected.strip(TRIM) else set()
+    for legacy in (False, True):
+        total = f' of {len(lines)}' if legacy or end == len(lines) else ''
+        text = f'文件内容: {posixpath.basename(path)} (lines {offset}-{end}{total})\n'
+        covered = set()
+        for i in range(offset - 1, end):
+            line = lines[i]
+            if legacy or len(line) <= 2000:
+                covered.add(i)
+            else:
+                line = line[:2000] + '…（单行已截断）'
+            text += f'{i + 1:5d} | {line}\n'
+        if end < len(lines):
+            text += f'...(已截断，可用 offset={end + 1} 继续读取)'
+        if result == text.strip(''.join(chr(i) for i in range(33))):
+            return covered
+    return set()
 
 
 def grep_coverage(result, path, content):

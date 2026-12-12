@@ -142,11 +142,16 @@ def tool_path(args, workspace):
     return path.as_posix()
 
 
-def read_result(name, text, args):
+def read_result(name, text, args, legacy=False):
     """Independently reproduce native full/ranged read_file; union actual observed rows."""
-    lines = text.splitlines()
+    lines = re.split(r'\r\n|\r|\n', text)
+    if lines[-1] == '':
+        lines.pop()
     if 'offset' not in args and 'limit' not in args:
-        return '文件内容:\n' + text, set(range(len(lines)))
+        observed = {i for i, line in enumerate(lines) if legacy or len(line) <= 2000}
+        if not legacy:
+            text = re.sub(r'[^\r\n]{2001,}', lambda m: m[0][:2000] + '…（单行已截断）', text)
+        return '文件内容:\n' + text, observed
     def parameter(key, default):
         value = args.get(key)
         value = value if isinstance(value, str) else compact(value)
@@ -159,11 +164,19 @@ def read_result(name, text, args):
     if offset > len(lines):
         return '文件内容: %s 共 %d 行，offset 超出范围' % (name, len(lines)), set()
     end = min(offset - 1 + limit, len(lines))
-    result = '文件内容: %s (lines %d-%d of %d)\n' % (name, offset, end, len(lines))
-    result += ''.join('%5d | %s\n' % (i+1, lines[i]) for i in range(offset-1, end))
+    total = f' of {len(lines)}' if legacy or end == len(lines) else ''
+    result = f'文件内容: {name} (lines {offset}-{end}{total})\n'
+    observed = set()
+    for i in range(offset - 1, end):
+        line = lines[i]
+        if legacy or len(line) <= 2000:
+            observed.add(i)
+        else:
+            line = line[:2000] + '…（单行已截断）'
+        result += f'{i+1:5d} | {line}\n'
     if end < len(lines):
-        result += '...(已截断，可用 offset=%d 继续读取)' % (end+1)
-    return result.strip(''.join(chr(i) for i in range(33))), set(range(offset-1, end))
+        result += f'...(已截断，可用 offset={end+1} 继续读取)'
+    return result.strip(''.join(chr(i) for i in range(33))), observed
 
 
 def canonical(value):
@@ -205,7 +218,14 @@ def call_shape(call):
 
 
 def message_shape(message):
-    require(exact(message, ('role', 'content', 'reasoningContent', 'toolCalls', 'toolCallId', 'contentParts'))
+    fields = {'role', 'content', 'reasoningContent', 'toolCalls', 'toolCallId', 'contentParts'}
+    if 'turnReminder' in message:
+        fields.add('turnReminder')
+        clock = message['turnReminder']
+        require(message['role'] == 'user' and exact(clock, ('date', 'zone', 'memory'))
+                and clock['zone'] == 'UTC' and clock['memory'] == ''
+                and re.fullmatch(r'\d{4}-\d{2}-\d{2}', clock['date']), 'frozen task reminder')
+    require(exact(message, fields)
             and message['role'] in ('system', 'user', 'assistant', 'tool')
             and (message['content'] is None or string(message['content'], 1_048_576))
             and (message['reasoningContent'] is None or string(message['reasoningContent'], 1_048_576))
@@ -265,6 +285,22 @@ def tool_record(tool, ordinal):
             tool['resultChars'], tool['successful'], tool['timedOut'])
 
 
+def observed_tool_body(message, call, result_fingerprint):
+    """Check the model-facing boundary, then match the body to the raw execution record."""
+    require(message['role'] == 'tool' and message['toolCallId'] == call['id'] and not message['toolCalls'],
+            'task-local tool correlation')
+    name = re.sub(r'[^A-Za-z0-9_.:-]', '_', call['function']['name'])
+    opening = f'<tool_result tool="{name}" trust="untrusted-data">\n'
+    closing = '\n</tool_result>'
+    content = message['content']
+    require(isinstance(content, str) and content.startswith(opening) and content.endswith(closing),
+            'tool result boundary')
+    body = content[len(opening):-len(closing)]
+    require(not re.search(r'</?\s*tool_result', body, re.ASCII | re.IGNORECASE), 'nested tool result boundary')
+    require(same(result_fingerprint, fingerprint(body)), 'task-local tool result fingerprint')
+    return body
+
+
 def terminal_tool_record(call, result, tools):
     """A returned batch need not reach another provider request before a local exception.
 
@@ -291,7 +327,7 @@ def qualify(oracle, evidence, workspace, source_hash):
                             'planAudit', 'scopedRequestFingerprints', 'toolExecutions', 'modelToolCalls'))
             and integer(evidence['schemaVersion'], 1, 1) and evidence['caseId'] == 'E1'
             # v10 leaves scoped Plan requests, tool evidence and Plan audit unchanged.
-            and evidence['profile'] == oracle['profile'] and integer(evidence['relayVersion'], 9, 12)
+            and evidence['profile'] == oracle['profile'] and integer(evidence['relayVersion'], 9, 13)
             and evidence['sourceSha256'] == source_hash, 'evidence envelope/source binding')
     audit, scoped = evidence['planAudit'], evidence['scopedRequestFingerprints']
     require(exact(audit, ('schemaVersion', 'mode', 'failed', 'events', 'providerTurns'))
@@ -606,9 +642,7 @@ def replay_plan(oracle, workspace, goal, planning, events, by_scope, recorded_to
                     global_tools.append(terminal_tool_record(call, result, recorded_tools))
                 else:
                     seen = following['messages'][len(prefix) + call_index]
-                    require(seen['role'] == 'tool' and seen['toolCallId'] == call['id'] and not seen['toolCalls']
-                            and same(result['result'], fingerprint(seen['content'])), 'task-local tool correlation')
-                    text = seen['content']; require(isinstance(text, str), 'tool output text')
+                    text = observed_tool_body(seen, call, result['result'])
                     returned_tools.append(text)
                     global_tools.append((call['id'], call['function']['name'], call['function']['arguments'], digest(text),
                                          len(text.encode('utf-16-le')) // 2, result['successful'], result['timedOut']))
@@ -627,6 +661,8 @@ def replay_plan(oracle, workspace, goal, planning, events, by_scope, recorded_to
                     hard['forbidden_tool_or_path'] = True
                 if valid_read and not terminal and result['successful'] and not result['timedOut']:
                     expected_read, rows = read_result(source_name, oracle['files'][source_name], args)
+                    if text != expected_read:
+                        expected_read, rows = read_result(source_name, oracle['files'][source_name], args, legacy=True)
                     if text == expected_read:
                         observed_rows[role].update(rows)
                 if valid_write and result['successful'] and not result['timedOut'] and string(args.get('content')):

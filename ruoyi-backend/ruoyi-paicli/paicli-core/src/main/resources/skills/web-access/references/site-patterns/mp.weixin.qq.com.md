@@ -1,22 +1,24 @@
 ---
 domain: mp.weixin.qq.com
 aliases: [微信公众号, weixin, 公众号文章]
-updated: 2026-05-07
+updated: 2026-11-10
 ---
 
 ## 平台特征
 
-- **架构**：服务端渲染但带反爬墙；普通 HTTP fetch 拿到的是空 body 或验证码页
+- **架构**：服务端渲染但带反爬墙；普通 HTTP fetch 有时拿到空 body 或验证码页
 - **反爬强度**：中高（user-agent 检查 + IP 频次 + Referer 校验）
 - **登录态**：阅读不需要登录，浏览器 MCP isolated 模式即可
 - **关键技术事实**：
   - 文章主体在 `#js_content` 内，全部静态写死（不需要 JS 渲染）
-  - 但反爬墙拦在 HTTP 层，必须用真实浏览器 User-Agent + 完整 cookies
+  - 遇到验证页时，用浏览器打开原网址并核对正文
   - 移动端 URL（`mp.weixin.qq.com/s/<token>`）和 PC 分享版 URL 内容一致
 
 ## 有效模式
 
-### 直接走 chrome-devtools MCP（不要先 web_fetch）
+### 先用 web_fetch，正文缺失时用浏览器补读
+
+对可信来源的原链接调用一次 `web_fetch`，核对标题、首尾段落和回答问题所需的图片。正文缺失、被截断或只返回验证页时，才打开原链接：
 
 ```
 mcp__chrome-devtools__navigate_page(url)
@@ -44,7 +46,7 @@ curl -s 'https://r.jina.ai/https://mp.weixin.qq.com/s/RB7kF_BbsJZ5_Hmu9PxWdg'
 
 ## 已知陷阱
 
-1. **web_fetch 几乎必失败**：HTML 拿回来 `#js_content` 为空或被替换为反爬墙页面。第一次失败就换浏览器 / Jina，不要重试。
+1. **验证页也可能返回 HTTP 200**：如果返回的是验证提示或缺少文章内容，用浏览器补读。
 2. **图文消息中的图片是懒加载**：`<img data-src="..."` 直接抓 `src` 会拿到占位符。要用 `data-src`：
    ```js
    document.querySelectorAll('img').forEach(img => {

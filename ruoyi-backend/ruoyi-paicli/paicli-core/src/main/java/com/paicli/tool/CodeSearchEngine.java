@@ -16,7 +16,9 @@ record CodeSearchRequest(
         boolean caseSensitive,
         int contextLines,
         int maxResults,
-        int headLimit
+        int headLimit,
+        int offset,
+        String mode
 ) {}
 
 record CodeSearchResult(
@@ -28,4 +30,8 @@ record CodeSearchResult(
 
 record ContextLine(int lineNumber, String text) {}
 
-record GrepMatch(String file, int lineNumber, List<ContextLine> context) {}
+record GrepMatch(String file, int lineNumber, List<ContextLine> context, int count) {
+    GrepMatch(String file, int lineNumber, List<ContextLine> context) {
+        this(file, lineNumber, context, 0);
+    }
+}

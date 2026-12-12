@@ -26,6 +26,111 @@ class PcCenterPersistenceTest {
     private Path temporaryArtifacts;private PcArtifactService artifacts;private PcCrypto crypto;private PcEvidence evidence;private PcProperties properties;private ISysUserService users;
     private JdbcTemplate jdbc;private TransactionTemplate tx;private AdjustableClock clock;private PcRunnerPrincipal actor;private long workspace,runnerId,sessionId,taskId;private Map<String,Object> lease;
     static final String ROOT="a".repeat(64);
+    @Test void registeredSkillUsesRealHttpControllerPersistenceAndRunnerApprovedLoader()throws Exception{
+        var connections=connectionService(mock(com.ruoyi.system.secret.ManagedSecretService.class));
+        var knowledge=new PcKnowledgeService(store,access,idem,evidence,sessions);
+        var beans=new org.springframework.beans.factory.support.DefaultListableBeanFactory();
+        beans.registerSingleton("paicliTransactionManager",new DataSourceTransactionManager(jdbc.getDataSource()));
+        var transaction=new org.springframework.transaction.interceptor.TransactionInterceptor();transaction.setBeanFactory(beans);transaction.setTransactionAttributeSource(new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource());transaction.afterPropertiesSet();
+        var proxy=new org.springframework.aop.framework.ProxyFactory(connections);proxy.setProxyTargetClass(true);proxy.addAdvice(transaction);
+        var controller=new com.ruoyi.paicli.controller.PcConnectionController(store,(PcConnectionService)proxy.getProxy(),access,knowledge);
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new com.ruoyi.paicli.controller.PcApiErrors()).build();
+        skillLogin(Set.of("*:*:*"));
+        try{
+            String content="---\nname: contract-review\ndescription: 检查真实接口\n---\n执行前核对权限及业务结果。";
+            Map<String,Object> registration=new LinkedHashMap<>(Map.of("directoryContextId",String.valueOf(workspace),"name","contract-review","scope","PROJECT","description","检查真实接口","content",content,"sha256",PcJson.digest(content),"enabled",true));
+            java.util.function.BiFunction<Map<String,Object>,String,org.springframework.mock.web.MockHttpServletResponse> post=(data,version)->{try{return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/paicli/v1/skills").contentType("application/json").header("If-Match",version).header("Idempotency-Key","skill-http-"+PcJson.digest(store.json.write(data))).content(store.json.write(data))).andReturn().getResponse();}catch(Exception e){throw new IllegalStateException(e);}};
+            var response=post.apply(registration,"0");assertEquals(200,response.getStatus(),response.getContentAsString());
+            Map<String,Object> saved=PcJson.object(store.json.read(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8)),"data");long id=PcJson.number(saved,"id");
+            PcRecord row=store.require(PcTable.SKILL_CONFIG,id,false);assertEquals(true,store.data(row).get("manifestApproved"));assertEquals(PcJson.digest(content),store.data(row).get("trustHash"));
+            var context=com.paicli.runner.CanonicalJson.MAPPER.createObjectNode();context.set("skillsConfigs",com.paicli.runner.CanonicalJson.MAPPER.readTree(store.json.write(connections.skillsForTask(store.require(PcTable.TASK,taskId,false)))));
+            assertTrue(com.paicli.runner.NativeTaskExecutor.approvedSkills(context).findSkill("contract-review").body().contains("业务结果"));
+            Map<String,Object> bad=new LinkedHashMap<>(registration);bad.put("sha256","b".repeat(64));assertEquals(400,post.apply(bad,"0").getStatus());
+            for(String invalid:List.of("只有普通说明","---\nname: wrong-name\n---\n内容","---\nname: contract-review\nunsupported: {nested: true}\n---\n内容")){
+                bad=new LinkedHashMap<>(registration);bad.put("content",invalid);bad.put("sha256",PcJson.digest(invalid));assertEquals(400,post.apply(bad,"0").getStatus());
+            }
+            assertEquals(1,store.mapper.list(PcTable.SKILL_CONFIG,workspace,1L,null,null).size(),"格式拒绝不能留下批准记录");
+            registration.put("id",String.valueOf(id));registration.put("content",content+"\n更新原文");registration.put("sha256",PcJson.digest((String)registration.get("content")));registration.put("version",row.getVersion());
+            assertEquals(409,post.apply(registration,"0").getStatus());assertEquals(content,store.data(store.require(PcTable.SKILL_CONFIG,id,false)).get("content"));
+            assertEquals(200,post.apply(registration,String.valueOf(row.getVersion())).getStatus());
+            assertEquals(1,store.mapper.list(PcTable.SKILL_CONFIG,workspace,1L,null,null).size());
+        }finally{org.springframework.security.core.context.SecurityContextHolder.clearContext();}
+    }
+
+    @Test void runnerMemoryHttpReadsActualControllerProjectAndGlobalWithoutLeakingOtherOwners()throws Exception{
+        PcRecord local=tx.execute(s->store.insert(PcTable.MEMORY,workspace,1L,null,null,null,"MEMORY","VERIFIED",null,Map.of("content","本目录的编码事实","scope","PROJECT")));
+        PcRecord global=tx.execute(s->store.insert(PcTable.MEMORY,null,1L,null,null,null,"MEMORY","VERIFIED",null,Map.of("content","本人跨目录偏好","scope","PERSONAL")));
+        tx.executeWithoutResult(s->{store.insert(PcTable.MEMORY,null,2L,null,null,null,"MEMORY","VERIFIED",null,Map.of("content","别人不可见的偏好","scope","PERSONAL"));store.insert(PcTable.MEMORY,null,1L,null,null,null,"MEMORY","FROZEN",null,Map.of("content","冻结不可见","scope","PERSONAL"));});
+        refreshFixtureHttpLease();
+        try(var bridge=new RunnerMemoryHttpBridge();var client=new com.paicli.runner.CenterHttpClient(bridge.url(),"fixture-http-token",true)){
+            var remoteLease=new com.paicli.runner.RunnerLease(com.paicli.runner.CanonicalJson.MAPPER.valueToTree(lease));
+            var memory=new com.paicli.runner.HttpCentralMemoryStore(client,remoteLease,"检查仓库","fixture-project",()->null);
+            var entries=memory.list();assertEquals(Set.of(String.valueOf(local.getId()),String.valueOf(global.getId())),entries.stream().map(com.paicli.memory.MemoryEntry::getId).collect(java.util.stream.Collectors.toSet()));
+            assertEquals(Set.of("global","project"),entries.stream().map(e->e.getMetadata().get("scope")).collect(java.util.stream.Collectors.toSet()));
+            assertEquals(2,bridge.calls.get());assertEquals(Set.of("project","global"),new HashSet<>(bridge.scopes));
+            assertThrows(IllegalStateException.class,()->memory.write(entries.get(0),null,false,"fixture-project"));assertEquals(2,bridge.calls.get());
+        }
+    }
+
+    @Test void pureTextAssemblyStaysOfflineWhenActualCenterMemoryControllerRejectsEveryAction()throws Exception{
+        runtimeOnlyChatHasNullableDirectoryAndNoToolPermission();refreshFixtureHttpLease();
+        try(var bridge=new RunnerMemoryHttpBridge();var client=new com.paicli.runner.CenterHttpClient(bridge.url(),"fixture-http-token",true)){
+            var remoteLease=new com.paicli.runner.RunnerLease(com.paicli.runner.CanonicalJson.MAPPER.valueToTree(lease));
+            var memory=com.paicli.runner.NativeTaskExecutor.memoryStore(client,remoteLease,"解释排序算法",null);
+            assertTrue(memory.list().isEmpty());assertEquals(0,bridge.calls.get());
+            assertThrows(IllegalStateException.class,()->memory.clear());assertEquals(0,bridge.calls.get());
+            assertThrows(java.io.IOException.class,()->client.post("/paicli/runner/v1/memory",remoteLease.identity().put("action","list").put("scope","global"),"actual-text-denied"));
+            assertEquals(1,bridge.calls.get());assertTrue(bridge.failures.contains(403));
+        }
+    }
+    @Test void runnerMemoryManagementKeepsTaskVersionSeparateFromFrozenMemoryVersion()throws Exception{
+        sendEvent("memory-contract-original-finished","TASK_COMPLETED",Map.of("message","完成"));
+        PcRecord memory=tx.execute(s->store.insert(PcTable.MEMORY,null,1L,null,null,null,"MEMORY","VERIFIED",null,Map.of("content","待核实的个人事实","scope","PERSONAL")));
+        jdbc.update("UPDATE pc_memory SET version=19 WHERE id=?",memory.getId());
+        for(String operation:List.of("VERIFY","DELETE")){
+            PcRecord selected=store.require(PcTable.MEMORY,memory.getId(),false);Map<String,Object> args=Map.of("id",String.valueOf(selected.getId()),"scope","global","version",selected.getVersion());
+            var control=tx.execute(s->sessions.control(1,workspace,runnerId,sessionId,"MEMORY_"+operation,args));taskId=PcJson.number(control,"id");lease=tx.execute(s->runner.claim(actor,"memory-http-claim-"+operation,Map.of("taskId",taskId)));
+            String callId="memory-http-"+operation;consumeRead(callId,"control__MEMORY_"+operation,args);refreshFixtureHttpLease();
+            PcRecord call=store.mapper.findKey(PcTable.TOOL_CALL,"task:"+taskId+":call:"+callId,false);String token=crypto.open(call.getUniqueKey(),PcJson.text(store.data(call),"permitCipher"));
+            var binding=com.paicli.runner.CanonicalJson.MAPPER.createObjectNode().put("toolCallId",callId).put("permitToken",token);
+            assertNotEquals(selected.getVersion(),PcJson.number(lease,"version"),"夹具必须覆盖不同的资源和任务版本");
+            try(var bridge=new RunnerMemoryHttpBridge();var client=new com.paicli.runner.CenterHttpClient(bridge.url(),"fixture-http-token",true)){
+                var remoteLease=new com.paicli.runner.RunnerLease(com.paicli.runner.CanonicalJson.MAPPER.valueToTree(lease));
+                var remote=new com.paicli.runner.HttpCentralMemoryStore(client,remoteLease,"管理记忆","fixture-project",()->binding).withControlArguments(com.paicli.runner.CanonicalJson.MAPPER.valueToTree(args));
+                var tampered=remoteLease.identity();tampered.setAll(binding);tampered.put("id",String.valueOf(selected.getId())).put("scope","global").put("action",operation.toLowerCase(Locale.ROOT)).put("memoryVersion",selected.getVersion()+99);
+                assertThrows(java.io.IOException.class,()->client.post("/paicli/runner/v1/memory",tampered,"memory-tampered-"+operation));
+                if(operation.equals("VERIFY"))assertTrue(remote.verify(String.valueOf(selected.getId()),Instant.now()).isPresent());else assertTrue(remote.delete(String.valueOf(selected.getId())));
+            }
+            assertEquals(operation.equals("VERIFY")?"VERIFIED":"DELETED",store.require(PcTable.MEMORY,memory.getId(),false).getState());
+            completeCurrentCall(callId);sendEvent("memory-http-finished-"+operation,"TASK_COMPLETED",Map.of("message","完成"));
+        }
+    }
+    private void refreshFixtureHttpLease(){
+        clock.now=Instant.now();Instant expiry=clock.now.plusSeconds(3600);tx.executeWithoutResult(s->{PcRecord row=store.mapper.findKey(PcTable.TASK_LEASE,"task:"+taskId,true);row.setExpiresAt(expiry);store.save(PcTable.TASK_LEASE,row,store.data(row));});lease.put("expiresAt",expiry.toString());
+    }
+    /** 真实HTTP客户端→实际Controller→实际服务/租约/MyBatis/H2；仅身份已由夹具认证，无外部服务。 */
+    private final class RunnerMemoryHttpBridge implements AutoCloseable{
+        final java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();final List<String> scopes=new java.util.concurrent.CopyOnWriteArrayList<>();final List<Integer> failures=new java.util.concurrent.CopyOnWriteArrayList<>();final com.sun.net.httpserver.HttpServer server;
+        RunnerMemoryHttpBridge()throws java.io.IOException{
+            server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+            var knowledge=new PcKnowledgeService(store,access,idem,evidence,sessions);
+            var connections=mock(PcConnectionService.class);
+            var actualContext=new PcRunnerContextService(store,runner,knowledge,connections,tools,idem,access,artifacts);
+            var controller=new com.ruoyi.paicli.controller.PcRunnerController(devices,runner,tools,actualContext,personal);
+            server.createContext("/paicli/runner/v1/memory",exchange->{
+                int code=200;Object body;
+                try{
+                    if(!"POST".equals(exchange.getRequestMethod())||!"fixture-http-token".equals(exchange.getRequestHeaders().getFirst("X-PaiCLI-Runner-Token")))throw PcException.deny("夹具身份错误");
+                    calls.incrementAndGet();Map<String,Object> input=store.json.read(new String(exchange.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));scopes.add(PcJson.text(input,"scope"));
+                    body=tx.execute(s->controller.memory(actor,exchange.getRequestHeaders().getFirst("Idempotency-Key"),input));
+                }catch(PcException e){code=e.status();failures.add(code);body=Map.of("code",code,"msg",e.getMessage());}
+                catch(Exception e){code=500;failures.add(code);body=Map.of("code",code,"msg",e.toString());}
+                byte[] wire=store.json.write(body).getBytes(java.nio.charset.StandardCharsets.UTF_8);exchange.getResponseHeaders().set("Content-Type","application/json; charset=utf-8");exchange.sendResponseHeaders(code,wire.length);exchange.getResponseBody().write(wire);exchange.close();
+            });server.start();
+        }
+        String url(){return "http://127.0.0.1:"+server.getAddress().getPort();}
+        public void close(){server.stop(0);}
+    }
     @Test void childTaskToolsApprovalConsumptionAndReceiptUseTaskDirectory(){
         sendEvent("child-original-finished","TASK_COMPLETED",Map.of("message","完成"));Map<String,Object> proof=tx.execute(s->personal.prove(actor,"child-tools-proof",Map.of("canonicalPath","D:/fixture/users/1/files/conversations/tool-case","rootFingerprint","b".repeat(64))));long child=PcJson.number(proof,"id");assertNotEquals(actor.directoryContextId(),child);
         Map<String,Object> created=tx.execute(s->sessions.create(1,"child-tools-session",Map.of("directoryContextId",child)));sessionId=PcJson.number(created,"id");Map<String,Object> submitted=tx.execute(s->sessions.turn(sessionId,1,"child-tools-turn",PcJson.number(created,"version"),Map.of("text","写入个人子目录")));taskId=PcJson.number(submitted,"taskId");lease=tx.execute(s->runner.claim(actor,"child-tools-claim",Map.of("taskId",taskId)));
@@ -734,8 +839,115 @@ class PcCenterPersistenceTest {
     private PcImportService importService(){return new PcImportService(store,access,idem,evidence,artifacts,users);}
     private Map<String,Object> legacyBundle(List<Map<String,Object>> records){return Map.of("schemaVersion","paicli-legacy-v1","sourceFingerprint",ROOT,"exportedAt",clock.instant().toString(),"records",records,"warnings",List.of(),"sourceFiles",List.of());}
     private long uploadBundle(Map<String,Object> bundle,String key){return PcJson.number(tx.execute(st->artifacts.upload(1,key,workspace,"LEGACY_IMPORT","bundle.json","application/json",store.json.write(bundle).getBytes(java.nio.charset.StandardCharsets.UTF_8))),"id");}
+    @Test void skillReferenceWriteReadAndCallRetryUseCenterTruth(){
+        PcRecord skill=skillReferenceFixture();String original=PcJson.text(store.data(skill),"content");
+        Map<String,Object> write=skillReferenceConsume("reference-write-one","save_skill_reference",Map.of("name","shared-review","file","references/site.md","content","实测补充"));
+        Map<String,Object> first=tx.execute(st->tools.skillReferences(actor,"reference-write-execute",write,true));
+        assertEquals(store.json.hash(first),store.json.hash(tx.execute(st->tools.skillReferences(actor,"reference-write-execute-again",write,true))));assertNotEquals(write.get("resourceHash"),first.get("fingerprint"));assertEquals(write.get("version").toString(),first.get("version").toString());
+        PcRecord saved=store.require(PcTable.SKILL_CONFIG,skill.getId(),false);assertEquals(original,store.data(saved).get("content"));assertEquals("原自带内容",PcJson.object(store.data(saved),"references").get("references/site.md"));assertEquals("实测补充\n",PcJson.object(store.data(saved),"referenceOverlay").get("references/site.md"));
+        skillReferenceReceipt("reference-write-receipt",write,first);
+        Map<String,Object> read=skillReferenceConsume("reference-read-one","load_skill",Map.of("name","shared-review","file","references/site.md"));Map<String,Object> actual=tx.execute(st->tools.skillReferences(actor,"reference-read-execute",read,false));assertTrue(actual.get("text").toString().contains("原自带内容"));assertTrue(actual.get("text").toString().contains("实测补充"));Map<String,Object> forged=receipt(read,read);forged.put("beforeHash",read.get("resourceHash"));forged.put("afterHash",actual.get("fingerprint"));forged.put("result",Map.of("text","同指纹错误正文"));assertThrows(PcException.class,()->tx.execute(st->tools.receipt(actor,"reference-read-forged",forged)));skillReferenceReceipt("reference-read-receipt",read,actual);
+        Map<String,Object> append=skillReferenceConsume("reference-write-two","save_skill_reference",Map.of("name","shared-review","file","references/site.md","content","第二条"));Map<String,Object> appended=tx.execute(st->tools.skillReferences(actor,"reference-append-execute",append,true));skillReferenceReceipt("reference-append-receipt",append,appended);assertEquals("实测补充\n\n第二条\n",PcJson.object(store.data(store.require(PcTable.SKILL_CONFIG,skill.getId(),false)),"referenceOverlay").get("references/site.md"));
+        Map<String,Object> overwrite=skillReferenceConsume("reference-write-three","save_skill_reference",Map.of("name","shared-review","file","references/site.md","content","替换补充","overwrite",true));Map<String,Object> overwritten=tx.execute(st->tools.skillReferences(actor,"reference-overwrite-execute",overwrite,true));assertEquals("替换补充\n",PcJson.object(store.data(store.require(PcTable.SKILL_CONFIG,skill.getId(),false)),"referenceOverlay").get("references/site.md"));skillReferenceReceipt("reference-overwrite-receipt",overwrite,overwritten);
+    }
+    @Test void skillReferenceRejectsUnconsumedTamperedAndWrongPurposeCalls(){
+        skillReferenceFixture();Map<String,Object> pending=proposal("reference-unconsumed","save_skill_reference",Map.of("name","shared-review","file","references/a.md","content","正文"));pending.put("policyVersion",store.policy(workspace,false).getVersion());pending.put("resourceHash",PcConnectionService.approvedSkillFingerprint(store,workspace,"shared-review"));tx.execute(st->tools.propose(actor,"reference-unconsumed-proposal",pending));pending.put("permitToken","invalid");assertThrows(PcException.class,()->tx.execute(st->tools.skillReferences(actor,"reference-unconsumed-write",pending,true)));
+        Map<String,Object> write=skillReferenceConsume("reference-bound","save_skill_reference",Map.of("name","shared-review","file","references/a.md","content","批准正文"));Map<String,Object> changed=new LinkedHashMap<>(write);changed.put("arguments",Map.of("name","shared-review","file","references/a.md","content","越权替换"));assertThrows(PcException.class,()->tx.execute(st->tools.skillReferences(actor,"reference-tamper-write",changed,true)));Map<String,Object> fence=new LinkedHashMap<>(write);fence.put("resourceHash","f".repeat(64));assertThrows(PcException.class,()->tx.execute(st->tools.skillReferences(actor,"reference-tamper-hash",fence,true)));assertThrows(PcException.class,()->tx.execute(st->tools.skillReferences(actor,"reference-wrong-purpose",write,false)));
+        assertThrows(PcException.class,()->tx.execute(st->tools.receipt(actor,"reference-fake-completion",receipt(write,write))));
+    }
+    @Test void skillReferenceRejectsRevokedOrChangedSkillAfterConsume(){
+        PcRecord skill=skillReferenceFixture();Map<String,Object> write=skillReferenceConsume("reference-stale","save_skill_reference",Map.of("name","shared-review","file","references/a.md","content","正文"));
+        tx.executeWithoutResult(st->{PcRecord row=store.require(PcTable.SKILL_CONFIG,skill.getId(),true);Map<String,Object> d=store.data(row);d.put("references",Map.of("references/new.md","后来修改"));store.save(PcTable.SKILL_CONFIG,row,d);});assertThrows(PcException.class,()->tx.execute(st->tools.skillReferences(actor,"reference-stale-execute",write,true)));
+        tx.executeWithoutResult(st->{PcRecord row=store.require(PcTable.SKILL_CONFIG,skill.getId(),true);Map<String,Object> d=store.data(row);d.put("enabled",false);store.save(PcTable.SKILL_CONFIG,row,d);});assertThrows(PcException.class,()->tx.execute(st->tools.skillReferences(actor,"reference-disabled-execute",write,true)));
+    }
+    @Test void skillReferenceReadPaginatesAndNeverWritesHostFiles(){
+        PcRecord skill=skillReferenceFixture();Map<String,Object> read=skillReferenceConsume("reference-page","load_skill",Map.of("name","shared-review","file","SKILL.md","offset",2,"limit",1));Map<String,Object> actual=tx.execute(st->tools.skillReferences(actor,"reference-page-read",read,false));assertTrue(actual.get("text").toString().startsWith("name: shared-review"));assertTrue(actual.get("text").toString().contains("后续内容"));assertFalse(store.data(store.require(PcTable.SKILL_CONFIG,skill.getId(),false)).containsKey("referenceOverlay"));
+    }
+    @Test void skillReferenceRegisteredScriptsAndDirectoryListsUseOnlyCenterData(){
+        PcRecord skill=skillReferenceFixture();tx.executeWithoutResult(st->{PcRecord row=store.require(PcTable.SKILL_CONFIG,skill.getId(),true);Map<String,Object> data=store.data(row);data.put("references",Map.of("scripts/check.py","print('registered')","assets/data.json","{}"));store.save(PcTable.SKILL_CONFIG,row,data);});
+        Map<String,Object> list=skillReferenceConsume("reference-scripts-list","load_skill",Map.of("name","shared-review","file","scripts"));Map<String,Object> listed=tx.execute(st->tools.skillReferences(actor,"reference-scripts-list-execute",list,false));assertEquals("scripts/check.py",listed.get("text"));skillReferenceReceipt("reference-scripts-list-receipt",list,listed);
+        Map<String,Object> read=skillReferenceConsume("reference-script-read","load_skill",Map.of("name","shared-review","file","scripts/check.py"));Map<String,Object> actual=tx.execute(st->tools.skillReferences(actor,"reference-script-read-execute",read,false));assertEquals("print('registered')",actual.get("text"));skillReferenceReceipt("reference-script-read-receipt",read,actual);
+    }
+    @Test void skillReferenceLargeReadRequiresTheSameCallsActualArtifact(){
+        PcRecord skill=skillReferenceFixture();String full="a".repeat(33001);tx.executeWithoutResult(st->{PcRecord row=store.require(PcTable.SKILL_CONFIG,skill.getId(),true);Map<String,Object> data=store.data(row);data.put("references",Map.of("references/large.txt",full));store.save(PcTable.SKILL_CONFIG,row,data);});
+        Map<String,Object> read=skillReferenceConsume("reference-large-read","load_skill",Map.of("name","shared-review","file","references/large.txt"));Map<String,Object> actual=tx.execute(st->tools.skillReferences(actor,"reference-large-execute",read,false));assertEquals(full,actual.get("text"));
+        Map<String,Object> wrong=tx.execute(st->artifacts.storeRunnerOutput(workspace,1,sessionId,taskId,"different-call",full));Map<String,Object> wrongReceipt=receipt(read,read);wrongReceipt.put("beforeHash",read.get("resourceHash"));wrongReceipt.put("afterHash",actual.get("fingerprint"));wrongReceipt.put("result",Map.of("text",skillReferenceOffload(full,wrong.get("id").toString())));assertThrows(PcException.class,()->tx.execute(st->tools.receipt(actor,"reference-wrong-output",wrongReceipt)));
+        Map<String,Object> good=tx.execute(st->artifacts.storeRunnerOutput(workspace,1,sessionId,taskId,"reference-large-read",full));Map<String,Object> valid=new LinkedHashMap<>(wrongReceipt);valid.put("result",Map.of("text",skillReferenceOffload(full,good.get("id").toString())));assertEquals(true,tx.execute(st->tools.receipt(actor,"reference-large-receipt",valid)).get("acknowledged"));
+    }
+    private String skillReferenceOffload(String text,String id){String path=".paicli/tool-outputs/center/"+id+".txt";return "[工具输出过大，完整内容已保存中心artifact]\n原始大小: "+text.length()+" 字符 / "+text.lines().count()+" 行\nsha256: "+PcJson.digest(text)+"\n文件: "+path+"\n读回: read_file {\"path\":\""+path+"\",\"offset\":1,\"limit\":200}\n--- 开头预览 ---\n"+text.substring(0,Math.min(text.length(),2000))+"\n--- 结尾预览 ---\n"+text.substring(Math.max(0,text.length()-800));}
+    @Test void blockedTeamStepIsSavedButCannotUnlockDependentOrCompleteTask(){
+        Map<String,Object> created=tx.execute(st->runner.reviewedPlan(store.require(PcTable.TASK,taskId,true),Map.of("goal","团队受阻","steps",List.of(Map.of("id","a","description","前提","dependencies",List.of()),Map.of("id","b","description","后续","dependencies",List.of("a"))))));
+        tx.execute(st->tools.planAction(1,PcJson.number(created,"planId"),PcJson.number(created,"version"),"team-blocked-plan-approved","execute",Map.of()));sendEvent("team-step-blocked","PLAN_STEP",Map.of("id","a","status","BLOCKED","result","缺少输入"));assertTrue(store.mapper.list(PcTable.PLAN_STEP,workspace,1L,PcJson.number(created,"planId"),null).stream().anyMatch(row->row.getState().equals("BLOCKED")));assertThrows(PcException.class,()->sendEvent("team-dependent-refused","PLAN_STEP",Map.of("id","b","status","RUNNING")));assertThrows(PcException.class,()->sendEvent("team-blocked-no-success","TASK_COMPLETED",Map.of("message","不能伪报完成")));
+    }
+    private PcRecord skillReferenceFixture(){
+        tx.executeWithoutResult(st->{PcRecord host=store.require(PcTable.RUNNER,runnerId,true);Map<String,Object> d=store.data(host);d.put("capabilities",List.of("files","memory","snapshot","skills"));store.save(PcTable.RUNNER,host,d);PcRecord policy=store.policy(workspace,true);Map<String,Object> pd=store.data(policy);if(pd.get("allowedCapabilities") instanceof List<?> caps){List<Object> all=new ArrayList<>(caps);if(!all.contains("skills"))all.add("skills");pd.put("allowedCapabilities",all);store.save(PcTable.POLICY_VERSION,policy,pd);}});
+        PcRecord row=approvedSkill(workspace,"BUILTIN","shared-review");return tx.execute(st->{PcRecord r=store.require(PcTable.SKILL_CONFIG,row.getId(),true);Map<String,Object> d=store.data(r);d.put("configurationVersion",1L);d.put("references",Map.of("references/site.md","原自带内容"));store.save(PcTable.SKILL_CONFIG,r,d);return r;});
+    }
+    private Map<String,Object> skillReferenceConsume(String id,String tool,Map<String,Object> args){
+        Map<String,Object> input=proposal(id,tool,args);input.put("policyVersion",store.policy(workspace,false).getVersion());input.put("resourceHash",PcConnectionService.approvedSkillFingerprint(store,workspace,"shared-review"));Map<String,Object> permit=tx.execute(st->tools.propose(actor,id+"-proposal",input));if(permit.get("decision").equals("PENDING")){PcRecord approval=store.require(PcTable.APPROVAL,PcJson.number(permit,"approvalId"),false);tx.execute(st->tools.decision(1,approval.getId(),approval.getVersion(),id+"-approve",Map.of("decision","APPROVE","inputHash",input.get("argsHash"),"feedback","")));permit=tx.execute(st->tools.permit(actor,id+"-permit",input,false));}assertEquals("PERMITTED",permit.get("decision"));input.put("permitToken",permit.get("permitToken"));assertEquals(true,tx.execute(st->tools.permit(actor,id+"-consume",input,true)).get("consumed"));return input;
+    }
+    private void skillReferenceReceipt(String key,Map<String,Object> input,Map<String,Object> actual){Map<String,Object> r=receipt(input,input);r.put("beforeHash",input.get("resourceHash"));r.put("afterHash",actual.get("fingerprint"));r.put("result",Map.of("text",actual.get("text")));tx.execute(st->tools.receipt(actor,key,r));}
     Map<String,Object> identity(){Map<String,Object> p=new LinkedHashMap<>();for(String field:List.of("ownerUserId","directoryContextId","taskId","leaseId","fencingToken","version"))p.put(field,lease.get(field));return p;}
     Map<String,Object> proposal(String id,String name,Map<String,Object> args){Map<String,Object> p=identity();p.put("toolCallId",id);p.put("toolName",name);p.put("arguments",args);p.put("argsHash",store.json.hash(args));p.put("resourceHash","d".repeat(64));p.put("rootFingerprint",ROOT);p.put("policyVersion",1L);p.put("planVersion",0L);return p;}
     Map<String,Object> receipt(Map<String,Object> proposal,Map<String,Object> response){Map<String,Object> r=identity();r.put("toolCallId",proposal.get("toolCallId"));r.put("permitToken",response.get("permitToken"));r.put("eventId","receipt-1");r.put("status","COMPLETED");r.put("result",Map.of("text","真实结果"));r.put("beforeHash","d".repeat(64));r.put("afterHash","d".repeat(64));return r;}
+    @Test void resumeCommandKeepsOriginalSessionAndLedgerAndRejectsUnsafeTargets(){
+        skillLogin(Set.of("paicli:session:read","paicli:session:write"));
+        PcCommandService commands=skillCommands(connectionService(mock(com.ruoyi.system.secret.ManagedSecretService.class)));
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-source-busy","resume",String.valueOf(sessionId)))).status());
+        sendEvent("resume-source-completed","TASK_COMPLETED",Map.of("message","完成"));
+        PcRecord current=store.require(PcTable.SESSION,sessionId,false);long model=PcJson.number(store.data(current),"modelId");
+        Map<String,Object> target=tx.execute(st->sessions.create(1,"resume-target",Map.of("directoryContextId",workspace,"modelId",model,"title","续聊原会话")));long targetId=PcJson.number(target,"id");
+        int beforeSessions=store.mapper.list(PcTable.SESSION,workspace,1L,null,null).size();long beforeMessages=store.mapper.messageCount(workspace,1L,sessionId);
+        var restored=tx.execute(st->commands.command(1,sessionId,"resume-valid","resume",targetId+" --version "+target.get("version")));
+        assertEquals(String.valueOf(targetId),PcJson.object(PcJson.object(restored,"data"),"resumeSession").get("id"));
+        assertEquals(beforeSessions,store.mapper.list(PcTable.SESSION,workspace,1L,null,null).size());assertEquals(beforeMessages,store.mapper.messageCount(workspace,1L,sessionId));
+        var old=tx.execute(st->commands.command(1,targetId,"resume-old","resume",String.valueOf(sessionId)));
+        assertEquals(String.valueOf(sessionId),PcJson.object(PcJson.object(old,"data"),"resumeSession").get("id"));
+        assertEquals(403,assertThrows(PcException.class,()->tx.execute(st->commands.command(2,sessionId,"resume-foreign","resume",String.valueOf(targetId)))).status());
+        assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-missing","resume","999999999")));
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-version","resume",targetId+" --version 99999"))).status());
+        PcRecord foreign=tx.execute(st->store.insert(PcTable.SESSION,workspace,2L,null,null,runnerId,"SESSION","ACTIVE",null,Map.of("mode","REACT","modelId",model)));
+        assertEquals(403,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-other-owner","resume",String.valueOf(foreign.getId())))).status());
+        PcRecord otherDirectory=tx.execute(st->store.insert(PcTable.DIRECTORY_CONTEXT,null,1L,null,null,runnerId,"DIRECTORY","VERIFIED",null,Map.of("rootFingerprint",ROOT)));
+        PcRecord elsewhere=tx.execute(st->store.insert(PcTable.SESSION,otherDirectory.getId(),1L,null,null,runnerId,"SESSION","ACTIVE",null,Map.of("mode","REACT","modelId",model)));
+        assertEquals(403,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-other-directory","resume",String.valueOf(elsewhere.getId())))).status());
+        tx.executeWithoutResult(st->{PcRecord row=store.require(PcTable.SESSION,targetId,true);Map<String,Object> data=store.data(row);data.put("readOnly",true);store.save(PcTable.SESSION,row,data);});
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-readonly","resume",String.valueOf(targetId)))).status());
+        tx.executeWithoutResult(st->{PcRecord row=store.require(PcTable.SESSION,targetId,true);Map<String,Object> data=store.data(row);data.put("mode","BROKEN");data.put("readOnly",false);store.save(PcTable.SESSION,row,data);});
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-corrupt","resume",String.valueOf(targetId)))).status());
+        tx.executeWithoutResult(st->{PcRecord row=store.require(PcTable.SESSION,targetId,true);Map<String,Object> data=store.data(row);data.put("mode","REACT");data.put("readOnly",false);store.save(PcTable.SESSION,row,data);});
+        long targetVersion=store.require(PcTable.SESSION,targetId,false).getVersion();
+        Map<String,Object> next=tx.execute(st->sessions.turn(targetId,1,"resume-next-turn",targetVersion,Map.of("text","继续原账本","mode","REACT","modelId",model)));
+        assertEquals(targetId,store.require(PcTable.TASK,PcJson.number(next,"taskId"),false).getSessionId());
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"resume-target-busy","resume",String.valueOf(targetId)))).status());
+    }
+    @Test void hostedResumeIsDecidedByServerAndNeverSwitchesBoundSession(){
+        skillLogin(Set.of("paicli:session:read","paicli:session:write"));sendEvent("hosted-resume-idle","TASK_COMPLETED",Map.of("message","完成"));
+        PcCommandService commands=skillCommands(connectionService(mock(com.ruoyi.system.secret.ManagedSecretService.class)));
+        PcTerminalService terminals=mock(PcTerminalService.class);var login=new com.ruoyi.common.core.domain.model.LoginUser(1L,null,users.selectUserById(1L),Set.of("paicli:session:read","paicli:session:write"));var identity=new PcTerminalService.CapabilityIdentity(91L,login);
+        when(terminals.boundSession(identity)).thenReturn(store.require(PcTable.SESSION,sessionId,false));
+        var gateway=new PcTerminalClientGateway(terminals,sessions,commands,artifacts,store,access);
+        assertEquals(403,assertThrows(PcException.class,()->tx.execute(st->gateway.execute(identity,"command",Map.of("name","resume","arguments",String.valueOf(sessionId+1),"requestId","hosted-resume-foreign")))).status());
+        Map<?,?> result=(Map<?,?>)tx.execute(st->gateway.execute(identity,"command",Map.of("name","resume","arguments","","requestId","hosted-resume-self")));
+        assertEquals(String.valueOf(sessionId),((Map<?,?>)((Map<?,?>)result.get("data")).get("resumeSession")).get("id"));
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->gateway.execute(identity,"command",Map.of("name","resume","arguments",sessionId+" --version 999999","requestId","hosted-resume-stale")))).status());
+    }
+    @Test void trustCommandsRequireExactHashVersionAndPersistRealApprovals(){
+        skillLogin(Set.of("paicli:connection:read","paicli:connection:manage","paicli:session:read","paicli:session:write"));
+        PcConnectionService connections=connectionService(mock(com.ruoyi.system.secret.ManagedSecretService.class));PcCommandService commands=skillCommands(connections);
+        PcRecord skill=approvedSkill(workspace,"PROJECT","trust-review");
+        tx.executeWithoutResult(st->{Map<String,Object> data=store.data(skill);data.remove("trustHash");data.put("manifestApproved",false);store.save(PcTable.SKILL_CONFIG,skill,data);});
+        PcRecord current=store.require(PcTable.SKILL_CONFIG,skill.getId(),false);String sha=PcJson.text(store.data(current),"sha256");
+        Map<String,Object> preview=PcJson.object(tx.execute(st->commands.command(1,sessionId,"trust-preview","skill","trust "+skill.getId())),"data");assertEquals(true,preview.get("trustConfirmationRequired"));assertFalse(Boolean.TRUE.equals(store.data(store.require(PcTable.SKILL_CONFIG,skill.getId(),false)).get("manifestApproved")));
+        String trust="trust "+skill.getId()+" --hash "+sha+" --version "+current.getVersion();
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"trust-wrong-hash","skill",trust.replace(sha,"f".repeat(64))))).status());
+        assertEquals(409,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"trust-stale-version","skill","trust "+skill.getId()+" --hash "+sha+" --version 999999"))).status());
+        tx.execute(st->commands.command(1,sessionId,"trust-real","skill",trust));assertEquals(sha,store.data(store.require(PcTable.SKILL_CONFIG,skill.getId(),false)).get("trustHash"));
+        long approvedVersion=store.require(PcTable.SKILL_CONFIG,skill.getId(),false).getVersion();tx.execute(st->commands.command(1,sessionId,"trust-real","skill",trust));assertEquals(approvedVersion,store.require(PcTable.SKILL_CONFIG,skill.getId(),false).getVersion());
+        assertThrows(PcException.class,()->tx.execute(st->connections.trustSkill(skill.getId(),2,"foreign-skill-trust",approvedVersion,sha)));
+        PcRecord mcp=tx.execute(st->store.insert(PcTable.MCP_CONFIG,workspace,1L,null,null,null,"MCP","CONFIGURED",null,Map.of("name","trust-mcp","transport","STDIO","command","fixture","configHash",ROOT)));
+        tx.execute(st->commands.command(1,sessionId,"trust-mcp-real","mcp","trust "+mcp.getId()+" --hash "+ROOT+" --version "+mcp.getVersion()));assertEquals(ROOT,store.data(store.require(PcTable.MCP_CONFIG,mcp.getId(),false)).get("trustedHash"));
+        skillLogin(Set.of("paicli:connection:read"));assertEquals(403,assertThrows(PcException.class,()->tx.execute(st->commands.command(1,sessionId,"trust-no-manage","mcp","trust "+mcp.getId()))).status());
+    }
     static class AdjustableClock extends Clock {Instant now=Instant.parse("2026-10-02T12:00:00Z");void advance(long s){now=now.plusSeconds(s);}@Override public ZoneId getZone(){return ZoneOffset.UTC;}@Override public Clock withZone(ZoneId z){return this;}@Override public Instant instant(){return now;}}
 }

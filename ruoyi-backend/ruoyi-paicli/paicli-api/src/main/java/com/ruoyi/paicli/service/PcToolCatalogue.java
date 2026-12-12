@@ -4,7 +4,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.core.type.TypeReference;
 import java.util.*;
 
-/** 原17工具的真实schema是登记依据；动态MCP必须使用当前批准登记的schema。 */
+/** 原内置工具的真实schema是登记依据；动态MCP必须使用当前批准登记的schema。 */
 public final class PcToolCatalogue {
     private static final Map<String,Map<String,Object>> BUILTIN=load();
     private static Map<String,Map<String,Object>> load(){try(var in=PcToolCatalogue.class.getResourceAsStream("/paicli/tools-v1.json")){var rows=new ObjectMapper().readValue(in,new TypeReference<List<Map<String,Object>>>(){});Map<String,Map<String,Object>> result=new LinkedHashMap<>();for(var row:rows)result.put(PcJson.text(row,"name"),row);return Collections.unmodifiableMap(result);}catch(Exception e){throw new IllegalStateException("原工具登记schema缺失",e);}}

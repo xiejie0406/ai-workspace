@@ -19,50 +19,51 @@ public final class SearchResultFormatter {
     }
 
     public static String formatForCli(String query, List<VectorStore.SearchResult> results) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("📋 找到 ").append(results.size()).append(" 个相关代码块:\n\n");
-        sb.append(buildSummary(query, results)).append("\n\n");
+        return formatForCli(query, new CodeRetriever.SearchOutcome(results, false));
+    }
 
-        for (int i = 0; i < results.size(); i++) {
-            VectorStore.SearchResult result = results.get(i);
-            sb.append(String.format("%d. [%s:%s] (相似度: %.3f) %s%n",
-                    i + 1,
-                    result.chunkType(),
-                    result.name(),
-                    result.similarity(),
-                    result.filePath()));
-            sb.append("   ").append(buildSnippet(result.content(), 120).replace("\n", "\n   "));
-            sb.append("\n\n");
-        }
-
-        return sb.toString().trim();
+    public static String formatForCli(String query, CodeRetriever.SearchOutcome outcome) {
+        return format(query, outcome, false);
     }
 
     public static String formatForTool(String query, List<VectorStore.SearchResult> results) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("检索摘要:\n");
-        sb.append(buildSummary(query, results)).append("\n\n");
-        sb.append("检索结果:\n");
+        return formatForTool(query, new CodeRetriever.SearchOutcome(results, false));
+    }
 
-        for (int i = 0; i < results.size(); i++) {
-            VectorStore.SearchResult result = results.get(i);
-            sb.append(String.format("%d. [%s:%s] (相似度: %.3f) %s\n",
-                    i + 1,
-                    result.chunkType(),
-                    result.name(),
-                    result.similarity(),
-                    result.filePath()));
-            sb.append("   ").append(buildSnippet(result.content(), 180).replace("\n", "\n   ")).append("\n\n");
+    public static String formatForTool(String query, CodeRetriever.SearchOutcome outcome) {
+        return format(query, outcome, true);
+    }
+
+    private static String format(String query, CodeRetriever.SearchOutcome outcome, boolean forTool) {
+        var results = outcome.results();
+        StringBuilder sb = new StringBuilder();
+        if (outcome.keywordOnly()) {
+            sb.append("向量服务暂不可用，本次仅使用本地关键词搜索。\n");
+        }
+        if (results.isEmpty()) {
+            return sb.append(forTool ? "未找到与查询相关的代码。" : "📭 未找到相关代码").toString();
         }
 
+        if (forTool) {
+            sb.append("检索摘要:\n");
+        } else {
+            sb.append("📋 找到 ").append(results.size()).append(" 个相关代码块:\n\n");
+        }
+        sb.append(buildSummary(query, results, outcome.keywordOnly())).append("\n\n");
+        if (forTool) {
+            sb.append("检索结果:\n");
+        }
+        for (int i = 0; i < results.size(); i++) {
+            VectorStore.SearchResult result = results.get(i);
+            sb.append(String.format("%d. [%s:%s] (综合得分: %.3f) %s%n",
+                    i + 1, result.chunkType(), result.name(), result.similarity(), result.location()));
+            sb.append("   ").append(buildSnippet(result.content(), forTool ? 180 : 120).replace("\n", "\n   "))
+                    .append("\n\n");
+        }
         return sb.toString().trim();
     }
 
-    static String buildSummary(String query, List<VectorStore.SearchResult> results) {
-        if (results.isEmpty()) {
-            return "搜索摘要:\n- 没有命中可用代码块。";
-        }
-
+    private static String buildSummary(String query, List<VectorStore.SearchResult> results, boolean keywordOnly) {
         VectorStore.SearchResult top = results.get(0);
         Set<String> fileNames = results.stream()
                 .map(result -> Paths.get(result.filePath()).getFileName().toString())
@@ -89,7 +90,10 @@ public final class SearchResultFormatter {
                 .append("。\n");
         sb.append("- 这次排序综合参考了 ")
                 .append(tokenText)
-                .append(" 等关键词与语义相似度；先看第 1 条，再按文件继续展开最稳妥。");
+                .append(keywordOnly ? " 等关键词和代码块类型。" : " 等关键词与语义相似度。");
+        if (top.startLine() > 0) {
+            sb.append("可用 read_file 从第 ").append(top.startLine()).append(" 行读取第 1 条结果。");
+        }
         return sb.toString();
     }
 

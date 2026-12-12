@@ -86,7 +86,8 @@ public final class NativeControlExecutor implements AutoCloseable {
                     || !RunnerLease.expiry(secret.path("expiresAt")).isAfter(java.time.Instant.now())))
                 throw new IOException("中心搜索凭证缺失或已过期");
             if (!List.of("zhipu", "serpapi", "searxng", "deepseek").contains(provider)) throw new IOException("中心搜索供应商不受支持");
-            search = new ManagedSearch(provider, config, context, lease);
+            search = "deepseek".equals(provider) ? new ManagedPageSearch(provider, config, context, lease)
+                    : new ManagedSearch(provider, config, context, lease);
         }
         tools.setCentralSearchProvider(search);
     }
@@ -399,6 +400,7 @@ public final class NativeControlExecutor implements AutoCloseable {
             };
             var evidenceRegistry = new java.util.concurrent.atomic.AtomicReference<>(tools);
             McpServerManager manager = new McpServerManager(tools, Path.of(tools.getProjectPath()), loader) {
+                @Override protected boolean automaticLifecycleAllowed() { return false; }
                 @Override protected void onToolsListChanged(McpServer server, com.paicli.mcp.McpClient client) {
                     // 通知线程没有消费许可，不能刷新凭证或发RPC，也不能破坏当前租约。
                     invalidateServerMetadata(server);
@@ -743,7 +745,7 @@ public final class NativeControlExecutor implements AutoCloseable {
         usageBudgets.put(tools, budget);
         if (tools.getCentralSearchProvider() instanceof ManagedSearch search) { search.budget = budget; return; }
         if (!(tools.getCentralSearchProvider() instanceof com.paicli.web.DeepSeekSearchProvider search)) return;
-        tools.setCentralSearchProvider(new com.paicli.web.SearchProvider() {
+        class BudgetedSearch implements com.paicli.web.SearchProvider, com.paicli.web.PageFetcher {
             public String name() { return search.name(); }
             public boolean isReady() { return search.isReady(); }
             public String unavailableHint() { return search.unavailableHint(); }
@@ -753,7 +755,16 @@ public final class NativeControlExecutor implements AutoCloseable {
                     return new com.paicli.llm.BudgetedLlmClient.ExternalResponse<>(result, usage.inputTokens(), usage.outputTokens(), usage.cachedTokens(), usage.present());
                 });
             }
-        });
+            public com.paicli.web.FetchResult fetchPage(String url, int maxChars) throws IOException {
+                String denied = new com.paicli.web.NetworkPolicy().checkUrl(url);
+                if (denied != null) throw new IOException("中心网页抓取被网络策略拒绝: " + denied);
+                return budget.external(Math.max(1, url.length() / 2 + 1000), () -> {
+                    var result = search.fetchPage(url, maxChars); var usage = search.consumeUsage();
+                    return new com.paicli.llm.BudgetedLlmClient.ExternalResponse<>(result, usage.inputTokens(), usage.outputTokens(), usage.cachedTokens(), usage.present());
+                });
+            }
+        }
+        tools.setCentralSearchProvider(new BudgetedSearch());
     }
     private com.paicli.llm.BudgetedLlmClient usageBudget(CenterToolRegistry tools, JsonNode context, RunnerLease lease) throws IOException {
         synchronized (usageBudgets) {
@@ -766,9 +777,9 @@ public final class NativeControlExecutor implements AutoCloseable {
             var budget = (com.paicli.llm.BudgetedLlmClient) NativeTaskExecutor.budgeted(center, lease, context, metadata); usageBudgets.put(tools, budget); return budget;
         }
     }
-    private final class ManagedSearch implements com.paicli.web.SearchProvider {
+    private class ManagedSearch implements com.paicli.web.SearchProvider {
         private final String provider; private final JsonNode config; private final ManagedProviderGrant grant; private final RunnerLease lease;
-        private com.paicli.llm.BudgetedLlmClient budget;
+        protected com.paicli.llm.BudgetedLlmClient budget;
         private ManagedSearch(String provider, JsonNode config, JsonNode context, RunnerLease lease) {
             this.provider = provider; this.config = config.deepCopy(); this.lease = lease;
             this.grant = "searxng".equals(provider) ? null : new ManagedProviderGrant(center, lease, context, "searchSecret");
@@ -776,14 +787,17 @@ public final class NativeControlExecutor implements AutoCloseable {
         public String name() { return provider; }
         public boolean isReady() { return true; }
         public String unavailableHint() { return "中心搜索能力不可用"; }
-        public List<com.paicli.web.SearchResult> search(String query, int limit) throws IOException {
+        protected com.paicli.web.SearchProvider currentProvider() throws IOException {
             lease.ensureActive(); String key = grant == null ? "" : grant.currentKey();
-            com.paicli.web.SearchProvider current = switch (provider) {
+            return switch (provider) {
                 case "zhipu" -> new com.paicli.web.ZhipuSearchProvider(key, config.path("searchEngine").asText("search_std"));
                 case "serpapi" -> new com.paicli.web.SerpApiSearchProvider(key);
                 case "searxng" -> new com.paicli.web.SearxngSearchProvider(required(config, "baseUrl"));
                 default -> new com.paicli.web.DeepSeekSearchProvider(key, required(config, "model"));
             };
+        }
+        public List<com.paicli.web.SearchResult> search(String query, int limit) throws IOException {
+            com.paicli.web.SearchProvider current = currentProvider();
             if (current instanceof com.paicli.web.DeepSeekSearchProvider deepSeek && budget != null) {
                 return budget.external(Math.max(1, query.length() / 2 + 1000), () -> {
                     var result = deepSeek.search(query, limit); var usage = deepSeek.consumeUsage();
@@ -791,6 +805,27 @@ public final class NativeControlExecutor implements AutoCloseable {
                 });
             }
             return current.search(query, limit);
+        }
+    }
+    /** 只有供应商本来支持网页抓取时才暴露PageFetcher，其他搜索保留普通HTTP抓取。 */
+    private final class ManagedPageSearch extends ManagedSearch implements com.paicli.web.PageFetcher {
+        private final RunnerLease lease;
+        private final com.paicli.web.NetworkPolicy network = new com.paicli.web.NetworkPolicy();
+        private ManagedPageSearch(String provider, JsonNode config, JsonNode context, RunnerLease lease) {
+            super(provider, config, context, lease); this.lease = lease;
+        }
+        public com.paicli.web.FetchResult fetchPage(String url, int maxChars) throws IOException {
+            lease.ensureActive();
+            String denied = network.checkUrl(url);
+            if (denied != null) throw new IOException("中心网页抓取被网络策略拒绝: " + denied);
+            if (maxChars <= 0) throw new IOException("中心网页抓取容量必须为正");
+            if (budget == null) throw new IOException("中心网页抓取尚未绑定Token预算");
+            return budget.external(Math.max(1, url.length() / 2 + 1000), () -> {
+                var provider = (com.paicli.web.DeepSeekSearchProvider) currentProvider();
+                var result = provider.fetchPage(url, maxChars); var usage = provider.consumeUsage();
+                lease.ensureActive();
+                return new com.paicli.llm.BudgetedLlmClient.ExternalResponse<>(result, usage.inputTokens(), usage.outputTokens(), usage.cachedTokens(), usage.present());
+            });
         }
     }
     private com.paicli.browser.BrowserSession browserSession(JsonNode config) {

@@ -11,6 +11,7 @@ class CodeIndexTest {
     @org.junit.jupiter.api.io.TempDir java.nio.file.Path cache;
     private final EmbeddingClient embedding = new EmbeddingClient("ollama", "fixture", "http://unused.invalid", "") {
         @Override public float[] embed(String text) { return new float[]{1f, text.length() / 1000f}; }
+        @Override public List<float[]> embedAll(List<String> texts) { return texts.stream().map(this::embed).toList(); }
     };
 
     @Test void indexesOnlySelectedSubdirectoryUnderTheBoundWorkspaceDomain() throws Exception {

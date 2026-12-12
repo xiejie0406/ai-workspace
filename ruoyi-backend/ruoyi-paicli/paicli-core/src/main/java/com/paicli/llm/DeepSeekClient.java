@@ -449,4 +449,8 @@ public class DeepSeekClient extends AbstractOpenAiCompatibleClient {
     private record DsmlParseResult(String content, List<ToolCall> toolCalls) {
     }
 
+    @Override LlmRetryPolicy retryPolicy() {
+        return benchmarkMaxOutputTokens == null ? super.retryPolicy() : LlmRetryPolicy.singleAttempt();
+    }
+
 }

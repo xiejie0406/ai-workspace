@@ -116,6 +116,8 @@ public final class FinalSourceGenerator {
                     case "C3" -> "REFERENCE_REPORT_PROTOTYPE_FAIL_CLOSED_COMMAND_PROVENANCE";
                     case "E1" -> "REFERENCE_REPORT_PROTOTYPE_PLAN_BOUND_CONTROL";
                     case "E2" -> "REFERENCE_REPORT_PROTOTYPE_TEAM_BOUND_CONTROL";
+                    case "D5" -> "REFERENCE_REPORT_PROTOTYPE_BROWSER_HOST_RELAY_OFFLINE";
+                    case "E3", "E4" -> "REFERENCE_REPORT_PROTOTYPE_CONTINUATION_HOST_RELAY_OFFLINE";
                     default -> "REFERENCE_REPORT_PROTOTYPE";
                 } : "RECIPE_ONLY";
                 String blocker = implemented
@@ -133,6 +135,8 @@ public final class FinalSourceGenerator {
                         ? ";remaining-plan-failure-semantics-not-closed;reference-is-synthetic-not-provider-evidence" : "")
                         + ("E2".equals(recipe.id())
                         ? ";command-provenance-not-integrated;reference-is-synthetic-not-provider-evidence" : "")
+                        + ("D5".equals(recipe.id()) ? ";browser-docker-validation-pending;reference-is-synthetic-not-provider-evidence" : "")
+                        + (List.of("E3", "E4").contains(recipe.id()) ? ";multi-turn-docker-validation-pending;provider-usage-calibration-pending;reference-is-synthetic-not-provider-evidence" : "")
                         + (List.of("A3", "A4").contains(recipe.id())
                         ? ";judge-calibration-not-integrated" : "")
                         : recipe.failClosedReason();
@@ -296,7 +300,7 @@ public final class FinalSourceGenerator {
                 : "# " + recipe.id() + " " + recipe.title() + "\n\n"
                         + renderedPrompt + "\n\nVariant: " + variant.variantId() + "\n");
         // E1's closed input consists of exactly two CSV files. Keep generator metadata off its tool surface.
-        writer.json((List.of("E1", "E2", "F1", "F2", "F3", "F4").contains(recipe.id()) ? "provenance/final/" : "fixtures/final/") + recipe.id() + "/CASE-METADATA.json", Map.of(
+        writer.json((List.of("D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F4").contains(recipe.id()) ? "provenance/final/" : "fixtures/final/") + recipe.id() + "/CASE-METADATA.json", Map.of(
                 "caseId", recipe.id(),
                 "recipeVersion", recipe.recipeVersion(),
                 "status", recipe.status().name(),

@@ -147,6 +147,7 @@ public final class HttpCenterCommandGateway implements CenterCommandGateway {
         JsonNode session = center.get("/paicli/v1/sessions/" + id(sessionId));
         ObjectNode body = CanonicalJson.MAPPER.createObjectNode(); body.put("name", name); body.put("arguments", arguments == null ? "" : arguments); body.put("version", session.path("version").asLong());
         JsonNode value = center.mutate("POST", "/paicli/v1/sessions/" + id(sessionId) + "/commands", body, UUID.randomUUID().toString(), session.path("version").asText());
+        if(value.path("data").path("resumeSession").isObject())checkModel(value.path("data").path("resumeSession"));
         return new CommandResult(value.path("successful").asBoolean(), value.path("message").asText(), map(value.path("data")));
     }
     @Override public List<Event> events(String sessionId, long afterSequence, int limit) throws IOException {

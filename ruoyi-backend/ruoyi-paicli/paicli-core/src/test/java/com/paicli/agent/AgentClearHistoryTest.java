@@ -33,8 +33,10 @@ class AgentClearHistoryTest {
 
             agent.run("CLEAR_MARKER");
 
-            assertTrue(llmClient.firstSystemPrompt().contains("CLEAR_MARKER"),
-                    "sanity check: the first turn should inject query-specific long-term memory");
+            List<LlmClient.Message> request = llmClient.capturedMessages.get(0);
+            assertFalse(request.get(0).content().contains("CLEAR_MARKER"));
+            assertEquals("CLEAR_MARKER", request.get(1).content());
+            assertTrue(request.get(1).turnReminder().memory().contains("should only appear when retrieved"));
             long beforeClearTokens = agent.currentStatus("idle").totalTokens();
 
             agent.clearHistory();
@@ -91,10 +93,6 @@ class AgentClearHistoryTest {
         @Override
         public int maxContextWindow() {
             return 256_000;
-        }
-
-        private String firstSystemPrompt() {
-            return capturedMessages.get(0).get(0).content();
         }
     }
 }

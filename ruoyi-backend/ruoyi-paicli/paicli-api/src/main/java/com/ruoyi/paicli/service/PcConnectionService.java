@@ -9,6 +9,23 @@ import java.util.*;
 
 /** 配置真相在中心，远程探活/启动/刷新通过受限Runner任务异步完成。 */
 public class PcConnectionService {
+    /** 批准已核对的中心登记正文，不读取宿主Skill目录。 */
+    @Transactional("paicliTransactionManager")
+    public Map<String,Object> trustSkill(long id,long user,String key,long version,String hash){
+        return idem.run("user:"+user+":skill-trust:"+id,key,Map.of("version",version,"sha256",hash),()->{
+            PcRecord row=access.resource(PcTable.SKILL_CONFIG,id,user,true,true);
+            if(row.getDirectoryContextId()!=null)access.approve(row.getDirectoryContextId(),user);
+            store.version(row,version);Map<String,Object> data=store.data(row);
+            String actual=PcJson.digest(PcJson.text(data,"content"));
+            if(!hash.matches("[a-f0-9]{64}")||!hash.equals(actual)||!hash.equals(data.get("sha256")))throw PcException.conflict("Skill正文或哈希已变化，请重新核对");
+            PcSkillReferences.validateConfiguration(data);
+            PcSkillReferences.validateContent(PcJson.text(data,"name"),PcJson.text(data,"content"));
+            data.put("trustHash",hash);data.put("manifestApproved",true);data.put("effective",false);
+            store.save(PcTable.SKILL_CONFIG,row,data);
+            evidence.audit(row.getDirectoryContextId(),user,null,null,"SKILL_TRUST","APPROVED",Map.of("configId",id,"sha256",hash));
+            return store.view(row);
+        });
+    }
     private final PcStore store;private final PcAccess access;private final PcIdempotency idem;private final PcEvidence evidence;private final ManagedSecretService secrets;private final PcSessionService sessions;private final PcProperties properties;
     public PcConnectionService(PcStore s,PcAccess a,PcIdempotency i,PcEvidence e,ManagedSecretService sec,PcSessionService sess,PcProperties p){store=s;access=a;idem=i;evidence=e;secrets=sec;sessions=sess;properties=p;}
     @Transactional("paicliTransactionManager") public Map<String,Object> publishModel(long user,String key,Map<String,Object> input){Map<String,Object> release=PcModelRelease.publish(store,idem,secrets,user,key,input);evidence.audit(null,user,null,null,"MODEL_RELEASE","PUBLISHED",Map.of("releaseId",release.get("id"),"releaseVersion",release.get("version"),"audience",release.get("audience")));return release;}
@@ -40,7 +57,7 @@ public class PcConnectionService {
         }else if(kind.equals("browser")){
             String mode=PcJson.text(p,"mode");if(!Set.of("SHARED","ISOLATED","DISCONNECTED").contains(mode))throw PcException.invalid("浏览器模式非法");if(mode.equals("SHARED")&&!Boolean.TRUE.equals(p.get("confirmShared")))throw PcException.deny("共享浏览器登录态须由用户明确确认");if(!mode.equals("DISCONNECTED"))validatePublicUrl(PcJson.text(p,"endpoint"),true);p.put("connected",false);if(!mode.equals("DISCONNECTED")){PcRecord mcp=store.require(PcTable.MCP_CONFIG,PcJson.number(p,"mcpConfigId"),false);if(!Objects.equals(mcp.getDirectoryContextId(),workspace)||!"chrome-devtools".equals(PcJson.text(store.data(mcp),"name"))||!Objects.equals(store.data(mcp).get("configHash"),store.data(mcp).get("trustedHash")))throw PcException.deny("浏览器须关联当前目录已批准chrome-devtools MCP配置");}p.put("configHash",store.json.hash(Map.of("mode",mode,"endpoint",PcJson.text(p,"endpoint"),"mcpConfigId",p.getOrDefault("mcpConfigId",0),"confirmShared",Boolean.TRUE.equals(p.get("confirmShared")),"autoConnect",Boolean.TRUE.equals(p.get("autoConnect")))));
         }else if(kind.equals("skills")){
-            String content=PcJson.text(p,"content");if(PcJson.text(p,"name").isBlank()||content.isBlank()||!PcJson.digest(content).equals(PcJson.text(p,"sha256")))throw PcException.invalid("Skill名称、全文与SHA-256哈希须一致");p.putIfAbsent("enabled",true);p.put("effective",false);p.put("manifestApproved",true);p.put("trustHash",p.get("sha256"));
+            PcSkillReferences.validateConfiguration(p);String content=PcJson.text(p,"content");if(!PcJson.text(p,"name").matches("[a-z0-9][a-z0-9-]{0,127}")||content.isBlank()||!PcJson.digest(content).equals(PcJson.text(p,"sha256")))throw PcException.invalid("Skill名称、全文与SHA-256哈希须一致");PcSkillReferences.validateContent(PcJson.text(p,"name"),content);p.putIfAbsent("enabled",true);p.put("effective",false);p.put("manifestApproved",true);p.put("trustHash",p.get("sha256"));
         }
     }
     public static void validateModelProfile(Map<String,Object> p){
@@ -247,15 +264,17 @@ public class PcConnectionService {
         return winners;
     }
     /** load_skill与重载共用同一层级/名称开关规则；消费前须仍匹配Runner实际加载版本。 */
-    public static String approvedSkillFingerprint(PcStore store,long workspace,String name){
-        store.require(PcTable.DIRECTORY_CONTEXT,workspace,true);PcRecord row=effectiveSkillRows(store,workspace).get(name);
-        if(row==null)throw PcException.conflict("Skill名称已停用、未批准或未登记，不能加载旧上下文正文");Map<String,Object> data=store.data(row);long version=data.get("configurationVersion") instanceof Number n?n.longValue():row.getVersion();
-        return store.json.hash(Map.of("id",String.valueOf(row.getId()),"version",String.valueOf(version),"sha256",PcJson.text(data,"sha256")));
+    static PcRecord approvedSkillRow(PcStore store,long directory,String name){
+        PcRecord owner=store.require(PcTable.DIRECTORY_CONTEXT,directory,true);PcRecord selected=effectiveSkillRows(store,directory).get(name);
+        if(selected==null)throw PcException.conflict("Skill名称已停用、未批准或未登记");
+        PcRecord row=store.require(PcTable.SKILL_CONFIG,selected.getId(),true);
+        if(!Objects.equals(row.getOwnerId(),owner.getOwnerId()))throw PcException.deny("技能资料归属不符");return row;
     }
+    public static String approvedSkillFingerprint(PcStore store,long directory,String name){return PcSkillReferences.fingerprint(store,approvedSkillRow(store,directory,name));}
     public List<Map<String,Object>> skillConfigurations(long workspace){
         Set<String> disabled=disabledSkillNames(store.data(store.require(PcTable.DIRECTORY_CONTEXT,workspace,false)));List<PcRecord> rows=store.mapper.list(PcTable.SKILL_CONFIG,workspace,null,null,null);
         Map<String,Long> winners=new HashMap<>();effectiveSkillRows(store,workspace).forEach((name,row)->winners.put(name,row.getId()));
-        return rows.stream().map(r->{Map<String,Object> data=store.data(r),view=store.view(r);String name=PcJson.text(data,"name");boolean configured=Boolean.TRUE.equals(data.get("enabled")),nameDisabled=disabled.contains(name);view.put("configuredEnabled",configured);view.put("nameDisabled",nameDisabled);view.put("enabled",configured&&!nameDisabled&&!r.getState().equals("REVOKED_IMPORT"));view.put("effective",Objects.equals(r.getId(),winners.get(name)));return view;}).toList();
+        return rows.stream().map(r->{Map<String,Object> data=store.data(r),view=store.view(r);String name=PcJson.text(data,"name");boolean configured=Boolean.TRUE.equals(data.get("enabled")),nameDisabled=disabled.contains(name);view.put("configuredEnabled",configured);view.put("nameDisabled",nameDisabled);view.put("enabled",configured&&!nameDisabled&&!r.getState().equals("REVOKED_IMPORT"));view.put("effective",Objects.equals(r.getId(),winners.get(name)));view.put("resourceFingerprint",PcSkillReferences.fingerprint(store,r));return view;}).toList();
     }
     private Map<String,Object> skillView(PcRecord row){return skillConfigurations(row.getDirectoryContextId()).stream().filter(v->String.valueOf(row.getId()).equals(v.get("id"))).findFirst().orElseThrow();}
     public List<Map<String,Object>> skillsForTask(PcRecord task){

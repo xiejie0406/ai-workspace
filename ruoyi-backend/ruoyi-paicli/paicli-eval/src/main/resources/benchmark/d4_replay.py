@@ -177,7 +177,7 @@ def qualify(oracle, evidence, workspace, source_sha):
                             'answer', 'modelToolCalls', 'toolExecutions', 'events', 'relayEvents', 'providerTurns'))
             and integer(evidence['schemaVersion'], 1, 1) and evidence['caseId'] == 'D4'
             # v10 adds command-only completion fields, not Web scoring fields.
-            and evidence['profile'] == 'd4-grounded-web-v1' and integer(evidence['relayVersion'], 8, 12)
+            and evidence['profile'] == 'd4-grounded-web-v1' and integer(evidence['relayVersion'], 8, 13)
             and evidence['mockSourceSha256'] == source_sha and evidence['promptSha256'] == digest(bound_prompt(oracle))
             and string(evidence['answer'], 4 * 1048576) and integer(evidence['modelToolCalls'], 0, 4096), 'evidence binding')
     tools, events, web, turns = [evidence[k] for k in ('toolExecutions', 'events', 'relayEvents', 'providerTurns')]

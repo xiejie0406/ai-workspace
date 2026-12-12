@@ -1,6 +1,7 @@
 package com.paicli.eval.benchmark.relay;
 
 import com.paicli.llm.LlmClient;
+import com.paicli.prompt.TurnReminder;
 import com.paicli.eval.benchmark.BenchmarkProviderFailureClassifier;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -48,6 +49,7 @@ public final class BenchmarkProviderRelay {
     private final java.util.Set<Integer> approvalOrdinals = new java.util.HashSet<>();
     private final java.util.List<McpPermit> mcpPermits = new java.util.ArrayList<>();
     private int currentTurn = 1;
+    private int completedToolCount;
     private static final com.fasterxml.jackson.databind.ObjectMapper STRICT_JSON = new com.fasterxml.jackson.databind.ObjectMapper()
             .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -149,20 +151,20 @@ public final class BenchmarkProviderRelay {
         Objects.requireNonNull(channel, "channel");
         Objects.requireNonNull(session, "session");
         Objects.requireNonNull(delegate, "delegate");
-        if (f2CommandAudit != null) {
-            if (mockMcp != null || mockWeb != null || planAudit != null || f3ToolResultAudit != null || teamAudit != null)
-                throw f2CommandAudit.fail("F2 audit must not share MCP, Web, Plan or Team channels");
-            f2CommandAudit.bind(session);
-        }
         if ((session.mode() == BenchmarkRelayProtocol.AgentMode.TEAM) != (teamAudit != null))
             throw new IOException("Team mode requires exact host audit binding");
         if (teamAudit != null && (planAudit != null || mockMcp != null || mockWeb != null
                 || f2CommandAudit != null || f3ToolResultAudit != null))
             throw new IOException("Team audit requires an exclusive static tool channel");
+        if (f2CommandAudit != null) {
+            if (mockMcp != null || mockWeb != null || planAudit != null || f3ToolResultAudit != null || teamAudit != null)
+                throw f2CommandAudit.fail("F2 audit must not share MCP, Web, Plan or Team channels");
+            f2CommandAudit.bind(session);
+        }
         if ((session.toolProfile() == BenchmarkRelayProtocol.ToolProfile.MOCK_MCP_FILE_ONLY) != (f3ToolResultAudit != null))
             throw new IOException("F3 profile requires its exact host raw-result audit");
         if (f3ToolResultAudit != null) {
-            if (mockMcp == null || mockMcp instanceof ScriptedInteraction || mockWeb != null || planAudit != null || f2CommandAudit != null)
+            if (mockMcp == null || (mockMcp instanceof ScriptedInteraction || mockMcp instanceof BrowserInteraction) || mockWeb != null || planAudit != null || f2CommandAudit != null)
                 throw f3ToolResultAudit.fail("F3 requires exclusive single-turn MCP and raw-result audit");
             f3ToolResultAudit.bind(session);
         }
@@ -171,14 +173,19 @@ public final class BenchmarkProviderRelay {
         if ((session.toolProfile() == BenchmarkRelayProtocol.ToolProfile.MOCK_WEB) != (mockWeb != null))
             throw new IOException("Web profile requires exactly one host-owned mock");
         if ((session.toolProfile() == BenchmarkRelayProtocol.ToolProfile.MOCK_MCP
-                || session.toolProfile() == BenchmarkRelayProtocol.ToolProfile.MOCK_MCP_FILE_ONLY) != (mockMcp != null)) {
+                || session.toolProfile() == BenchmarkRelayProtocol.ToolProfile.MOCK_MCP_FILE_ONLY
+                || session.toolProfile() == BenchmarkRelayProtocol.ToolProfile.MOCK_BROWSER
+                || session.interactionMode() == BenchmarkRelayProtocol.InteractionMode.NINE_TURN_CONTINUATION) != (mockMcp != null)) {
             throw new IOException("MCP profile requires exactly one host-owned mock");
         }
         if (mockMcp != null && !session.mockServers().equals(mockMcp.serverNames()))
             throw new IOException("mock MCP server set differs from frozen session");
-        if ((session.interactionMode() == BenchmarkRelayProtocol.InteractionMode.TWO_TURN_APPROVAL)
+        if ((session.interactionMode() != BenchmarkRelayProtocol.InteractionMode.SINGLE_TURN)
                 != (mockMcp instanceof ScriptedInteraction))
             throw new IOException("scripted interaction must match the frozen session mode");
+        if ((session.interactionMode() == BenchmarkRelayProtocol.InteractionMode.NINE_TURN_CONTINUATION) != (mockMcp instanceof ContinuationInteraction)
+                || (session.toolProfile() == BenchmarkRelayProtocol.ToolProfile.MOCK_BROWSER) != (mockMcp instanceof BrowserInteraction))
+            throw new IOException("browser/continuation host binding mismatch");
         ensureIdentity(session, delegate);
         BenchmarkRelayProtocol.Capabilities actual = capabilitiesOf(delegate);
         if (!actual.equals(session.capabilities())) {
@@ -249,6 +256,11 @@ public final class BenchmarkProviderRelay {
             acceptSent(validator, ack); channel.write(ack);
             return ServeResult.TEAM_EVENT_SERVED;
         }
+        if (frame instanceof BenchmarkRelayProtocol.ContextEvent event) {
+            ((ContinuationInteraction) mockMcp).observe(event);
+            var ack = new BenchmarkRelayProtocol.ContextEventAck(responseHeader(BenchmarkRelayProtocol.FrameType.CONTEXT_EVENT_ACK, frame.callId(), 1));
+            acceptSent(validator, ack); channel.write(ack); return ServeResult.INTERACTION_SERVED;
+        }
         if (frame instanceof BenchmarkRelayProtocol.WorkerComplete complete) {
             if (teamAudit != null) teamAudit.assertComplete();
             if (f2CommandAudit != null) f2CommandAudit.complete(complete);
@@ -261,6 +273,9 @@ public final class BenchmarkProviderRelay {
                     throw new IOException("first-turn tool evidence was rewritten");
                 scripted.recordCompletedTools(complete.toolExecutions().subList(firstTurnTools.size(), complete.toolExecutions().size()));
                 scripted.recordExchange(currentTurn, complete, null);
+            }
+            if (mockMcp instanceof BrowserInteraction browser) {
+                validateToolEvidence(complete.toolExecutions()); browser.recordCompletedTools(complete.toolExecutions());
             }
             terminalFrame = frame;
             return ServeResult.WORKER_COMPLETE;
@@ -279,14 +294,16 @@ public final class BenchmarkProviderRelay {
                 throw new IOException("episode budget cannot be renewed at the turn boundary");
             validateToolEvidence(request.toolExecutions());
             firstTurnTools = request.toolExecutions();
-            scripted.recordCompletedTools(firstTurnTools);
+            scripted.recordCompletedTools(firstTurnTools.subList(completedToolCount, firstTurnTools.size()));
+            completedToolCount = firstTurnTools.size();
             String userMessage = scripted.nextUserMessage(request.answer());
             var continuation = new BenchmarkRelayProtocol.TurnContinue(
-                    responseHeader(BenchmarkRelayProtocol.FrameType.TURN_CONTINUE, request.callId(), 1), 2, userMessage);
+                    responseHeader(BenchmarkRelayProtocol.FrameType.TURN_CONTINUE, request.callId(), 1), currentTurn + 1, userMessage,
+                    scripted instanceof ContinuationInteraction continuationDriver && continuationDriver.compactBeforeNextTurn());
             acceptSent(validator, continuation);
             channel.write(continuation);
             scripted.recordExchange(currentTurn, request, continuation);
-            currentTurn = 2;
+            currentTurn++;
             mcpPermits.clear(); // Unused first-turn approvals cannot cross a new user boundary.
             return ServeResult.INTERACTION_SERVED;
         }
@@ -385,8 +402,18 @@ public final class BenchmarkProviderRelay {
             serveTeamChat(request);
             return;
         }
+        // 用户原文和宿主提醒分别校验，正文的指纹继续只绑定原任务。
+        for (var message : request.messages()) {
+            var reminder = message.turnReminder();
+            if (reminder != null && (!reminder.date().equals(session.runtimeDate())
+                    || !reminder.zone().equals(session.runtimeZone())
+                    || ((f2CommandAudit != null || f3ToolResultAudit != null || planAudit != null)
+                        && !reminder.memory().isEmpty()))) {
+                throw new IOException("turn reminder differs from the frozen benchmark context");
+            }
+        }
         boolean hostBudgetFinalization = false;
-        if ((mockMcp instanceof ScriptedInteraction || mockWeb != null || planAudit != null || f2CommandAudit != null || f3ToolResultAudit != null) && (usedTokens >= session.agentLimits().tokenBudget()
+        if (((mockMcp instanceof ScriptedInteraction || mockMcp instanceof BrowserInteraction) || mockWeb != null || planAudit != null || f2CommandAudit != null || f3ToolResultAudit != null) && (usedTokens >= session.agentLimits().tokenBudget()
                 || chatRequests >= session.agentLimits().hardMaxIterations())) {
             episodeBudgetExhausted = true;
             // One tool-free best-effort closing call for the whole episode, never a fresh turn budget.
@@ -423,6 +450,7 @@ public final class BenchmarkProviderRelay {
             if (planAudit != null) planAudit.begin(request.executionScope(), messages, tools);
             if (f2CommandAudit != null) f2CommandAudit.begin(request, hostBudgetFinalization);
             if (f3ToolResultAudit != null) f3ToolResultAudit.begin(request, hostBudgetFinalization);
+            if (mockMcp instanceof ContinuationInteraction continuation) continuation.beginProviderRequest(currentTurn, request);
             chatRequests++;
             LlmClient.ChatResponse response = delegate.chat(messages, tools, listener);
             if (planAudit != null) planAudit.response(response);
@@ -432,7 +460,7 @@ public final class BenchmarkProviderRelay {
                     RelayWireConversions.toWireResponse(response));
             if (f2CommandAudit != null) f2CommandAudit.response(complete.response());
             if (f3ToolResultAudit != null) f3ToolResultAudit.response(complete.response());
-            if (mockMcp instanceof ScriptedInteraction || mockWeb != null || planAudit != null || f2CommandAudit != null || f3ToolResultAudit != null) {
+            if ((mockMcp instanceof ScriptedInteraction || mockMcp instanceof BrowserInteraction) || mockWeb != null || planAudit != null || f2CommandAudit != null || f3ToolResultAudit != null) {
                 if (!response.usagePresent()) {
                     providerFailureType = "PROVIDER_USAGE_INCOMPLETE";
                     sendFailure(request.callId(), complete.eventSequence(), providerFailureType);
@@ -462,6 +490,7 @@ public final class BenchmarkProviderRelay {
                     throw new MockWebFailure(auditFailure);
                 }
             }
+            if (mockMcp instanceof BrowserInteraction browser) browser.recordProviderTurn(request.messages(), complete.response());
             channel.write(complete);
         } catch (MockWebFailure | ScriptedAuditFailure | F2CommandAudit.Failure | F3ToolResultAudit.Failure error) {
             throw error;
@@ -489,7 +518,8 @@ public final class BenchmarkProviderRelay {
         try {
             List<LlmClient.Message> messages = RelayWireConversions.fromWireMessages(request.messages());
             List<LlmClient.Tool> tools = RelayWireConversions.fromWireTools(request.tools());
-            teamAudit.begin(request.executionScope(), messages, tools);
+            teamAudit.begin(request.executionScope(), messages, tools,
+                    new TurnReminder(session.runtimeDate(), session.runtimeZone(), ""));
             if (usedTokens >= session.agentLimits().tokenBudget()
                     || chatRequests >= session.agentLimits().hardMaxIterations()) {
                 episodeBudgetExhausted = true;
@@ -510,6 +540,7 @@ public final class BenchmarkProviderRelay {
                 }
             };
             teamAudit.dispatched();
+            if (mockMcp instanceof ContinuationInteraction continuation) continuation.beginProviderRequest(currentTurn, request);
             chatRequests++;
             LlmClient.ChatResponse response = delegate.chat(messages, tools, listener);
             teamAudit.returnedResponse(response);

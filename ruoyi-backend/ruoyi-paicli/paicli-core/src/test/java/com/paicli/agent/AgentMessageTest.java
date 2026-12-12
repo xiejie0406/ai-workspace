@@ -58,9 +58,10 @@ class AgentMessageTest {
     }
 
     @Test
-    void shouldHaveSixMessageTypes() {
-        AgentMessage.Type[] types = AgentMessage.Type.values();
-        assertEquals(6, types.length);
+    void partialResultKeepsWorkerOutput() {
+        AgentMessage message = AgentMessage.partial("worker-1", AgentRole.WORKER, "已读取第一份文件");
+        assertEquals(AgentMessage.Type.PARTIAL, message.type());
+        assertEquals("已读取第一份文件", message.content());
     }
 
     @Test

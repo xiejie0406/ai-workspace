@@ -53,7 +53,7 @@ public class MemoryRetriever {
     }
 
     /**
-     * 仅从长期记忆中检索稳定事实，用于 system prompt 注入。
+     * 仅从长期记忆中检索稳定事实，供当前轮输入引用。
      *
      * 当前轮用户输入和短期对话已经在 message history 里，不应再次以"相关记忆"身份
      * 注入给模型，否则容易让模型把当前请求误读成历史事实。
@@ -74,7 +74,7 @@ public class MemoryRetriever {
     }
 
     /**
-     * 构建上下文：将相关记忆组装成文本，用于注入到 LLM 的 system prompt 中
+     * 构建上下文：将相关记忆组装成文本，放在本轮输入前面的提醒里
      */
     public String buildContextForQuery(String query, int maxTokens) {
         return buildContextForQuery(query, maxTokens, null);

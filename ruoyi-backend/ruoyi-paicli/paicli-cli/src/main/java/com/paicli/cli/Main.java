@@ -214,13 +214,21 @@ public class Main {
     }
 
     public static void main(String[] args) {
-        int exitCode = com.paicli.runner.CenterGateway.run(args);
+        int exitCode = RuntimeLauncher.run(args, System.getenv(),
+                com.paicli.runner.CenterGateway::run, Main::runStandalone,
+                System.out, System.err);
         if (exitCode != 0) {
             System.exit(exitCode);
         }
     }
 
-    /** 保留来源交互实现供受控协议适配；生产入口只允许中心联机。 */
+    /** 独立执行须等本地存储、目录锁与安全装配完成后启用，不能直通旧入口。 */
+    private static int runStandalone(String[] args) {
+        System.err.println("独立命令行的安全装配尚未完成，本版本未启动本地执行。请使用 --runtime center，或等待独立模式交付。");
+        return 3;
+    }
+
+    /** 保留来源交互实现供本地装配迁移，不由新入口直接调用。 */
     private static void runNative(String[] args) {
         configureAwtForCli();
         if (WechatCommandMain.isWechatCommand(args)) {
@@ -320,6 +328,7 @@ public class Main {
                 }
                 mcpServerManager.loadConfiguredServers();
                 mcpServerManager.startAll(ui, mcpStartupWait());
+                startupNote = appendStartupNote(startupNote, mcpServerManager.untrustedStartupNote());
                 Runtime.getRuntime().addShutdownHook(new Thread(mcpServerManager::close, "paicli-mcp-shutdown"));
             } catch (Exception e) {
                 startupNote = "MCP 初始化失败: " + e.getMessage();
@@ -351,7 +360,7 @@ public class Main {
                 conversationLedger = ConversationLedger.disabled();
                 startupNote = appendStartupNote(
                         startupNote,
-                        "原始会话账本初始化失败: " + e.getMessage());
+                        "会话记录文件初始化失败（本次会话不会被保存，/resume 也找不回）: " + e.getMessage());
             }
 
             // execute_command 沙箱：默认 OFF 与旧行为一致；auto/required 时探测 Seatbelt / bubblewrap 并提示结果。
@@ -364,6 +373,8 @@ public class Main {
             reactAgent.getMemoryManager().setAutoFactExtractionEnabled(
                     com.paicli.memory.AutoFactExtractor.enabledByConfiguration());
             reactAgent.setConversationLedger(conversationLedger);
+            com.paicli.history.SessionResume.recordSessionStart(
+                    conversationLedger, reactAgent.getToolRegistry().getProjectPath());
             reactAgent.setExternalContextSupplier(mcpServerManager::resourceIndexForPrompt);
             reactAgent.setSkillRegistry(skillRegistry);
             DurableTaskManager taskManager = openTaskManager(llmClientRef);
@@ -420,6 +431,12 @@ public class Main {
 
             while (true) {
                 refreshTerminalColumns(terminal);
+                List<String> mcpNotices = mcpServerManager.drainNotices();
+                if (!mcpNotices.isEmpty()) {
+                    mcpNotices.forEach(ui::println);
+                    ui.println();
+                    renderer.updateStatus(statusInfo(reactAgent, mcpServerManager, skillRegistryRef.get(), "idle"));
+                }
                 PromptInput promptInput;
                 try {
                     promptInput = readPromptInput(terminal, lineReader, renderer,
@@ -752,6 +769,11 @@ public class Main {
                         renderer.updateStatus(statusInfo(reactAgent, mcpServerManager, skillRegistry, "idle"));
                         continue;
                     }
+                    case MCP_TRUST -> {
+                        printMcpCommandResult(ui, mcpServerManager.trust(command.payload()));
+                        renderer.updateStatus(statusInfo(reactAgent, mcpServerManager, skillRegistry, "idle"));
+                        continue;
+                    }
                     case MCP_RESOURCES -> {
                         printMcpCommandResult(ui, mcpServerManager.resources(command.payload()));
                         continue;
@@ -794,6 +816,10 @@ public class Main {
                     case SKILL_OFF -> {
                         ui.println(SkillCommandHandler.disable(skillRegistry, skillStateStore, command.payload()));
                         renderer.updateStatus(statusInfo(reactAgent, mcpServerManager, skillRegistry, "idle"));
+                        continue;
+                    }
+                    case SKILL_TRUST -> {
+                        ui.println(SkillCommandHandler.trust(skillRegistry, command.payload()));
                         continue;
                     }
                     case SKILL_RELOAD -> {
@@ -883,14 +909,27 @@ public class Main {
                         handleExportCommand(ui, reactAgent);
                         continue;
                     }
+                    case RESUME -> {
+                        ResumeCommandHandler.Result result =
+                                ResumeCommandHandler.handle(reactAgent, command.payload());
+                        ui.println(result.output());
+                        if (result.restored()) {
+                            hitlHandler.clearApprovedAll();
+                        }
+                        renderer.updateStatus(statusInfo(reactAgent, mcpServerManager, skillRegistry, "idle"));
+                        continue;
+                    }
                     case INDEX_CODE -> {
                         String indexPath = command.payload() != null ? command.payload() : ".";
                         CodeIndex indexer = new CodeIndex(ui::println);
-                        indexer.index(indexPath);
+                        CodeIndex.IndexResult result = indexer.index(indexPath);
                         ui.println();
 
                         // 同步项目路径到 ToolRegistry，让 search_code 工具可以正常工作
-                        String absPath = new File(indexPath).getAbsolutePath();
+                        if (result.chunkCount() == 0) {
+                            continue;
+                        }
+                        String absPath = Path.of(indexPath).toAbsolutePath().normalize().toString();
                         reactAgent.getToolRegistry().setProjectPath(absPath);
                         reactAgent.getMemoryManager().setProjectPath(absPath);
                         continue;
@@ -902,18 +941,14 @@ public class Main {
                             continue;
                         }
                         ui.println("🔍 检索: " + query);
-                        try (CodeRetriever retriever = new CodeRetriever(".")) {
+                        try (CodeRetriever retriever = new CodeRetriever(reactAgent.getToolRegistry().getProjectPath())) {
                             var stats = retriever.getStats();
                             if (stats.chunkCount() == 0) {
                                 ui.println("⚠️ 代码库尚未索引，请先使用 /index 命令\n");
                                 continue;
                             }
-                            List<com.paicli.rag.VectorStore.SearchResult> results = retriever.hybridSearch(query, 5);
-                            if (results.isEmpty()) {
-                                ui.println("📭 未找到相关代码\n");
-                            } else {
-                                ui.println(SearchResultFormatter.formatForCli(query, results) + "\n");
-                            }
+                            var outcome = retriever.search(query, 5);
+                            ui.println(SearchResultFormatter.formatForCli(query, outcome) + "\n");
                         } catch (Exception e) {
                             ui.println("❌ 检索失败: " + e.getMessage() + "\n");
                         }
@@ -926,7 +961,7 @@ public class Main {
                             continue;
                         }
                         ui.println("🕸️ 查询类关系图谱: " + className);
-                        try (CodeRetriever retriever = new CodeRetriever(".")) {
+                        try (CodeRetriever retriever = new CodeRetriever(reactAgent.getToolRegistry().getProjectPath())) {
                             var stats = retriever.getStats();
                             if (stats.chunkCount() == 0) {
                                 ui.println("⚠️ 代码库尚未索引，请先使用 /index 命令\n");
@@ -1267,6 +1302,7 @@ public class Main {
                 System.out
         );
         planAgent.setConversationLedger(reactAgent.getConversationLedger());
+        planAgent.restoreConversationHistory(reactAgent.getConversationHistory());
         return planAgent;
     }
 
@@ -1281,6 +1317,7 @@ public class Main {
                 out
         );
         planAgent.setConversationLedger(reactAgent.getConversationLedger());
+        planAgent.restoreConversationHistory(reactAgent.getConversationHistory());
         return planAgent;
     }
 
@@ -1289,6 +1326,7 @@ public class Main {
         AgentOrchestrator orchestrator =
                 new AgentOrchestrator(llmClient, reactAgent.getToolRegistry(), reactAgent.getMemoryManager(), out);
         orchestrator.setConversationLedger(reactAgent.getConversationLedger());
+        orchestrator.restoreConversationHistory(reactAgent.getConversationHistory());
         return orchestrator;
     }
 
@@ -1833,6 +1871,7 @@ public class Main {
                 new SlashCommandHint("/mcp logs ", "/mcp logs <name>", "查看 MCP server 日志"),
                 new SlashCommandHint("/mcp disable ", "/mcp disable <name>", "禁用 MCP server"),
                 new SlashCommandHint("/mcp enable ", "/mcp enable <name>", "启用 MCP server"),
+                new SlashCommandHint("/mcp trust ", "/mcp trust <name>", "确认并启动项目级 MCP server"),
                 new SlashCommandHint("/mcp resources ", "/mcp resources <name>", "查看 MCP resources"),
                 new SlashCommandHint("/mcp prompts ", "/mcp prompts <name>", "查看 MCP prompts"),
                 new SlashCommandHint("/policy", "/policy", "查看安全策略状态"),
@@ -1866,12 +1905,15 @@ public class Main {
                 new SlashCommandHint("/skill show ", "/skill show <name>", "查看 SKILL.md 全文"),
                 new SlashCommandHint("/skill on ", "/skill on <name>", "启用 skill"),
                 new SlashCommandHint("/skill off ", "/skill off <name>", "禁用 skill"),
+                new SlashCommandHint("/skill trust ", "/skill trust <name>", "信任当前项目的项目级 skill"),
                 new SlashCommandHint("/skill reload", "/skill reload", "重新扫描 skill 目录"),
                 new SlashCommandHint("/better-harness", "/better-harness", "审查当前项目的 AI 编码工作流"),
                 new SlashCommandHint("/better-harness quick", "/better-harness quick", "快速生成 Better Harness 报告"),
                 new SlashCommandHint("/better-harness normal", "/better-harness normal", "完整生成 Better Harness 报告"),
                 new SlashCommandHint("/better-harness --inline", "/better-harness --inline", "只在终端输出，不写报告文件"),
                 new SlashCommandHint("/export", "/export", "导出当前会话对话记录为 Markdown"),
+                new SlashCommandHint("/resume", "/resume", "列出当前项目可以恢复的历史会话"),
+                new SlashCommandHint("/resume ", "/resume <序号>", "恢复一次历史会话，接着之前的对话继续"),
                 new SlashCommandHint("/exit", "/exit", "退出 PaiCLI"),
                 new SlashCommandHint("/quit", "/quit", "退出 PaiCLI")
         );

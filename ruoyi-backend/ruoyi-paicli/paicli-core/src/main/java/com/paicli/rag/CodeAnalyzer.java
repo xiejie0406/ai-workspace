@@ -1,15 +1,12 @@
 package com.paicli.rag;
 
-import com.github.javaparser.JavaParser;
-import com.github.javaparser.ParserConfiguration;
-import com.github.javaparser.ParseResult;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.ImportDeclaration;
 import com.github.javaparser.ast.Node;
+import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.MethodCallExpr;
-import com.github.javaparser.ast.type.ClassOrInterfaceType;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,27 +22,26 @@ import java.util.Optional;
  * - extends：类继承
  * - implements：接口实现
  * - imports：导入依赖
- * - calls：方法调用（简化版，只记录同项目内的调用）
+ * - calls：方法调用（简化版，被调用方只记录方法名）
  * - contains：类包含方法
  */
 public class CodeAnalyzer {
-    private final JavaParser parser = new JavaParser(
-            new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
-
     /**
      * 分析单个 Java 文件，提取所有代码关系
      */
     public List<CodeRelation> analyzeFile(Path filePath) throws IOException {
-        String content = Files.readString(filePath);
+        return analyze(filePath, JavaSourceParser.parse(Files.readString(filePath)));
+    }
+
+    /** 分析已经解析好的语法树；解析失败（empty）时没有关系可提取。 */
+    List<CodeRelation> analyze(Path filePath, Optional<CompilationUnit> javaUnit) {
         String relativePath = filePath.toString();
         List<CodeRelation> relations = new ArrayList<>();
-
-        ParseResult<CompilationUnit> result = parser.parse(content);
-        if (!result.isSuccessful() || result.getResult().isEmpty()) {
+        if (javaUnit.isEmpty()) {
             return relations;
         }
 
-        CompilationUnit cu = result.getResult().get();
+        CompilationUnit cu = javaUnit.get();
 
         // 提取导入关系
         extractImports(relativePath, cu, relations);
@@ -90,16 +86,13 @@ public class CodeAnalyzer {
                 relations.add(new CodeRelation(
                         filePath, className, filePath, className + "." + methodName, "contains"));
             });
+        });
 
-            // calls 关系：方法调用（简化处理，只记录方法名）
-            clazz.findAll(MethodCallExpr.class).forEach(call -> {
-                String callee = call.getNameAsString();
-                // 尝试获取调用者方法
-                Optional<MethodDeclaration> parentMethod = findParentMethod(call);
-                if (parentMethod.isPresent()) {
-                    String caller = className + "." + parentMethod.get().getNameAsString();
-                    relations.add(new CodeRelation(
-                            filePath, caller, null, callee, "calls"));
+        cu.findAll(MethodCallExpr.class).forEach(call -> {
+            findParentMethod(call).ifPresent(method -> {
+                if (method.getParentNode().orElse(null) instanceof ClassOrInterfaceDeclaration owner) {
+                    String caller = owner.getNameAsString() + "." + method.getNameAsString();
+                    relations.add(new CodeRelation(filePath, caller, null, call.getNameAsString(), "calls"));
                 }
             });
         });
@@ -110,6 +103,9 @@ public class CodeAnalyzer {
         while (current != null) {
             if (current instanceof MethodDeclaration method) {
                 return Optional.of(method);
+            }
+            if (current instanceof BodyDeclaration<?>) {
+                return Optional.empty();
             }
             current = current.getParentNode().orElse(null);
         }

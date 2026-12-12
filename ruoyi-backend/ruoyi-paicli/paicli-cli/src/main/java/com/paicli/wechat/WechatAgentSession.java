@@ -73,8 +73,8 @@ public class WechatAgentSession implements WechatTaskSession {
             throw new IllegalStateException("当前已有微信任务在运行");
         }
         renderer.resetWechatStream();
-        runningToken = CancellationContext.startRun();
-        Callable<String> task = () -> agent.run(prompt);
+        runningToken = new CancellationToken();
+        Callable<String> task = CancellationContext.wrap(runningToken, () -> agent.run(prompt));
         running = executor.submit(task);
         return running;
     }
@@ -98,10 +98,7 @@ public class WechatAgentSession implements WechatTaskSession {
             Throwable cause = e.getCause();
             return "执行失败: " + (cause == null || cause.getMessage() == null ? "未知错误" : cause.getMessage());
         } finally {
-            if (runningToken != null) {
-                CancellationContext.clear(runningToken);
-                runningToken = null;
-            }
+            runningToken = null;
             running = null;
         }
     }

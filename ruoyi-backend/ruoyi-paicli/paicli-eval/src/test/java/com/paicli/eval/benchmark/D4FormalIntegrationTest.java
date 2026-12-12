@@ -51,7 +51,7 @@ class D4FormalIntegrationTest {
             assertNotSame(a, b); assertEquals(a.definition(), b.definition());
             assertTrue(a.audit().isEmpty()); assertTrue(a.relayAudit().isEmpty()); assertTrue(a.providerAudit().isEmpty());
             var evidence = request.webBinding().evidence(a);
-            assertEquals(12, evidence.relayVersion());
+            assertEquals(13, evidence.relayVersion());
             assertThrows(IllegalArgumentException.class, () -> new FormalMockWebBinding.MockEvidence(
                     evidence.schemaVersion(), evidence.caseId(), evidence.profile(), 12,
                     evidence.mockSourceSha256(), evidence.promptSha256(), evidence.events(), evidence.relayEvents(), evidence.providerTurns()));

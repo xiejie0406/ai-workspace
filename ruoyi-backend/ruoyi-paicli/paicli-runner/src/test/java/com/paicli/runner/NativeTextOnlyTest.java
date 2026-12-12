@@ -30,7 +30,7 @@ class NativeTextOnlyTest {
                     result.putObject("policy").put("taskTokenBudget",100000).put("dailyRemainingTokenBudget",100000).put("maxOutputTokens",100);
                     result.putArray("history");
                 }else if(request.getPath().endsWith("/events"))events.add(CanonicalJson.MAPPER.readTree(request.getBody().readUtf8()));
-                else if(request.getPath().endsWith("/memory"))result.putArray("entries");
+                else if(request.getPath().endsWith("/memory"))return new MockResponse().setHeader("Content-Type","application/json").setBody("{\"code\":403,\"msg\":\"纯文本问答禁止记忆和文件工具\"}");
                 return new MockResponse().setHeader("Content-Type","application/json").setBody(CanonicalJson.MAPPER.createObjectNode().put("code",200).set("data",result).toString());
             }catch(Exception invalid){throw new IllegalStateException(invalid);}}});server.start();
             Path state=RunnerPrivateDirectory.createDirectories(temp.resolve("state"));
@@ -39,7 +39,7 @@ class NativeTextOnlyTest {
                 var tools=new CenterToolRegistry(center,lease,new ReceiptSpool(state.resolve("receipts")),directories.runtime());
                 assertTrue(executor.execute(lease,tools).contains("编码实践"));assertEquals(1,modelCalls.get());
                 assertFalse(events.stream().anyMatch(event->"SNAPSHOT".equals(event.path("type").asText())));
-                assertFalse(paths.stream().anyMatch(path->path.endsWith("/mcp-context")||path.endsWith("/proposals")));
+                assertFalse(paths.stream().anyMatch(path->path.endsWith("/mcp-context")||path.endsWith("/proposals")||path.endsWith("/memory")));
                 try(var walk=Files.walk(state)){assertFalse(walk.anyMatch(path->path.getFileName().toString().equals("snapshots")));}
             }
         }

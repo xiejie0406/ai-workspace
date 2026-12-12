@@ -9,12 +9,11 @@ import java.io.IOException;
 import java.util.Locale;
 
 /**
- * Strict reader for the JSON-only replies of the Team planner and reviewer.
+ * Strict reader for the structured final replies of Team roles.
  *
  * <p>The reply must be exactly one JSON object. A single Markdown fence wrapping the whole reply
  * is the only tolerated decoration; fences inside the payload are left untouched, duplicate keys
- * and trailing text are rejected. Callers decide what a rejection means (the reviewer treats it
- * as "not approved", the planner as "no plan").
+ * and trailing text are rejected. Each role decides how to handle an invalid reply.
  */
 final class TeamStructuredReply {
 

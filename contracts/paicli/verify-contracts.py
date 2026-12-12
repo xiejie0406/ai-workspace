@@ -256,7 +256,7 @@ def body_overrides():
         ("post", "/models"): model,
         ("post", "/mcp"): mcp,
         ("put", "/browser"): browser,
-        ("post", "/skills"): obj({**config, "name": {"type": "string", "minLength": 1}, "content": {"type": "string", "minLength": 1}, "sha256": SHA, "enabled": {"type": "boolean"}}, ("name", "content", "sha256")),
+        ("post", "/skills"): obj({**config, "name": {"type": "string", "minLength": 1}, "content": {"type": "string", "minLength": 1}, "sha256": SHA, "references": obj(additionalProperties={"type": "string", "maxLength": 65536}, maxProperties=64), "referenceOverlay": obj(additionalProperties={"type": "string", "maxLength": 65536}, maxProperties=64), "enabled": {"type": "boolean"}}, ("name", "content", "sha256")),
         ("post", "/mcp/{id}/contents"): obj({"kind": {"enum": ["resource", "prompt"]}, "reference": {"type": "string", "minLength": 1, "maxLength": 4096}, "arguments": obj()}, ("kind", "reference")),
         ("put", "/wechat/{id}/policy"): obj({"dailyTurnLimit": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 50},
                                               "singleTurnTokenBudget": {"type": "integer", "minimum": 1, "maximum": 1000000, "default": 64000},
@@ -289,7 +289,7 @@ def event_schema():
     ledger = obj({"schemaVersion": {"const": 1}, "sessionId": IDENTIFIER, "sequence": {"type": "integer", "minimum": 0},
                   "event": {"type": "string", "minLength": 1}, "message": {"type": ["object", "null"]}, "metadata": obj(),
                   "rawPromptRequired": {"type": "boolean"}, "sourceSequence": CURSOR}, ("schemaVersion", "sessionId", "sequence", "event", "message", "metadata"))
-    return {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:paicli:events:v1", "title": "PaiCLI 中心事件及原始账本协议",
+    document = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:paicli:events:v1", "title": "PaiCLI 中心事件及原始账本协议",
             "description": "中心发布事件、Runner输入及原始账本为不同对象；大正文只保存完整私有产物引用。USAGE可带冻结的CHAT或EMBEDDING实际调用身份，中心按任务绑定校验；旧事件缺省身份仍兼容，图片计入主模型而非另造图片模型。事件内容不能授予新工具或账号权限。",
             "$ref": "#/$defs/PublishedEvent", "$defs": {"PublishedEvent": published, "LedgerEntry": ledger,
             "RunnerEventInput": {"allOf": [lease, obj({"eventId": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"}, "type": {"enum": types},
@@ -298,6 +298,15 @@ def event_schema():
             "EventPage": obj({"events": {"type": "array", "items": {"$ref": "#/$defs/PublishedEvent"}}, "cursor": CURSOR,
                               "endSequence": {"type": "integer", "minimum": 0}, "hasMore": {"type": "boolean"}, "terminal": {"type": "boolean"}},
                              ("events", "cursor", "hasMore", "terminal"))}}
+
+    document["$defs"]["PlanStepPayload"] = obj({"id": {"type": "string", "minLength": 1},
+        "status": {"enum": ["RUNNING", "COMPLETED", "FAILED", "BLOCKED", "CANCELLED", "SKIPPED"]}}, ("id", "status"),
+        description="BLOCKED是受阻终态，不能使依赖或整体任务完成。")
+    condition = {"if": {"properties": {"type": {"const": "PLAN_STEP"}}, "required": ["type"]},
+                 "then": {"properties": {"payload": {"anyOf": [{"$ref": "#/$defs/PlanStepPayload"}, obj({"eventArtifactId": INPUT_ID}, ("eventArtifactId",))]}}}}
+    for name in ("PublishedEvent", "RunnerEventInput"):
+        document["$defs"][name].setdefault("allOf", []).append(copy.deepcopy(condition))
+    return document
 
 
 def operator_contract(entries):
@@ -338,6 +347,10 @@ def operator_contract(entries):
                      "description": "同时校验当前若依用户的按钮权限、owner、目录版本及用途边界；ID和客户端参数不能扩大授权。旧工作区/成员仅历史元数据，不参与现行业务判权。",
                      "parameters": entry["parameters"], "responses": {"200": {"description": "操作或查询成功；业务完成仍须核对正式状态和证据", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/" + ("TableDataInfo" if entry["returnType"] == "TableDataInfo" else "AjaxResult")}}}},
                      "default": {"description": "400输入；401凭证；403权限/硬拒绝；404对象；409版本/审批/CAS；410游标/产物过期；413容量；422能力；429预算/队列；503不可用", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}}
+        if (method, path) == ("post", "/sessions/{id}/commands"):
+            operation["description"] += " /resume仅恢复本人同目录原会话；源和目标不得有含排队/目录准备的未结束任务，托管终端不得跨绑定会话。mcp/skill trust先预览，批准须冻结--hash与--version；简式无人交互不自动批准。"
+        if (method, path) == ("post", "/skills"):
+            operation["description"] += " 保存完整SKILL.md时按唯一共用解析源码校验frontmatter/name及全文SHA-256；登记批准不扩展工具权限。更新须If-Match当前配置版本；前端保存原configuredEnabled与参考资料，不用名称禁用投影覆盖层级开关。"
         if entry["body"]:
             operation["requestBody"] = entry["body"]
             if (method, path) in overrides:
@@ -427,6 +440,17 @@ def main():
     import yaml
     from openapi_spec_validator import validate_spec
     runner = yaml.safe_load((HERE / "runner-v1.openapi.yaml").read_text(encoding="utf-8-sig"))
+    memory = runner["paths"]["/memory"]["post"]
+    alternatives = memory["requestBody"]["content"]["application/json"]["schema"]["oneOf"]
+    by_action = {item["allOf"][1]["properties"]["action"]["enum"][0]: item["allOf"][1] for item in alternatives}
+    assert set(by_action) == {"list", "write", "proposeAutomatic", "verify", "delete", "clear"}
+    assert "permitToken" not in by_action["list"]["required"]
+    assert "permitToken" in by_action["write"]["required"]
+    for action in ("verify", "delete"):
+        assert "memoryVersion" in by_action[action]["required"]
+        assert "version" not in by_action[action]["properties"]
+    assert "memoryVersion" not in by_action["clear"]["properties"]
+    assert "403" in memory["responses"]
     validate_refs(runner)
     validate_spec(runner)
     runner_entries = routes("/paicli/runner/v1", False)

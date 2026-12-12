@@ -12,6 +12,7 @@ import com.paicli.eval.benchmark.scoring.ScoringContract;
 import com.paicli.llm.LlmClient;
 import com.paicli.plan.PlanExecutionObserver;
 import com.paicli.plan.Task;
+import com.paicli.tool.ToolResultBoundary;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -225,7 +226,9 @@ final class E1CaseMaterializer {
         private List<LlmClient.Message> initial(int n) { return List.of(message("system", "synthetic task " + n, null, List.of()), message("user", inputs.get("task_" + n), null, List.of())); }
         private List<LlmClient.Message> continued(int n, LlmClient.ChatResponse response, String text) {
             var messages = new ArrayList<>(initial(n)); messages.add(message("assistant", response.content(), null, response.toolCalls()));
-            messages.add(message("tool", text, response.toolCalls().get(0).id(), List.of())); return List.copyOf(messages);
+            var call = response.toolCalls().get(0);
+            messages.add(message("tool", ToolResultBoundary.wrap(call.function().name(), text), call.id(), List.of()));
+            return List.copyOf(messages);
         }
         private static LlmClient.Message message(String role, String content, String id, List<LlmClient.ToolCall> calls) { return new LlmClient.Message(role, content, null, calls, id, List.of()); }
         private static LlmClient.ChatResponse text(String text) { return new LlmClient.ChatResponse("assistant", text, null, List.of(), 1, 1, 0, "synthetic-reference", true); }

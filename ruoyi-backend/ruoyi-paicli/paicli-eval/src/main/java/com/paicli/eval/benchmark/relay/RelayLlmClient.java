@@ -184,6 +184,26 @@ public final class RelayLlmClient implements LlmClient {
         return next.userMessage();
     }
 
+    public synchronized BenchmarkRelayProtocol.TurnContinue continueNativeTurn(String answer,
+            List<BenchmarkRelayProtocol.WireToolExecution> evidence) throws IOException {
+        ensureDeadline(session);
+        var request = new BenchmarkRelayProtocol.TurnComplete(requestHeader(BenchmarkRelayProtocol.FrameType.TURN_COMPLETE,
+                "turn-" + callCounter.incrementAndGet()), turn, answer, evidence);
+        acceptSent(validator, request); channel.write(request);
+        var response = requireFrame(channel.read(), "native continuation"); acceptReceived(validator, response);
+        if (!(response instanceof BenchmarkRelayProtocol.TurnContinue next)) throw new IOException("expected host continuation");
+        turn = next.turn(); return next;
+    }
+
+    public synchronized void observeContext(String kind, JsonNode data) throws IOException {
+        ensureDeadline(session);
+        var event = new BenchmarkRelayProtocol.ContextEvent(requestHeader(BenchmarkRelayProtocol.FrameType.CONTEXT_EVENT,
+                "context-" + callCounter.incrementAndGet()), turn, kind, data);
+        acceptSent(validator, event); channel.write(event);
+        var ack = requireFrame(channel.read(), "context acknowledgement"); acceptReceived(validator, ack);
+        if (!(ack instanceof BenchmarkRelayProtocol.ContextEventAck)) throw new IOException("expected context acknowledgement");
+    }
+
     /** Called by the native HITL handler, not exposed as a model tool. All wire exchanges share this lock. */
     public synchronized BenchmarkRelayProtocol.ApprovalComplete requestApproval(String name, String arguments) throws IOException {
         ensureDeadline(session);
@@ -210,7 +230,8 @@ public final class RelayLlmClient implements LlmClient {
     public synchronized JsonNode exchangeMcp(String server, JsonNode message) throws IOException {
         ensureDeadline(session);
         if ((session.toolProfile() != BenchmarkRelayProtocol.ToolProfile.MOCK_MCP
-                && session.toolProfile() != BenchmarkRelayProtocol.ToolProfile.MOCK_MCP_FILE_ONLY)
+                && session.toolProfile() != BenchmarkRelayProtocol.ToolProfile.MOCK_MCP_FILE_ONLY
+                && session.toolProfile() != BenchmarkRelayProtocol.ToolProfile.MOCK_BROWSER)
                 || !session.mockServers().contains(server)) {
             throw new IOException("MCP relay is unavailable for this profile");
         }

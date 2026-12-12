@@ -1,5 +1,7 @@
 package com.paicli.eval.benchmark;
 
+import com.paicli.agent.TeamWorkerReplies;
+
 import com.paicli.agent.AgentOrchestrator;
 import com.paicli.agent.TeamExecutionObserver;
 import com.paicli.eval.benchmark.relay.BenchmarkFramedChannel;
@@ -194,6 +196,7 @@ class TeamRelayEvidenceTest {
     static final class Host implements AutoCloseable {
         private final Duplex pair;
         private final RelayLlmClient relay;
+        private final BenchmarkRelayWorkerMain.FrozenRuntime frozenRuntime;
         private final AgentOrchestrator worker;
         private final TeamRequestAudit audit;
         private final TracingLlmClient tracing;
@@ -235,6 +238,7 @@ class TeamRelayEvidenceTest {
                         && dropInput.compareAndSet(1, 0)) return;
                 relay.observeTeam(event);
             });
+            this.frozenRuntime = BenchmarkRelayWorkerMain.configureFrozenRuntime(session);
         }
 
         void dropNextActivationInput() { dropInput.set(1); }
@@ -258,7 +262,7 @@ class TeamRelayEvidenceTest {
         TracingLlmClient tracing() { return tracing; }
 
         @Override public void close() throws IOException {
-            pair.close();
+            try { pair.close(); } finally { frozenRuntime.close(); }
         }
     }
 
@@ -304,7 +308,7 @@ class TeamRelayEvidenceTest {
                                         + "\",\"content\":\"team done\"}"))),
                         800, 50, 700, MODEL, true);
             }
-            return new ChatResponse("assistant", "WORK-result-1", null, List.of(), 300, 20, 250, MODEL, true);
+            return new ChatResponse("assistant", TeamWorkerReplies.completed("WORK-result-1"), null, List.of(), 300, 20, 250, MODEL, true);
         }
 
         @Override public String getModelName() { return MODEL; }

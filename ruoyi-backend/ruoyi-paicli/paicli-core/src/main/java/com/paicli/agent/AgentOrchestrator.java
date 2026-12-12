@@ -60,10 +60,34 @@ public class AgentOrchestrator {
     private ConversationLedger conversationLedger = ConversationLedger.disabled();
     private Supplier<String> externalContextSupplier = () -> "";
     private volatile TeamExecutionObserver executionObserver;
+    private List<LlmClient.Message> confirmedHistory = List.of();
+    private com.paicli.prompt.PromptAssembler explicitPromptAssembler;
+
+    public void restoreConversationHistory(List<LlmClient.Message> history) {
+        confirmedHistory = com.paicli.history.ConversationHistoryView.confirmed(history);
+        planner.restoreConversationHistory(confirmedHistory);
+        workers.forEach(worker -> worker.restoreConversationHistory(confirmedHistory));
+        reviewer.restoreConversationHistory(confirmedHistory);
+    }
+
+    public void setPromptAssembler(com.paicli.prompt.PromptAssembler assembler) {
+        explicitPromptAssembler = java.util.Objects.requireNonNull(assembler);
+        planner.setPromptAssembler(assembler);
+        workers.forEach(worker -> worker.setPromptAssembler(assembler));
+        reviewer.setPromptAssembler(assembler);
+    }
     private java.util.function.Function<String, LlmClient.Message> userMessageFactory;
     private java.util.function.Function<List<ExecutionStep>, Boolean> planApprovalHandler = steps -> true;
     public void setPlanApprovalHandler(java.util.function.Function<List<ExecutionStep>, Boolean> handler) { planApprovalHandler = java.util.Objects.requireNonNull(handler); }
     private java.util.function.Supplier<AgentBudget> budgetFactory = AgentBudget::fromSystemProperties;
+    private com.paicli.memory.AutoCompactionManager.Policy compactionPolicy;
+    public void setCompactionPolicy(com.paicli.memory.AutoCompactionManager.Policy policy) {
+        compactionPolicy = java.util.Objects.requireNonNull(policy);
+        planner.setCompactionPolicy(policy);
+        workers.forEach(worker -> worker.setCompactionPolicy(policy));
+        reviewer.setCompactionPolicy(policy);
+    }
+
     public void setBudgetFactory(java.util.function.Supplier<AgentBudget> factory) {
         budgetFactory = java.util.Objects.requireNonNull(factory); planner.setBudgetFactory(factory);
         workers.forEach(worker -> worker.setBudgetFactory(factory)); reviewer.setBudgetFactory(factory);
@@ -81,26 +105,38 @@ public class AgentOrchestrator {
     // 执行步骤的数据结构（package-private 供测试访问）
     public record ExecutionStep(String id, String description, String type,
                                   List<String> dependencies, String result,
-                                  StepStatus status) {
-        static ExecutionStep pending(String id, String description, String type, List<String> dependencies) {
-            return new ExecutionStep(id, description, type, dependencies, null, StepStatus.PENDING);
-        }
-
-        ExecutionStep withResult(String result) {
-            return new ExecutionStep(id, description, type, dependencies, result, StepStatus.COMPLETED);
-        }
-
-        ExecutionStep withFailed(String result) {
-            return new ExecutionStep(id, description, type, dependencies, result, StepStatus.FAILED);
+                                  StepStatus status, String failureReason) {
+        public ExecutionStep(String id, String description, String type, List<String> dependencies,
+                             String result, StepStatus status) {
+            this(id, description, type, dependencies, result, status, null);
         }
 
         ExecutionStep started() {
-            return new ExecutionStep(id, description, type, dependencies, result, StepStatus.RUNNING);
+            return new ExecutionStep(id, description, type, dependencies, result, StepStatus.RUNNING, failureReason);
+        }
+        static ExecutionStep pending(String id, String description, String type, List<String> dependencies) {
+            return new ExecutionStep(id, description, type, dependencies, null, StepStatus.PENDING, null);
+        }
+
+        ExecutionStep withResult(String result) {
+            return new ExecutionStep(id, description, type, dependencies, result, StepStatus.COMPLETED, null);
+        }
+
+        ExecutionStep withFailed(String reason) {
+            return withFailed(reason, null);
+        }
+
+        ExecutionStep withFailed(String reason, String retainedResult) {
+            return new ExecutionStep(id, description, type, dependencies, retainedResult, StepStatus.FAILED, reason);
+        }
+
+        ExecutionStep withBlocked(String reason, String retainedResult) {
+            return new ExecutionStep(id, description, type, dependencies, retainedResult, StepStatus.BLOCKED, reason);
         }
     }
 
     public enum StepStatus {
-        PENDING, RUNNING, COMPLETED, FAILED
+        PENDING, RUNNING, COMPLETED, FAILED, BLOCKED
     }
 
     public AgentOrchestrator(LlmClient llmClient) {
@@ -133,6 +169,9 @@ public class AgentOrchestrator {
         );
         this.reviewer = new SubAgent("reviewer", AgentRole.REVIEWER, llmClient, toolRegistry);
         this.memoryManager = memoryManager;
+        setPromptAssembler(toolRegistry.isCentralStateMode()
+                ? new com.paicli.prompt.PromptAssembler(com.paicli.prompt.PromptRepository.centralOrBuiltin())
+                : com.paicli.prompt.PromptAssembler.createDefault());
     }
 
     public void setExternalContextSupplier(Supplier<String> externalContextSupplier) {
@@ -253,16 +292,20 @@ public class AgentOrchestrator {
         AgentMessage planMessage = AgentMessage.task("orchestrator",
                 "请为以下任务制定执行计划：\n" + userInput);
         ActivationObservation planActivation = observation.activation(planner, null, 1);
-        AgentMessage planResult = planner.execute(planMessage, out, planActivation);
-        planner.clearHistory();
+        AgentMessage planResult;
+        try {
+            planResult = planner.execute(planMessage, out, planActivation);
+        } finally {
+            planner.clearHistory();
+        }
         if (CancellationContext.isCancelled()) {
             observation.runExitReason = RunExitReason.CANCELLED;
             return "⏹️ 已取消当前多 Agent 任务。";
         }
 
-        if (planResult.type() == AgentMessage.Type.ERROR) {
+        if (planResult.type() != AgentMessage.Type.RESULT) {
             observation.runExitReason = RunExitReason.PLAN_ERROR;
-            return "❌ 规划阶段失败，规划者 LLM 调用出错：" + planResult.content();
+            return "❌ 规划阶段失败：" + planResult.content();
         }
         if (planResult.content() == null || planResult.content().isBlank()) {
             observation.runExitReason = RunExitReason.PLAN_EMPTY;
@@ -290,7 +333,6 @@ public class AgentOrchestrator {
 
         // 3. 执行阶段：按依赖顺序分配给执行者
         out.println(AnsiStyle.heading("⚡ 第二阶段：执行"));
-        Map<String, Integer> retryCount = new ConcurrentHashMap<>();
         Map<String, TurnToolPolicy.TrustedUrlContext> stepTrustedUrls = new ConcurrentHashMap<>();
         int singleStepCursor = 0;
         int batchIndex = 0;
@@ -317,20 +359,20 @@ public class AgentOrchestrator {
                 String context = buildStepContext(steps, step, dependencyUrls);
                 StepObservation stepObservation = observation.step(step, steps, context, batchIndex);
                 try {
-                    runStep(step, steps, retryCount, worker, reviewer, context, out,
+                    runStep(step, steps, worker, reviewer, context, out,
                             stepPolicy, stepTrustedUrls, stepObservation);
                 } catch (RuntimeException | Error e) {
                     if (stepObservation != null) stepObservation.threw(e);
                     throw e;
                 } finally {
+                    worker.clearHistory();
                     if (stepObservation != null) stepObservation.exited(steps);
                 }
-                worker.clearHistory();
             } else {
                 // 多步批次：真正并行执行，每步用独立的 PrintStream 缓冲，完成后按 step_id 顺序 flush
                 out.println("⚡ 批次 #" + batchIndex + "：" + executable.size()
                         + " 个独立步骤并行执行（最多 " + workers.size() + " 个并发 Worker）\n");
-                runBatchParallel(executable, steps, retryCount, turnToolPolicy, stepTrustedUrls,
+                runBatchParallel(executable, steps, turnToolPolicy, stepTrustedUrls,
                         observation, batchIndex);
             }
         }
@@ -339,7 +381,7 @@ public class AgentOrchestrator {
         for (ExecutionStep step : steps) {
             if (step.status() == StepStatus.PENDING) {
                 observation.blocked(step);
-                out.println("⏭️ 步骤 [" + step.id() + "] 因前置步骤失败被跳过: " + step.description());
+                out.println("⏭️ 步骤 [" + step.id() + "] 因前置步骤未完成被跳过: " + step.description());
             }
         }
 
@@ -414,7 +456,6 @@ public class AgentOrchestrator {
      * 流式输出写入步骤本地的 ByteArrayOutputStream；所有任务完成后按 step_id 顺序将缓冲区 flush 到 stdout。
      */
     private void runBatchParallel(List<ExecutionStep> batch, List<ExecutionStep> steps,
-                                  Map<String, Integer> retryCount,
                                   TurnToolPolicy turnToolPolicy,
                                   Map<String, TurnToolPolicy.TrustedUrlContext> stepTrustedUrls,
                                   TeamObservation observation, int batchOrdinal) {
@@ -443,13 +484,16 @@ public class AgentOrchestrator {
                     SubAgent worker = null;
                     SubAgent localReviewer = new SubAgent(
                             "reviewer-" + step.id(), AgentRole.REVIEWER, llmClient, toolRegistry);
-                    localReviewer.setConversationLedger(conversationLedger);
                     localReviewer.setExternalContextSupplier(externalContextSupplier);
                     localReviewer.setUserMessageFactory(userMessageFactory);
                     localReviewer.setBudgetFactory(budgetFactory);
+                    if (compactionPolicy != null) localReviewer.setCompactionPolicy(compactionPolicy);
+                    localReviewer.restoreConversationHistory(confirmedHistory);
+                    if (explicitPromptAssembler != null) localReviewer.setPromptAssembler(explicitPromptAssembler);
+                    localReviewer.setConversationLedger(conversationLedger);
                     try {
                         worker = workerPool.take();
-                        runStep(step, steps, retryCount, worker, localReviewer, context, stepOut,
+                        runStep(step, steps, worker, localReviewer, context, stepOut,
                                 stepPolicy, stepTrustedUrls, stepObservation);
                     } catch (InterruptedException e) {
                         if (stepObservation != null) stepObservation.cancelled(e);
@@ -506,13 +550,12 @@ public class AgentOrchestrator {
      * 此方法被串行和并行两条路径共享，通过 {@code out} 控制流式输出目的地。
      */
     private void runStep(ExecutionStep step, List<ExecutionStep> steps,
-                         Map<String, Integer> retryCount,
                          SubAgent worker, SubAgent reviewer, String context,
                          PrintStream out, TurnToolPolicy stepPolicy,
                          Map<String, TurnToolPolicy.TrustedUrlContext> stepTrustedUrls,
                          StepObservation observation) {
         try {
-            runStepWithPolicy(step, steps, retryCount, worker, reviewer, context, out,
+            runStepWithPolicy(step, steps, worker, reviewer, context, out,
                     stepPolicy, stepTrustedUrls, observation);
         } finally {
             stepPolicy.releaseBrowserLease();
@@ -520,130 +563,110 @@ public class AgentOrchestrator {
     }
 
     private void runStepWithPolicy(ExecutionStep step, List<ExecutionStep> steps,
-                                   Map<String, Integer> retryCount,
                                    SubAgent worker, SubAgent reviewer, String context,
                                    PrintStream out, TurnToolPolicy stepPolicy,
                                    Map<String, TurnToolPolicy.TrustedUrlContext> stepTrustedUrls,
                                    StepObservation observation) {
         out.println("🛠️ " + worker.getName() + " 执行步骤 [" + step.id() + "]: " + step.description());
-        if (CancellationContext.isCancelled()) {
-            if (observation != null) observation.reason = StepExitReason.CANCELLED;
-            updateStep(steps, step.id(), step.withFailed("用户取消"));
-            out.println("⏹️ 步骤 [" + step.id() + "] 已取消\n");
-            return;
-        }
-
-        AgentMessage taskMsg = AgentMessage.task("orchestrator", step.description());
-        ActivationObservation workerActivation = observation == null ? null : observation.worker(worker, 1);
-        AgentMessage result = worker.executeWithContext(taskMsg, context, out, stepPolicy, workerActivation);
-        if (CancellationContext.isCancelled()) {
-            if (observation != null) observation.reason = StepExitReason.CANCELLED;
-            updateStep(steps, step.id(), step.withFailed("用户取消"));
-            out.println("⏹️ 步骤 [" + step.id() + "] 已取消\n");
-            return;
-        }
-
-        if (result.type() == AgentMessage.Type.ERROR) {
-            if (observation != null) observation.reason = StepExitReason.WORKER_ERROR;
-            updateStep(steps, step.id(), step.withFailed(result.content()));
-            out.println("❌ 步骤 [" + step.id() + "] 执行失败：" + result.content() + "\n");
-            return;
-        }
-        if (result.content() == null || result.content().isBlank()) {
-            if (observation != null) observation.reason = StepExitReason.EMPTY_RESULT;
-            updateStep(steps, step.id(), step.withFailed("执行结果为空"));
-            out.println("❌ 步骤 [" + step.id() + "] 执行失败：结果为空\n");
-            return;
-        }
-
-        out.println("🔍 " + reviewer.getName() + " 正在审查步骤 [" + step.id() + "] 的结果...");
-        if (observation != null) observation.accepted(workerActivation);
-        ActivationObservation reviewerActivation = observation == null ? null : observation.reviewer(reviewer, 1);
-        AgentMessage reviewResult = reviewer.review(step.description(), result.content(), out, reviewerActivation);
-        reviewer.clearHistory();
-
-        if (reviewResult.type() == AgentMessage.Type.ERROR) {
-            if (observation != null) observation.reviewed(1, workerActivation, reviewerActivation,
-                    ReviewDecision.ERROR, reviewResult.content(), null);
-            log.warn("Reviewer failed for step {}: {}", step.id(), reviewResult.content());
-            out.println("⚠️ 步骤 [" + step.id() + "] 审查阶段 LLM 调用失败，保留当前执行结果\n");
-            updateStep(steps, step.id(), step.withFailed(result.content()));
-            return;
-        }
-
-        TeamReviewVerdict verdict = TeamReviewVerdict.parse(reviewResult.content());
-        boolean approved = verdict.approved();
-        String acceptedResult = result.content();
-
-        if (approved) {
-            if (observation != null) observation.reviewed(1, workerActivation, reviewerActivation,
-                    ReviewDecision.APPROVED, reviewResult.content(), null);
-            markStepCompleted(steps, step, acceptedResult, stepPolicy, stepTrustedUrls);
-            out.println("✅ 步骤 [" + step.id() + "] 审查通过\n");
-            return;
-        }
-
-        int retries = retryCount.getOrDefault(step.id(), 0);
-        String issues = verdict.feedback();
-        if (observation != null) observation.reviewed(1, workerActivation, reviewerActivation,
-                ReviewDecision.REJECTED, reviewResult.content(), issues);
-        log.info("Step {} rejected (retry {}/{}): {}", step.id(), retries, MAX_RETRIES_PER_STEP, issues);
-
-        while (!approved && retries < MAX_RETRIES_PER_STEP) {
-            retries++;
-            retryCount.put(step.id(), retries);
-            out.println("⚠️ 步骤 [" + step.id() + "] 审查未通过，正在重新执行...");
-            out.println("   反馈: " + issues + "\n");
-
-            String feedbackContext = context + "\n\n之前的执行结果被审查拒绝，原因：\n" + issues;
-            workerActivation = observation == null ? null : observation.worker(worker, retries + 1);
-            AgentMessage retryResult = worker.executeWithContext(
-                    taskMsg, feedbackContext, out, stepPolicy, workerActivation);
-            if (retryResult.type() == AgentMessage.Type.ERROR) {
-                log.warn("Step {} retry {} failed at LLM layer: {}", step.id(), retries, retryResult.content());
-                issues = "重试时 LLM 调用失败：" + retryResult.content();
-                approved = false;
-                continue;
+        AgentMessage task = AgentMessage.task("orchestrator", step.description());
+        String retainedResult = null;
+        String feedback = "";
+        for (int attempt = 1; attempt <= 1 + MAX_RETRIES_PER_STEP; attempt++) {
+            if (cancelStepIfRequested(step, steps, observation, out)) return;
+            String workerContext = context;
+            if (attempt > 1) {
+                out.println("⚠️ 步骤 [" + step.id() + "] 重新执行，反馈：" + feedback);
+                workerContext += "\n\n之前的执行结果被审查拒绝，原因：\n" + feedback;
             }
-            if (retryResult.content() == null || retryResult.content().isBlank()) {
-                if (observation != null) observation.accepted(workerActivation);
-                acceptedResult = "执行结果为空";
-                approved = false;
-                issues = "执行结果为空";
-                log.info("Step {} retry {} returned empty result", step.id(), retries);
-                continue;
+            ActivationObservation workerCall = observation == null ? null : observation.worker(worker, attempt);
+            AgentMessage result = worker.executeWithContext(task, workerContext, out, stepPolicy, workerCall);
+            if (cancelStepIfRequested(step, steps, observation, out)) return;
+            if (result.type() == AgentMessage.Type.ERROR || result.content() == null || result.content().isBlank()) {
+                boolean error = result.type() == AgentMessage.Type.ERROR;
+                String reason = error ? result.content() : "执行结果为空";
+                if (observation != null) {
+                    observation.reason = error ? StepExitReason.WORKER_ERROR : StepExitReason.EMPTY_RESULT;
+                }
+                updateStep(steps, step.id(), step.withFailed(reason, retainedResult));
+                out.println("❌ 步骤 [" + step.id() + "] 执行失败：" + reason);
+                return;
+            }
+            if (result.type() == AgentMessage.Type.PARTIAL) {
+                if (observation != null) {
+                    observation.accepted(workerCall);
+                    observation.reason = StepExitReason.WORKER_PARTIAL;
+                }
+                updateStep(steps, step.id(), step.withFailed("执行预算已用完", result.content()));
+                out.println("⚠️ 步骤 [" + step.id() + "] 仅部分完成");
+                return;
             }
 
-            acceptedResult = retryResult.content();
-            if (observation != null) observation.accepted(workerActivation);
-            reviewerActivation = observation == null ? null : observation.reviewer(reviewer, retries + 1);
-            AgentMessage retryReview = reviewer.review(step.description(), acceptedResult, out, reviewerActivation);
-            reviewer.clearHistory();
-
-            if (retryReview.type() == AgentMessage.Type.ERROR) {
-                if (observation != null) observation.reviewed(retries + 1, workerActivation,
-                        reviewerActivation, ReviewDecision.ERROR, retryReview.content(), null);
-                log.warn("Reviewer failed for step {} retry {}: {}", step.id(), retries, retryReview.content());
-                approved = false;
-                issues = "审查调用失败：" + retryReview.content();
-                break;
+            TeamWorkerReport report;
+            try {
+                report = TeamWorkerReport.parse(result.content());
+            } catch (IOException e) {
+                String reason = "无法确认执行者的交付状态：" + e.getMessage();
+                if (retainedResult == null) {
+                    retainedResult = result.content();
+                    if (observation != null) observation.accepted(workerCall);
+                }
+                if (observation != null) observation.reason = StepExitReason.INVALID_WORKER_REPORT;
+                updateStep(steps, step.id(), step.withFailed(reason, retainedResult));
+                out.println("❌ 步骤 [" + step.id() + "] " + reason);
+                return;
+            }
+            if (report.result() != null && !report.result().isBlank()) {
+                retainedResult = report.result();
+                if (observation != null) observation.accepted(workerCall);
+            }
+            if (report.blockedReason() != null) {
+                if (observation != null) observation.reason = StepExitReason.WORKER_BLOCKED;
+                updateStep(steps, step.id(), step.withBlocked(report.blockedReason(), retainedResult));
+                out.println("⛔ 步骤 [" + step.id() + "] 受阻：" + report.blockedReason());
+                return;
             }
 
-            TeamReviewVerdict retryVerdict = TeamReviewVerdict.parse(retryReview.content());
-            approved = retryVerdict.approved();
-            issues = retryVerdict.feedback();
-            if (observation != null) observation.reviewed(retries + 1, workerActivation,
-                    reviewerActivation, approved ? ReviewDecision.APPROVED : ReviewDecision.REJECTED,
-                    retryReview.content(), issues);
-        }
+            out.println("🔍 " + reviewer.getName() + " 正在审查步骤 [" + step.id() + "] 的结果...");
+            ActivationObservation reviewCall = observation == null ? null : observation.reviewer(reviewer, attempt);
+            AgentMessage review;
+            try {
+                review = reviewer.review(step.description(), retainedResult, out, reviewCall);
+            } finally {
+                reviewer.clearHistory();
+            }
+            if (cancelStepIfRequested(step, steps, observation, out)) return;
+            if (review.type() != AgentMessage.Type.RESULT) {
+                if (observation != null) observation.reviewed(attempt, workerCall, reviewCall,
+                        ReviewDecision.ERROR, review.content(), null);
+                String reason = "审查失败：" + review.content();
+                updateStep(steps, step.id(), step.withFailed(reason, retainedResult));
+                out.println("❌ 步骤 [" + step.id() + "] " + reason);
+                return;
+            }
 
-        if (approved) {
-            markStepCompleted(steps, step, acceptedResult, stepPolicy, stepTrustedUrls);
-            out.println("✅ 步骤 [" + step.id() + "] 重试后审查通过\n");
-        } else {
-            updateStep(steps, step.id(), step.withFailed(acceptedResult));
-            out.println("⚠️ 步骤 [" + step.id() + "] 审查未通过，保留当前结果并阻止依赖步骤\n");
+            TeamReviewVerdict verdict = TeamReviewVerdict.parse(review.content());
+            feedback = verdict.feedback();
+            if (observation != null) observation.reviewed(attempt, workerCall, reviewCall,
+                    verdict.approved() ? ReviewDecision.APPROVED : ReviewDecision.REJECTED,
+                    review.content(), verdict.approved() ? null : feedback);
+            if (verdict.approved()) {
+                markStepCompleted(steps, step, retainedResult, stepPolicy, stepTrustedUrls);
+                out.println("✅ 步骤 [" + step.id() + "] 审查通过\n");
+                return;
+            }
         }
+        String reason = "重试 " + MAX_RETRIES_PER_STEP + " 次后仍未通过审查：" + feedback;
+        updateStep(steps, step.id(), step.withFailed(reason, retainedResult));
+        out.println("❌ 步骤 [" + step.id() + "] " + reason);
+    }
+
+    private boolean cancelStepIfRequested(ExecutionStep step, List<ExecutionStep> steps,
+                                          StepObservation observation, PrintStream out) {
+        if (!CancellationContext.isCancelled()) return false;
+        if (observation != null) observation.reason = StepExitReason.CANCELLED;
+        updateStep(steps, step.id(), step.withFailed("用户取消"));
+        out.println("⏹️ 步骤 [" + step.id() + "] 已取消");
+        return true;
     }
 
     private String buildStepContext(List<ExecutionStep> steps, ExecutionStep currentStep,
@@ -720,6 +743,8 @@ public class AgentOrchestrator {
 
         if (allCompleted) {
             result.append("✅ 多 Agent 协作任务完成！\n\n");
+        } else if (steps.stream().anyMatch(step -> step.status() == StepStatus.BLOCKED)) {
+            result.append("⛔ 多 Agent 协作任务未完全完成，存在受阻步骤。\n\n");
         } else if (hasFailedSteps) {
             result.append("⚠️ 多 Agent 协作任务未完全完成，存在失败步骤。\n\n");
         } else {
@@ -733,16 +758,23 @@ public class AgentOrchestrator {
                 result.append("✅ ");
             } else if (step.status() == StepStatus.FAILED) {
                 result.append("❌ ");
+            } else if (step.status() == StepStatus.BLOCKED) {
+                result.append("⛔ ");
             } else {
-                result.append("⏳ ");
+                result.append("⏭️ ");
             }
             result.append(step.description()).append("\n");
 
+            if (step.failureReason() != null) {
+                result.append("   原因：").append(step.failureReason()).append("\n");
+            } else if (step.status() == StepStatus.PENDING) {
+                result.append("   前置步骤未完成，已跳过。\n");
+            }
             if (step.result() != null && !step.result().isBlank()) {
                 String preview = step.result().length() > 120
                         ? step.result().substring(0, 120) + "..."
                         : step.result();
-                result.append("   结果：").append(preview).append("\n");
+                result.append(step.status() == StepStatus.COMPLETED ? "   结果：" : "   保留的结果：").append(preview).append("\n");
             }
         }
 

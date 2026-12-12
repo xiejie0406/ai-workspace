@@ -401,6 +401,30 @@ final class BenchmarkEvidenceEnvelope {
         return file.toRealPath();
     }
 
+    /** New host-only D5/E3/E4 evidence. Write, read back and canary-check before verifier dispatch. */
+    static Path writeRemaining(Path episode, Path workspace, Path home, String caseId, int repeat,
+            BenchmarkToolProfile profile, String answer, TracingLlmClient.Metrics metrics,
+            BenchmarkVerifierWorkspaceSnapshot.Snapshot snapshot,
+            FormalVerifierBundleMaterializer.TrustedVerifierBundle bundle,
+            List<BenchmarkToolExecutionEvidence> tools, com.fasterxml.jackson.databind.JsonNode trace,
+            String field, String secret) throws IOException {
+        if (!("browser".equals(field) && caseId.equals("D5") && profile == BenchmarkToolProfile.MOCK_BROWSER
+                || "context".equals(field) && java.util.Set.of("E3", "E4").contains(caseId) && profile == BenchmarkToolProfile.FILE_ONLY)
+                || trace == null || !trace.isObject() || !trace.path("referenceOrigin").asText().equals("FORMAL_HOST_RELAY")
+                || BenchmarkSecretCanary.contains(secret, answer, trace.toString(), MAPPER.writeValueAsString(tools)))
+            throw new IOException("remaining case host evidence rejected");
+        Path file = writeFormal(episode, snapshot.directory(), home, caseId, repeat, CaseDefinition.Mode.REACT,
+                profile, answer, metrics, snapshot, bundle, tools, null, null, secret);
+        var value = (com.fasterxml.jackson.databind.node.ObjectNode) MAPPER.readTree(Files.readAllBytes(file));
+        value.put("schemaVersion", 10); value.put("answer", answer); value.set(field, trace);
+        // Native message text and ledger bytes must remain exact; heuristics must not rewrite evidence.
+        value.set("toolExecutions", MAPPER.valueToTree(tools));
+        if (BenchmarkSecretCanary.contains(secret, value.toString())) throw new IOException("remaining case credential canary");
+        Files.write(file, MAPPER.writeValueAsBytes(value), StandardOpenOption.TRUNCATE_EXISTING);
+        if (!MAPPER.readTree(MAPPER.writeValueAsBytes(value)).equals(MAPPER.readTree(Files.readAllBytes(file)))) throw new IOException("remaining evidence readback drift");
+        return file;
+    }
+
     private record VerifierIdentity(String treeSha256, int fileCount, long totalBytes) {}
 
     private static Path canonicalDirectory(Path raw, String label) throws IOException {

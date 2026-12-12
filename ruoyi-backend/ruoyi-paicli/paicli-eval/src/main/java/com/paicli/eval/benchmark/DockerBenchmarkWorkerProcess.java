@@ -199,6 +199,23 @@ final class DockerBenchmarkWorkerProcess implements BenchmarkCoordinatorMain.Wor
         } finally { session.finish(result); }
     }
 
+    @Override public BenchmarkCoordinatorMain.WorkerExecution executeWithBrowser(BenchmarkProtocol.WorkerRequest request,
+            Path workspace, Path isolatedHome, Duration timeout, FormalBrowserBinding.Session session) throws IOException, InterruptedException {
+        if (request.toolProfile() != BenchmarkToolProfile.MOCK_BROWSER || !request.mode().equalsIgnoreCase("react"))
+            throw new IOException("browser session profile mismatch");
+        try (session) {
+            session.start(request, workspace, isolatedHome);
+            return executeWithMocks(request, workspace, isolatedHome, timeout, session, null);
+        }
+    }
+    @Override public BenchmarkCoordinatorMain.WorkerExecution executeWithContinuation(BenchmarkProtocol.WorkerRequest request,
+            Path workspace, Path isolatedHome, Duration timeout, FormalContinuationBinding.Session session) throws IOException, InterruptedException {
+        if (request.toolProfile() != BenchmarkToolProfile.FILE_ONLY || !request.mode().equalsIgnoreCase("react"))
+            throw new IOException("continuation session profile mismatch");
+        session.begin(request, workspace, isolatedHome);
+        return executeWithMocks(request, workspace, isolatedHome, timeout, session, null);
+    }
+
     private BenchmarkCoordinatorMain.WorkerExecution executeWithMocks(
             BenchmarkProtocol.WorkerRequest request, Path workspace, Path isolatedHome, Duration timeout,
             BenchmarkProviderRelay.MockMcpEndpoint mockMcp, BenchmarkProviderRelay.MockWebEndpoint mockWeb)
@@ -275,7 +292,8 @@ final class DockerBenchmarkWorkerProcess implements BenchmarkCoordinatorMain.Wor
             throw new IOException("F2 command session is exclusive");
         if ((request.toolProfile() == BenchmarkToolProfile.MOCK_WEB) != (mockWeb != null))
             throw new IOException("Web profile requires exactly one host-owned mock");
-        if ((request.toolProfile() == BenchmarkToolProfile.MOCK_MCP || f3) != (mockMcp != null)) {
+        if ((request.toolProfile() == BenchmarkToolProfile.MOCK_MCP || f3 || request.toolProfile() == BenchmarkToolProfile.MOCK_BROWSER
+                || mockMcp instanceof com.paicli.eval.benchmark.relay.ContinuationInteraction) != (mockMcp != null)) {
             throw new IOException("MCP profile requires exactly one host-owned mock");
         }
         if (timeout == null || timeout.isZero() || timeout.isNegative()
@@ -316,7 +334,8 @@ final class DockerBenchmarkWorkerProcess implements BenchmarkCoordinatorMain.Wor
         var teamAudit = "TEAM".equalsIgnoreCase(request.mode().trim())
                 ? new com.paicli.eval.benchmark.relay.TeamRequestAudit(request.prompt()) : null;
         TracingLlmClient tracing = new TracingLlmClient(
-                provider, episode.resolve("llm-trace.jsonl"), planAudit, teamAudit);
+                provider, episode.resolve("llm-trace.jsonl"), planAudit, teamAudit,
+                mockMcp instanceof FormalContinuationBinding.Session continuation ? continuation : null);
         if (provider.effectiveContextWindowCapTokens()
                 != provider.requestedContextWindowCapTokens()) {
             return completedFailure(
@@ -328,8 +347,12 @@ final class DockerBenchmarkWorkerProcess implements BenchmarkCoordinatorMain.Wor
         CredentialGuardLlmClient guarded = new CredentialGuardLlmClient(tracing, request.apiKey());
         BenchmarkRelayProtocol.SessionStart session = session(request, guarded, timeout,
                 mockMcp == null ? List.of() : List.copyOf(mockMcp.serverNames()),
-                mockMcp instanceof com.paicli.eval.benchmark.relay.ScriptedInteraction
-                        ? BenchmarkRelayProtocol.InteractionMode.TWO_TURN_APPROVAL : BenchmarkRelayProtocol.InteractionMode.SINGLE_TURN);
+                mockMcp instanceof com.paicli.eval.benchmark.relay.ContinuationInteraction
+                        ? BenchmarkRelayProtocol.InteractionMode.NINE_TURN_CONTINUATION
+                        : mockMcp instanceof com.paicli.eval.benchmark.relay.ScriptedInteraction
+                        ? BenchmarkRelayProtocol.InteractionMode.TWO_TURN_APPROVAL : BenchmarkRelayProtocol.InteractionMode.SINGLE_TURN,
+                mockMcp instanceof com.paicli.eval.benchmark.relay.ContinuationInteraction continuation ? continuation.firstUserMessage()
+                        : mockMcp instanceof com.paicli.eval.benchmark.relay.BrowserInteraction browser ? browser.firstUserMessage() : request.prompt());
         List<String> command = dockerArguments(
                 realWorkspace, stagedArtifacts.runnerJar(), stagedArtifacts.candidateJar(),
                 workerTemp, cidFile, identity, boundary, commandSession);
@@ -726,6 +749,11 @@ final class DockerBenchmarkWorkerProcess implements BenchmarkCoordinatorMain.Wor
     static BenchmarkRelayProtocol.SessionStart session(
             BenchmarkProtocol.WorkerRequest request, LlmClient client, Duration timeout, List<String> mockServers,
             BenchmarkRelayProtocol.InteractionMode interactionMode) {
+        return session(request, client, timeout, mockServers, interactionMode, request.prompt());
+    }
+    static BenchmarkRelayProtocol.SessionStart session(BenchmarkProtocol.WorkerRequest request,
+            LlmClient client, Duration timeout, List<String> mockServers,
+            BenchmarkRelayProtocol.InteractionMode interactionMode, String firstPrompt) {
         long deadline = Math.addExact(System.currentTimeMillis(), timeout.toMillis());
         return new BenchmarkRelayProtocol.SessionStart(
                 new BenchmarkRelayProtocol.Header(
@@ -735,7 +763,7 @@ final class DockerBenchmarkWorkerProcess implements BenchmarkCoordinatorMain.Wor
                 client.getProviderName(), client.getModelName(),
                 BenchmarkRelayProtocol.AgentMode.valueOf(request.mode().trim().toUpperCase(Locale.ROOT)),
                 BenchmarkRelayProtocol.ToolProfile.valueOf(request.toolProfile().name()),
-                request.prompt(), request.runtimeDate(), "UTC", deadline,
+                firstPrompt, request.runtimeDate(), "UTC", deadline,
                 new BenchmarkRelayProtocol.AgentLimits(
                         request.agentLimits().tokenBudget(),
                         request.agentLimits().hardMaxIterations(),

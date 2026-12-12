@@ -193,7 +193,9 @@ class NativeExecutionTest {
             java.util.Queue<String> answers = new java.util.ArrayDeque<>();
             if (mode.equals("plan")) answers.add("{\"summary\":\"检查\",\"tasks\":[{\"id\":\"t1\",\"description\":\"完成检查\",\"type\":\"ANALYSIS\",\"dependencies\":[]}]}");
             if (mode.equals("team")) answers.add("{\"summary\":\"检查\",\"steps\":[{\"id\":\"t1\",\"description\":\"完成检查\",\"type\":\"ANALYSIS\",\"dependencies\":[]}]}");
-            answers.add("检查完成"); if (mode.equals("team")) answers.add("{\"approved\":true,\"summary\":\"通过\",\"issues\":[]}");
+            // TEAM Worker使用新版严格交付包络，不能靠普通文字绕过完成/受阻判定。
+            answers.add(mode.equals("team") ? "{\"status\":\"completed\",\"result\":\"检查完成\"}" : "检查完成");
+            if (mode.equals("team")) answers.add("{\"approved\":true,\"summary\":\"通过\",\"issues\":[]}");
             com.paicli.llm.LlmClient client = new com.paicli.llm.LlmClient() {
                 public ChatResponse chat(java.util.List<Message> messages, java.util.List<Tool> tools) throws IOException { return chat(messages, tools, StreamListener.NO_OP); }
                 public ChatResponse chat(java.util.List<Message> messages, java.util.List<Tool> tools, StreamListener listener) {
@@ -218,7 +220,7 @@ class NativeExecutionTest {
                             assertEquals(1, calls.get(), "计划正式批准前不能开始任何worker模型或工具");
                             return ok(CanonicalJson.MAPPER.createObjectNode().put("decision", reviews.incrementAndGet() == 1 ? "pending" : "execute").put("planVersion", 2));
                         }
-                        if (request.getPath().endsWith("/memory")) return ok(CanonicalJson.MAPPER.createObjectNode().putArray("entries"));
+                        if (request.getPath().endsWith("/memory")) return ok(CanonicalJson.MAPPER.createObjectNode().set("entries", CanonicalJson.MAPPER.createArrayNode()));
                         if ("PLAN_STEP".equals(body.path("type").asText()) && "COMPLETED".equals(body.path("payload").path("status").asText())) finalPlanSteps.incrementAndGet();
                         return ok(CanonicalJson.MAPPER.createObjectNode());
                     } catch (IOException error) { throw new IllegalStateException(error); }

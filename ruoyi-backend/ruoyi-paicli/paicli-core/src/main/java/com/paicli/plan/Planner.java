@@ -31,6 +31,9 @@ import java.util.function.Supplier;
  */
 public class Planner {
     private static final Logger log = LoggerFactory.getLogger(Planner.class);
+    private static final String UNEXECUTED_TOOL_CALL_MESSAGE =
+            "工具调用未执行：规划阶段不提供工具，模型返回了工具调用而不是计划 JSON。"
+                    + "请重新生成计划；读取文件、搜索代码或运行命令应写成计划里的任务。";
 
     private final LlmClient llmClient;
     private final PrintStream out;
@@ -39,11 +42,26 @@ public class Planner {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .build();
-    private final PromptAssembler promptAssembler = PromptAssembler.createDefault();
+    private PromptAssembler promptAssembler = PromptAssembler.createDefault();
+    private boolean explicitPromptAssembler;
+    private List<LlmClient.Message> confirmedHistory = List.of();
+
+    public void setPromptAssembler(PromptAssembler assembler) {
+        promptAssembler = Objects.requireNonNull(assembler); explicitPromptAssembler = true;
+    }
+
+    public void restoreConversationHistory(List<LlmClient.Message> history) {
+        confirmedHistory = com.paicli.history.ConversationHistoryView.confirmed(history);
+    }
     private ConversationLedger conversationLedger = ConversationLedger.disabled();
     private boolean centralStateMode;
     private java.util.function.Function<String, LlmClient.Message> userMessageFactory = LlmClient.Message::user;
-    public void setCentralStateMode(boolean value) { centralStateMode = value; }
+    public void setCentralStateMode(boolean value) {
+        centralStateMode = value;
+        if (value && !explicitPromptAssembler) {
+            promptAssembler = new PromptAssembler(com.paicli.prompt.PromptRepository.centralOrBuiltin());
+        }
+    }
     public void setUserMessageFactory(java.util.function.Function<String, LlmClient.Message> value) { userMessageFactory = java.util.Objects.requireNonNull(value); }
     private Supplier<String> projectMemorySupplier = () ->
             ProjectMemoryLoader.createDefault(Path.of(".").toAbsolutePath().normalize()).loadForPrompt();
@@ -92,14 +110,16 @@ public class Planner {
     }
 
     private ExecutionPlan requestPlan(String goal, String planningRequest) throws IOException {
-        List<LlmClient.Message> messages = Arrays.asList(
-                LlmClient.Message.system((centralStateMode ? new PromptAssembler(new com.paicli.prompt.PromptRepository(null, null)) : promptAssembler).assemble(PromptMode.PLANNER, PromptContext.builder()
+        List<LlmClient.Message> messages = new ArrayList<>(Arrays.asList(
+                LlmClient.Message.system(promptAssembler.assemble(PromptMode.PLANNER, PromptContext.builder()
+                        .toolsEnabled(false)
                         .projectMemoryContext(buildProjectMemoryContext())
                         .build())),
-                userMessageFactory.apply(planningRequest)
-        );
+                userMessageFactory.apply(planningRequest).withTurnReminder("")
+        ));
+        messages.addAll(1, confirmedHistory);
         conversationLedger.appendMessage("plan", "planner", "system_prompt", messages.get(0));
-        conversationLedger.appendMessage("plan", "planner", "planning_request", messages.get(1));
+        conversationLedger.appendMessage("plan", "planner", "planning_request", messages.get(messages.size() - 1));
 
         // 调用LLM生成计划
         PlanningStreamRenderer streamRenderer = new PlanningStreamRenderer(out);
@@ -111,6 +131,9 @@ public class Planner {
                 LlmClient.Message.assistant(response));
         LlmTraceLogger.logReasoning(log, "planner", llmClient, response.reasoningContent());
         streamRenderer.finish();
+        if (response.hasToolCalls()) {
+            throw new IOException(UNEXECUTED_TOOL_CALL_MESSAGE);
+        }
         String planJson = response.content();
 
         // 解析JSON计划
@@ -143,6 +166,10 @@ public class Planner {
         try {
             root = mapper.readTree(cleaned);
         } catch (JsonProcessingException e) {
+            // 合法 JSON 的描述里可能只是提到了 DSML；仅在 JSON 解析失败时识别调用文本。
+            if (llmClient.looksLikeUnexecutedToolCall(planJson)) {
+                throw new IOException(UNEXECUTED_TOOL_CALL_MESSAGE, e);
+            }
             throw new IOException("计划不是合法的 JSON：" + e.getOriginalMessage(), e);
         }
         if (root == null || !root.isObject()) {

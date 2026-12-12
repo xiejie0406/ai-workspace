@@ -128,7 +128,9 @@ class AgentConversationLedgerTest {
     void planModeWritesIntoTheSharedLedgerWithTaskActor(@TempDir Path tempDir)
             throws Exception {
         QueueClient llm = new QueueClient(List.of(
-                new LlmClient.ChatResponse("assistant", "{\"summary\":\"列出目录\",\"tasks\":[{\"id\":\"task_1\",\"description\":\"列出目录\",\"type\":\"ANALYSIS\",\"dependencies\":[]}]}", null, null, 10, 2),
+                new LlmClient.ChatResponse("assistant", """
+                        {"tasks":[{"id":"list","type":"FILE_READ","description":"列出当前目录","dependencies":[]}]}
+                        """, null, null, 10, 2),
                 new LlmClient.ChatResponse(
                         "assistant", "目录读取完成", "plan task reasoning", null, 10, 2)
         ));
@@ -158,6 +160,11 @@ class AgentConversationLedgerTest {
                 .findFirst()
                 .orElseThrow();
         assertEquals("plan task reasoning", taskResponse.message().reasoningContent());
+        for (String source : List.of("planning_request", "task_input")) {
+            var input = entries.stream().filter(entry -> source.equals(entry.source())).findFirst().orElseThrow();
+            assertTrue(input.message().modelText().startsWith("<paicli-turn-context>"));
+            assertTrue(input.message().content().contains("列出当前目录"));
+        }
     }
 
     @Test
@@ -170,7 +177,7 @@ class AgentConversationLedgerTest {
                         ]}
                         """, "planner reasoning", null, 10, 2),
                 new LlmClient.ChatResponse(
-                        "assistant", "检查完成", "worker reasoning", null, 10, 2),
+                        "assistant", TeamWorkerReplies.completed("检查完成"), "worker reasoning", null, 10, 2),
                 new LlmClient.ChatResponse(
                         "assistant",
                         "{\"approved\":true,\"summary\":\"通过\",\"issues\":[]}",
@@ -211,7 +218,7 @@ class AgentConversationLedgerTest {
                           {"id":"s1","description":"执行检查","type":"ANALYSIS","dependencies":[]}
                         ]}
                         """, null, null, 10, 2),
-                new LlmClient.ChatResponse("assistant", "检查完成", null, null, 10, 2),
+                new LlmClient.ChatResponse("assistant", TeamWorkerReplies.completed("检查完成"), null, null, 10, 2),
                 new LlmClient.ChatResponse("assistant",
                         "{\"approved\":true,\"summary\":\"通过\",\"issues\":[]}", null, null, 10, 2),
                 new LlmClient.ChatResponse("assistant",

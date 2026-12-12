@@ -18,7 +18,22 @@ class CodeSearchGoldenSetTest {
     private static final int MAX_CHARS = 6_000;
 
     @Test
-    void grepThenReadGoldenSetStaysWithinBudgetAndFindsExpectedCode(@org.junit.jupiter.api.io.TempDir Path projectRoot) throws Exception {
+    void grepThenReadGoldenSetStaysWithinBudgetAndFindsExpectedCode() throws Exception {
+        verifyGoldenSet(true);
+    }
+
+    @Test
+    void ripgrepSuggestedReadsFindExpectedCodeWhenInstalled() throws Exception {
+        try {
+            org.junit.jupiter.api.Assumptions.assumeTrue(new ProcessBuilder("rg", "--version").start().waitFor() == 0);
+        } catch (java.io.IOException unavailable) {
+            org.junit.jupiter.api.Assumptions.abort("本机未安装 ripgrep");
+        }
+        verifyGoldenSet(false);
+    }
+
+    private void verifyGoldenSet(boolean forceJava) throws Exception {
+        Path projectRoot = java.nio.file.Files.createTempDirectory("paicli-search-gold-");
         // 保留原gold和原期望路径；测试夹具按迁移后的模块归属复制实际源码，避免把模块拆分误判为能力丢失。
         List<GoldenCase> cases = loadGoldenSet();
         Path modules = Path.of("").toAbsolutePath().normalize().getParent();
@@ -34,9 +49,8 @@ class CodeSearchGoldenSetTest {
         }
         ToolRegistry registry = new ToolRegistry();
         registry.setProjectPath(projectRoot.toString());
-
         String previous = System.getProperty("paicli.search.disable.rg");
-        System.setProperty("paicli.search.disable.rg", "true");
+        System.setProperty("paicli.search.disable.rg", Boolean.toString(forceJava));
         try {
             for (GoldenCase goldenCase : cases) {
                 Path expectedFile = projectRoot.resolve(goldenCase.expectedPath()).normalize();
@@ -49,22 +63,36 @@ class CodeSearchGoldenSetTest {
 
                 assertTrue(grepResult.length() <= MAX_CHARS + 500,
                         () -> goldenCase.id() + " exceeded grep output budget: " + grepResult.length());
-                assertTrue(grepResult.contains(goldenCase.expectedPath() + ":" + expectedLine),
+                assertTrue(containsExactLocation(grepResult, projectRoot, expectedFile, expectedLine),
                         () -> goldenCase.id() + " did not locate expected line. Output:\n" + grepResult);
                 assertTrue(grepResult.contains("suggested_reads"),
                         () -> goldenCase.id() + " should guide the Agent to read nearby lines");
 
-                int offset = Math.max(1, expectedLine - 20);
-                String readJson = """
-                        {"path":"%s","offset":%d,"limit":80}
-                        """.formatted(jsonEscape(goldenCase.expectedPath()), offset);
-                String readResult = registry.executeTool("read_file", readJson);
-                assertTrue(readResult.contains(goldenCase.expectedText()),
-                        () -> goldenCase.id() + " did not read expected context. Output:\n" + readResult);
+                assertTrue(grepResult.contains(forceJava ? "engine=java" : "engine=rg"), grepResult);
+                boolean found = false;
+                for (String line : grepResult.lines().filter(l -> l.startsWith("- read_file ")).toList()) {
+                    String args = line.substring("- read_file ".length());
+                    if (projectRoot.resolve(MAPPER.readTree(args).path("path").asText()).normalize().equals(expectedFile)) {
+                        String readResult = registry.executeTool("read_file", args);
+                        found |= readResult.contains(goldenCase.expectedText());
+                    }
+                }
+                assertTrue(found, () -> goldenCase.id() + " suggestions missed the expected code: " + grepResult);
             }
         } finally {
             restoreSystemProperty("paicli.search.disable.rg", previous);
         }
+    }
+
+    private static boolean containsExactLocation(String output, Path projectRoot, Path expectedFile, int expectedLine) {
+        var locations = java.util.regex.Pattern.compile("(?m)^\\d+\\. (.*):(\\d+)\\r?$").matcher(output);
+        while (locations.find()) {
+            Path actualFile = projectRoot.resolve(locations.group(1)).normalize();
+            if (actualFile.equals(expectedFile) && Integer.parseInt(locations.group(2)) == expectedLine) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<GoldenCase> loadGoldenSet() throws Exception {

@@ -51,6 +51,7 @@ class VectorStoreTest {
         assertEquals(2, results.size());
         assertEquals("TestClass", results.get(0).name());
         assertTrue(results.get(0).similarity() > 0.99);
+        assertEquals("Test.java:2-4", results.get(1).location());
     }
 
     @Test

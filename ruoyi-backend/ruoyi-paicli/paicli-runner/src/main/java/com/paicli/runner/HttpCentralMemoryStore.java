@@ -34,11 +34,27 @@ public final class HttpCentralMemoryStore implements CentralMemoryStore {
     }
 
     @Override public List<MemoryEntry> list() {
-        JsonNode result = exchange("list", null);
-        JsonNode values = result.isArray() ? result : result.path("entries");
-        List<MemoryEntry> entries = new ArrayList<>();
-        for (JsonNode value : values) entries.add(entry(value));
-        return List.copyOf(entries);
+        Map<String, MemoryEntry> entries = new LinkedHashMap<>();
+        for (String requestedScope : List.of("project", "global")) {
+            ObjectNode request = lease.identity();
+            request.put("scope", requestedScope);
+            JsonNode result = exchange("list", request);
+            JsonNode values = result.path("entries");
+            if (!values.isArray()) throw new IllegalStateException("中心记忆列表格式无效");
+            for (JsonNode value : values) {
+                MemoryEntry entry = entry(value);
+                if (!requestedScope.equals(scope(entry))) throw new IllegalStateException("中心记忆列表scope与请求不符");
+                ObjectNode binding = lease.identity();
+                if (!value.path("ownerUserId").asText().equals(binding.path("ownerUserId").asText())
+                        || !value.hasNonNull("ownerUserId")) throw new IllegalStateException("中心记忆用户与当前任务不符");
+                String expectedDirectory = requestedScope.equals("global") ? "" : binding.path("directoryContextId").asText();
+                String actualDirectory = value.hasNonNull("directoryContextId") ? value.path("directoryContextId").asText() : "";
+                if (!expectedDirectory.equals(actualDirectory)) throw new IllegalStateException("中心记忆目录与当前任务不符");
+                MemoryEntry previous = entries.putIfAbsent(entry.getId(), entry);
+                if (previous != null) throw new IllegalStateException("中心记忆列表出现重复标识");
+            }
+        }
+        return List.copyOf(entries.values());
     }
 
     @Override public MemoryWriteResult write(MemoryEntry incoming, String replaceId,
@@ -93,8 +109,9 @@ public final class HttpCentralMemoryStore implements CentralMemoryStore {
                 ObjectNode consumed = permitBinding.get();
                 if (controlArguments == null || consumed == null) throw new IOException("记忆管理缺少冻结中心控制参数或已消费许可");
                 request.setAll(consumed);
-                for (String field : List.of("scope", "version", "id")) if (controlArguments.has(field)) request.set(field, controlArguments.get(field));
+                for (String field : List.of("scope", "id")) if (controlArguments.has(field)) request.set(field, controlArguments.get(field));
             }
+            if (List.of("verify", "delete").contains(action) && controlArguments.has("version")) request.set("memoryVersion", controlArguments.get("version"));
             request.put("action", action);
             return center.post("/paicli/runner/v1/memory", request, UUID.randomUUID().toString());
         } catch (IOException failure) {
@@ -108,9 +125,13 @@ public final class HttpCentralMemoryStore implements CentralMemoryStore {
         if (id.isBlank() || !value.hasNonNull("content")) throw new IllegalStateException("中心记忆条目无效");
         Map<String, String> metadata = new LinkedHashMap<>();
         value.path("metadata").fields().forEachRemaining(field -> metadata.put(field.getKey(), field.getValue().asText()));
-        if (!"global".equalsIgnoreCase(metadata.get("scope"))) {
+        String rawScope = metadata.getOrDefault("scope", value.path("scope").asText());
+        if ("global".equalsIgnoreCase(rawScope) || "personal".equalsIgnoreCase(rawScope)) {
+            metadata.put("scope", "global");
+            metadata.remove("project");
+        } else if ("project".equalsIgnoreCase(rawScope)) {
             metadata.put("scope", "project"); metadata.put("project", projectKey);
-        }
+        } else throw new IllegalStateException("中心记忆scope无效");
         if (value.has("version")) metadata.put("version", value.path("version").asText());
         MemoryEntry.MemoryType type;
         try { type = MemoryEntry.MemoryType.valueOf(value.path("type").asText("FACT").toUpperCase(java.util.Locale.ROOT)); }

@@ -17,6 +17,10 @@ public final class FormalBatchPreparation {
     public static ReadyBatch prepare(FormalBenchmarkAdmission.AdmittedBatch admission,
                                      CredentialSource credentials)
             throws IOException, FormalEpisodeRequestFactory.PreparationException {
+        return prepare(admission, credentials, null);
+    }
+    public static ReadyBatch prepare(FormalBenchmarkAdmission.AdmittedBatch admission,
+            CredentialSource credentials, java.nio.file.Path usageCalibration) throws IOException, FormalEpisodeRequestFactory.PreparationException {
         Objects.requireNonNull(admission, "admission");
         Objects.requireNonNull(credentials, "credentials");
         admission.verifyUnchanged();
@@ -24,6 +28,8 @@ public final class FormalBatchPreparation {
         // Never launch the supported subset and silently omit the rest of the frozen suite.
         for (var episode : plan.episodes())
             FormalEpisodeRequestFactory.validateCapabilities(plan, episode);
+        var calibration = plan.cases().stream().anyMatch(FormalContinuationBinding::supports)
+                ? UsageCalibration.capture(plan, usageCalibration) : null;
         Map<String, FormalEpisodeRequestFactory.HostCredential> hostCredentials =
                 new LinkedHashMap<>();
         for (var model : plan.formalBatchContract().models()) {
@@ -38,7 +44,7 @@ public final class FormalBatchPreparation {
             requests.add(FormalEpisodeRequestFactory.create(plan, episode,
                     hostCredentials.get(episode.model().provider())));
         admission.verifyUnchanged();
-        return new ReadyBatch(admission, requests);
+        return new ReadyBatch(admission, requests, calibration);
     }
 
     @FunctionalInterface
@@ -50,10 +56,11 @@ public final class FormalBatchPreparation {
     public static final class ReadyBatch {
         private final FormalBenchmarkAdmission.AdmittedBatch admission;
         private final List<FormalEpisodeRequestFactory.PreparedRequest> requests;
+        private final UsageCalibration.Binding calibration;
 
         private ReadyBatch(FormalBenchmarkAdmission.AdmittedBatch admission,
-                           List<FormalEpisodeRequestFactory.PreparedRequest> requests) {
-            this.admission = admission;
+                           List<FormalEpisodeRequestFactory.PreparedRequest> requests, UsageCalibration.Binding calibration) {
+            this.admission = admission; this.calibration = calibration;
             this.requests = List.copyOf(requests);
             if (requests.size() != admission.plan().formalBatchContract().expectedEpisodeCount())
                 throw new IllegalArgumentException("formal batch must retain every registered episode");
@@ -66,9 +73,9 @@ public final class FormalBatchPreparation {
 
         FormalExecutionPlan plan() { return admission.plan(); }
         List<FormalEpisodeRequestFactory.PreparedRequest> requests() { return requests; }
-        void verifyBeforeExecution() throws IOException { admission.verifyUnchanged(); }
+        void verifyBeforeExecution() throws IOException { admission.verifyUnchanged(); if (calibration != null) calibration.verifyUnchanged(); }
         void requireSeparateOutput(java.nio.file.Path output) throws IOException {
-            admission.requireSeparateOutput(output);
+            admission.requireSeparateOutput(output); if (calibration != null) calibration.requireSeparateOutput(output);
         }
 
         @Override public String toString() {

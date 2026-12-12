@@ -35,7 +35,7 @@ class E1GeneratedVerifierTest {
             assertEquals("NOT_INTEGRATED", manifest.path("runnerIntegrationStatus").asText());
             assertFalse(manifest.path("publicationEligible").asBoolean()); assertEquals(0, manifest.path("realProviderCalls").asInt());
             assertEquals(4, manifest.path("caseWeight").asInt());
-            assertEquals(25, FinalSourceRecipeCatalog.implementedIds().size());
+            assertEquals(28, FinalSourceRecipeCatalog.implementedIds().size());
             assertFalse(FinalSourceRecipeCatalog.missingIds().contains("E1"));
         }
         assertThrows(java.io.IOException.class, () -> E1CaseMaterializer.materializePrototype(new PrivateSourceWriter(a), variant(1)));

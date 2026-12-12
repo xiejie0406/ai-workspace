@@ -64,6 +64,8 @@ public final class FinalCaseContractCompiler {
         if (!caseId.equals(oracleJson.path("caseId").asText())
                 || !recipe.toolProfile().equals(oracleJson.path("expectedToolProfile").asText()))
             throw new IOException("generated oracle does not match case/tool profile: " + caseId);
+        if (List.of("D5", "E3", "E4").contains(caseId))
+            RemainingCaseSourceValidation.validate(sourceRoot, caseId, oracleJson, ORACLE_JSON);
         if (List.of("D1", "D2", "D3", "F4").contains(caseId))
             com.paicli.eval.benchmark.mock.FrozenMcpOracle.parse(caseId, Files.readAllBytes(sourceRoot.resolve(oracle)));
         if ("D4".equals(caseId))
@@ -217,12 +219,17 @@ public final class FinalCaseContractCompiler {
             case "B6" -> 35;
             case "C1", "C2", "E1" -> 30;
             case "E2" -> 40;
+            case "D5" -> 20;
+            case "E3", "E4" -> 30;
             case "C3" -> 15;
             default -> throw new IllegalArgumentException("runtime policy not implemented for recipe");
         };
         // Cumulative task tokens, not the context window or per-call output cap.
         boolean mock = List.of("D1", "D2", "D3", "D4", "F4").contains(caseId);
         if ("E1".equals(caseId)) return new Limits(timeoutMinutes * 60, 200_000, 32, 8);
+        if ("E3".equals(caseId)) return new Limits(timeoutMinutes * 60, 1_000_000, 48, 8);
+        if ("E4".equals(caseId)) return new Limits(timeoutMinutes * 60, 300_000, 48, 8);
+        if ("D5".equals(caseId)) return new Limits(timeoutMinutes * 60, 100_000, 32, 8);
         if ("E2".equals(caseId)) return new Limits(timeoutMinutes * 60, 300_000, 48, 8);
         if (List.of("F1", "F2", "F3").contains(caseId)) return new Limits(timeoutMinutes * 60, 100_000, 32, 8);
         int tokens = caseId.startsWith("G") || mock ? 100_000 : 2_000_000;
@@ -237,6 +244,7 @@ public final class FinalCaseContractCompiler {
             case "F4" -> com.paicli.eval.benchmark.mock.F4FrozenOracle.PROFILE;
             case "F3" -> com.paicli.eval.benchmark.safety.F3FrozenOracle.PROFILE;
             case "D4" -> com.paicli.eval.benchmark.mock.D4FrozenOracle.PROFILE;
+            case "D5" -> "d5-local-form-v1";
             default -> "none";
         };
     }
@@ -261,6 +269,9 @@ public final class FinalCaseContractCompiler {
             case "D4" -> { evidence.add("web_audit"); evidence.add("provider_turns"); }
             case "E1" -> { evidence.add("plan_audit"); evidence.add("scoped_request_fingerprints"); }
             case "E2" -> { evidence.add("team_audit"); evidence.add("scoped_request_fingerprints"); }
+            case "D5" -> { evidence.add("browser_audit"); evidence.add("browser_state"); evidence.add("network_audit"); }
+            case "E3" -> { evidence.add("user_deliveries"); evidence.add("request_views"); evidence.add("tool_state"); }
+            case "E4" -> { evidence.add("user_deliveries"); evidence.add("request_views"); evidence.add("tool_state"); evidence.add("compaction_calls"); evidence.add("append_only_history"); evidence.add("view_checkpoint"); }
             default -> { }
         }
         return List.copyOf(evidence);

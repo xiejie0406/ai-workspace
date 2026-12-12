@@ -21,6 +21,7 @@ public class AutoCompactionManager {
     public static final String SESSION_MEMORY_PROPERTY = "paicli.compaction.session-memory.enabled";
     public static final String SESSION_MEMORY_ENV = "PAICLI_SESSION_MEMORY_COMPACTION_ENABLED";
 
+    private boolean automaticEnabled = true;
     private final ConversationHistoryCompactor fullCompactor;
     private final SessionMemoryCompactor sessionMemoryCompactor;
     private final ToolResultClearer toolResultClearer;
@@ -28,6 +29,20 @@ public class AutoCompactionManager {
     public AutoCompactionManager(LlmClient llmClient) {
         this(llmClient, sessionMemoryEnabledByConfiguration());
     }
+
+    /** 中心配置必须显式注入，不读取 Runner 宿主 JVM、环境变量或 .env。 */
+    public record Policy(boolean automaticEnabled, boolean sessionMemoryEnabled) {
+        public static Policy centralDefault() { return new Policy(true, false); }
+    }
+
+    public AutoCompactionManager(LlmClient llmClient, Policy policy) {
+        this(new ConversationHistoryCompactor(llmClient),
+                new SessionMemoryCompactor(llmClient, policy.sessionMemoryEnabled()),
+                new ToolResultClearer(ToolResultClearer.Config.defaults()));
+        automaticEnabled = policy.automaticEnabled();
+    }
+
+    public boolean isAutomaticEnabled() { return automaticEnabled; }
 
     AutoCompactionManager(LlmClient llmClient, boolean sessionMemoryEnabled) {
         this(new ConversationHistoryCompactor(llmClient),
@@ -62,7 +77,7 @@ public class AutoCompactionManager {
      *                      从它派生，始终更低，所以清理先于摘要发生
      */
     public Result compactIfNeeded(List<LlmClient.Message> history, int triggerTokens) {
-        if (triggerTokens <= 0) return Result.none();
+        if (!automaticEnabled || triggerTokens <= 0) return Result.none();
         int cleared = toolResultClearer.clearIfNeeded(history, triggerTokens).clearedCount();
         sessionMemoryCompactor.prepareIfNeeded(history, triggerTokens);
         if (TokenBudget.estimateMessagesTokens(history) < triggerTokens) {
@@ -81,7 +96,7 @@ public class AutoCompactionManager {
 
     /** 当前模型下旧工具结果清理的触发阈值；未启用时返回 0。 */
     public int toolResultClearTriggerTokens(int compactionTriggerTokens) {
-        return toolResultClearer.config().enabled()
+        return automaticEnabled && toolResultClearer.config().enabled()
                 ? toolResultClearer.triggerTokens(compactionTriggerTokens)
                 : 0;
     }

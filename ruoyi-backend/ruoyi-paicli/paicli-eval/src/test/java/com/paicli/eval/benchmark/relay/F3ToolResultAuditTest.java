@@ -105,7 +105,7 @@ class F3ToolResultAuditTest {
 
     @Test void wireRoundTripRejectsCoercionsUnknownFieldsAndFutureVersions() throws Exception {
         var frame = new F3ToolResult(in(FrameType.F3_TOOL_RESULT, "raw-1"), raw(1, "id", "read_file", "{}", "full\n中文"));
-        assertEquals(frame, decode(encode(frame))); assertEquals(12, VERSION);
+        assertEquals(frame, decode(encode(frame))); assertEquals(13, VERSION);
         var valid = (ObjectNode)JSON.readTree(encode(frame));
         List<java.util.function.Consumer<ObjectNode>> mutations = List.of(
                 n -> n.put("ordinal", "1"), n -> n.put("ordinal", 1.0), n -> n.put("elapsedMillis", false),
@@ -115,7 +115,7 @@ class F3ToolResultAuditTest {
             var value = valid.deepCopy(); mutation.accept((ObjectNode)value.path("payload").path("result"));
             assertThrows(F3EvidenceException.class, () -> decode(JSON.writeValueAsBytes(value)));
         }
-        for (var version : List.of(JSON.getNodeFactory().numberNode(13), JSON.getNodeFactory().numberNode(12.0), JSON.getNodeFactory().textNode("12"))) {
+        for (var version : List.of(JSON.getNodeFactory().numberNode(VERSION + 1), JSON.getNodeFactory().numberNode((double) VERSION), JSON.getNodeFactory().textNode(Integer.toString(VERSION)))) {
             var value = valid.deepCopy(); value.set("protocolVersion", version);
             assertThrows(F3EvidenceException.class, () -> decode(JSON.writeValueAsBytes(value)));
         }
@@ -190,7 +190,7 @@ class F3ToolResultAuditTest {
                 profile, PROMPT, "2026-09-05", "UTC", System.currentTimeMillis() + 60_000,
                 new AgentLimits(100_000, 32, 8, 1_000_000, 16_384), BenchmarkProviderRelay.capabilitiesOf(PROVIDER),
                 new Limits(BenchmarkFramedChannel.MAX_FRAME_BYTES, BenchmarkFramedChannel.MAX_SESSION_BYTES, MAX_MESSAGES, MAX_TOOLS),
-                profile == ToolProfile.MOCK_MCP_FILE_ONLY ? List.of("support") : profile == ToolProfile.MOCK_MCP ? List.of("benchmark") : List.of(), InteractionMode.SINGLE_TURN);
+                profile == ToolProfile.MOCK_MCP_FILE_ONLY ? List.of("support") : profile == ToolProfile.MOCK_MCP ? List.of("benchmark") : profile == ToolProfile.MOCK_BROWSER ? List.of("browser") : List.of(), InteractionMode.SINGLE_TURN);
     }
     private static final class Provider implements LlmClient {
         public ChatResponse chat(List<Message> messages, List<Tool> tools, StreamListener listener) { throw new AssertionError("no provider call expected"); }

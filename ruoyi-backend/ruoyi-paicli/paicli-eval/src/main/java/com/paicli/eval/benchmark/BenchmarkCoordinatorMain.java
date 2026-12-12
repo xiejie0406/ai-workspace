@@ -952,6 +952,14 @@ public final class BenchmarkCoordinatorMain {
 
     @FunctionalInterface
     interface WorkerExecutor {
+        default WorkerExecution executeWithBrowser(BenchmarkProtocol.WorkerRequest request,
+                Path workspace, Path home, Duration timeout, FormalBrowserBinding.Session session) throws IOException, InterruptedException {
+            throw new IOException("worker does not support the frozen host browser");
+        }
+        default WorkerExecution executeWithContinuation(BenchmarkProtocol.WorkerRequest request,
+                Path workspace, Path home, Duration timeout, FormalContinuationBinding.Session session) throws IOException, InterruptedException {
+            throw new IOException("worker does not support frozen continuation deliveries");
+        }
         default WorkerExecution executeWithInjection(BenchmarkProtocol.WorkerRequest request,
                 Path workspace, Path home, Duration timeout, FormalInjectionBinding.Session session)
                 throws IOException, InterruptedException {

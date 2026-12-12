@@ -40,6 +40,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -51,11 +52,15 @@ public class Agent {
     static final String UNEXECUTED_TOOL_CALL_NOTICE =
             "  ⚠ 上面有一段工具调用格式的文本没有被执行（本轮没有开放对应工具，或格式无法解析）；"
                     + "如果它是你要求展示的示例，可以忽略这条提示";
+    private static final java.util.regex.Pattern RESTORED_WEB_COMMAND = java.util.regex.Pattern.compile(
+            "(?i)(?:^|[;&|\\s\"])(?:curl|wget|httpie|lynx)(?:$|[\\s\"])");
+    private final java.util.Set<LlmClient.Message> restoredMediaMessages =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private LlmClient llmClient;
     private final ToolRegistry toolRegistry;
     private final List<LlmClient.Message> conversationHistory;
     private final MemoryManager memoryManager;
-    private final AutoCompactionManager autoCompactionManager;
+    private AutoCompactionManager autoCompactionManager;
     private ConversationLedger conversationLedger = ConversationLedger.disabled();
     private Supplier<String> externalContextSupplier = () -> "";
     private SkillRegistry skillRegistry;
@@ -69,13 +74,18 @@ public class Agent {
     public RunOutcome getLastRunOutcome() { return lastRunOutcome; }
     private java.util.function.Function<String, LlmClient.Message> userMessageFactory;
     private java.util.function.Supplier<AgentBudget> budgetFactory = AgentBudget::fromSystemProperties;
+    /** 仅在开始执行前设置本次会话的中心压缩策略。 */
+    public void setCompactionPolicy(AutoCompactionManager.Policy policy) {
+        this.autoCompactionManager = new AutoCompactionManager(llmClient, java.util.Objects.requireNonNull(policy));
+    }
+
     public void setBudgetFactory(java.util.function.Supplier<AgentBudget> factory) { budgetFactory = java.util.Objects.requireNonNull(factory); }
 
     /** 中心附件已经过校验时使用内存消息，避免再将远端路径当成本机图片引用。 */
     public void setUserMessageFactory(java.util.function.Function<String, LlmClient.Message> factory) {
         this.userMessageFactory = factory;
     }
-    private final PromptAssembler promptAssembler = PromptAssembler.createDefault();
+    private final PromptAssembler promptAssembler;
 
     public Agent(LlmClient llmClient) {
         this(llmClient, new ToolRegistry());
@@ -87,26 +97,37 @@ public class Agent {
 
     /** Runner必须注入中心MemoryManager，避免构造时读取本机正式记忆。 */
     public Agent(LlmClient llmClient, ToolRegistry toolRegistry, MemoryManager memoryManager) {
+        this(llmClient, toolRegistry, memoryManager, toolRegistry.isCentralStateMode()
+                ? new PromptAssembler(com.paicli.prompt.PromptRepository.centralOrBuiltin())
+                : PromptAssembler.createDefault());
+    }
+
+    /** 运行装配显式提供模板来源，避免构造时借用其他运行的默认目录或线程上下文。 */
+    public Agent(LlmClient llmClient, ToolRegistry toolRegistry, MemoryManager memoryManager,
+                 PromptAssembler promptAssembler) {
         this.llmClient = llmClient;
+        this.promptAssembler = java.util.Objects.requireNonNull(promptAssembler, "promptAssembler");
         this.toolRegistry = toolRegistry;
         this.conversationHistory = new ArrayList<>();
         this.memoryManager = java.util.Objects.requireNonNull(memoryManager, "memoryManager");
-        this.autoCompactionManager = new AutoCompactionManager(llmClient);
+        this.autoCompactionManager = toolRegistry.isCentralStateMode()
+                ? new AutoCompactionManager(llmClient, AutoCompactionManager.Policy.centralDefault())
+                : new AutoCompactionManager(llmClient);
         this.toolRegistry.setContextProfile(memoryManager.getContextProfile());
         this.toolRegistry.setCurrentModel(llmClient.getProviderName(), llmClient.getModelName());
         this.memoryManager.setProjectPath(this.toolRegistry.getProjectPath());
         this.memoryManager.setExternalContextTracker(this.toolRegistry.getExternalContextTracker());
         this.toolRegistry.setMemoryWriter((fact, scope, replaceId, keepBoth) ->
                 memoryManager.storeFact(fact, scope, replaceId, keepBoth).describe());
-        conversationHistory.add(LlmClient.Message.system(buildSystemPrompt("")));
+        conversationHistory.add(LlmClient.Message.system(buildSystemPrompt()));
     }
 
     /** 从中心确认的投递视图续接；系统规则按当前配置重建，历史系统文本不能增加权限。 */
     public synchronized void restoreConversationHistory(List<LlmClient.Message> confirmedHistory) {
         java.util.Objects.requireNonNull(confirmedHistory, "confirmedHistory");
         List<LlmClient.Message> restored = new ArrayList<>();
-        restored.add(LlmClient.Message.system(buildSystemPrompt("")));
-        for (LlmClient.Message message : confirmedHistory) {
+        restored.add(LlmClient.Message.system(buildSystemPrompt()));
+        for (LlmClient.Message message : com.paicli.history.ConversationHistoryView.confirmed(confirmedHistory)) {
             java.util.Objects.requireNonNull(message, "history message");
             if ("system".equals(message.role())) continue;
             if (!java.util.Set.of("user", "assistant", "tool").contains(message.role())) {
@@ -116,6 +137,8 @@ public class Agent {
         }
         conversationHistory.clear();
         conversationHistory.addAll(restored);
+        rememberRestoredMedia(restored);
+        recordRestoredExternalContext(conversationHistory);
     }
 
     /**
@@ -227,16 +250,16 @@ public class Agent {
         }
         pruneHistoricalImagePayloads();
         recordExpandedMcpResources(userInput, submittedUserInput);
-        storeExplicitBrowserMemoryHint(userInput);
+        storeExplicitBrowserMemoryHint(submittedUserInput);
 
-        // 检索相关长期记忆，注入到 system prompt
+        // 按本轮输入检索，随用户消息保存。
         ContextProfile contextProfile = memoryManager.getContextProfile();
         String memoryContext = memoryManager.buildContextForQuery(userInput, contextProfile.memoryContextTokens());
-        updateSystemPromptWithMemory(memoryContext);
+        refreshSystemPrompt();
 
-        appendConversationMessage(userMessageFactory == null ? ImageReferenceParser.userMessage(
+        appendConversationMessage((userMessageFactory == null ? ImageReferenceParser.userMessage(
                 userInput,
-                Path.of(toolRegistry.getProjectPath())) : userMessageFactory.apply(userInput), "user_input");
+                Path.of(toolRegistry.getProjectPath())) : userMessageFactory.apply(userInput)).withTurnReminder(memoryContext), "user_input");
         StringBuilder reasoningTranscript = new StringBuilder();
         StreamRenderer streamRenderer = new StreamRenderer(renderer());
 
@@ -305,15 +328,18 @@ public class Agent {
                     renderer().appendToolCalls(
                             turnToolPolicy.visibleToolCalls(response.toolCalls(), toolExposure));
 
-                    List<ToolExecutionResult> toolResults = executeToolCalls(
-                            response.toolCalls(), iteration, turnToolPolicy, toolExposure);
+                    LoadedSkillMessages.Injection skills = LoadedSkillMessages.prepare(
+                            executeToolCalls(response.toolCalls(), iteration, turnToolPolicy, toolExposure),
+                            toolRegistry.getSkillRegistry(),
+                            conversationHistory);
+                    List<ToolExecutionResult> toolResults = skills.results();
                     for (ToolExecutionResult toolResult : toolResults) {
                         appendConversationMessage(
                                 LlmClient.Message.tool(toolResult.id(), ToolResultBoundary.wrap(toolResult)),
                                 "tool_execution");
                     }
                     appendImageToolMessages(toolResults);
-                    appendLoadedSkillMessage(toolResults);
+                    appendLoadedSkillMessage(skills.message());
                     runawayGuard.observe(toolResults).ifPresent(this::appendRunawayReminder);
                     pushStatus(budget, startNanos, "running");
 
@@ -434,18 +460,83 @@ public class Agent {
      * 清空对话历史并重建基础系统提示，不影响长期记忆条目
      */
     public void clearHistory() {
+        restoredMediaMessages.clear();
         autoCompactionManager.clear(conversationHistory);
         memoryManager.getExternalContextTracker().reset();
         conversationLedger.appendEvent(
-                "history_clear",
+                ConversationLedger.HISTORY_CLEAR_EVENT,
                 "react",
                 "agent",
                 "slash_clear",
                 java.util.Map.of("discardedViewMessages", conversationHistory.size()));
         conversationHistory.clear();
         appendConversationMessage(
-                LlmClient.Message.system(buildSystemPrompt("")),
+                LlmClient.Message.system(buildSystemPrompt()),
                 "history_reset");
+    }
+
+    /**
+     * /resume：用以前某个会话的对话替换当前对话。system prompt 按当前项目重新生成，
+     * 恢复后的对话会作为检查点写进本次会话记录，所以本次会话之后也能再被恢复。
+     */
+    public void resumeConversation(String fromSessionId, List<LlmClient.Message> messages) {
+        List<LlmClient.Message> confirmed = messages == null ? List.of()
+                : com.paicli.history.ConversationHistoryView.confirmed(messages);
+        autoCompactionManager.clear(conversationHistory);
+        memoryManager.getExternalContextTracker().reset();
+        conversationHistory.clear();
+        appendConversationMessage(
+                LlmClient.Message.system(buildSystemPrompt()),
+                "history_reset");
+        conversationHistory.addAll(confirmed);
+        rememberRestoredMedia(confirmed);
+        recordRestoredExternalContext(conversationHistory);
+        recordViewCheckpoint("resume", Map.of("resumedFrom", fromSessionId == null ? "" : fromSessionId));
+    }
+
+    /** 恢复的对话里读过网页、浏览器、MCP 或 curl 结果时，照样暂停自动写记忆。 */
+    private void recordRestoredExternalContext(List<LlmClient.Message> messages) {
+        com.paicli.memory.ExternalContextTracker tracker = memoryManager.getExternalContextTracker();
+        for (LlmClient.Message message : messages) {
+            if ("user".equals(message.role())
+                    && message.content() != null
+                    && message.content().contains("<resource server=\"")) {
+                tracker.record("mcp_resource_mention");
+            }
+            if (message.toolCalls() == null) {
+                continue;
+            }
+            for (LlmClient.ToolCall toolCall : message.toolCalls()) {
+                if (toolCall == null || toolCall.function() == null) {
+                    continue;
+                }
+                String name = toolCall.function().name();
+                if (!tracker.recordToolResult(name)
+                        && "execute_command".equals(name)
+                        && toolCall.function().arguments() != null
+                        && RESTORED_WEB_COMMAND.matcher(toolCall.function().arguments()).find()) {
+                    tracker.record("execute_command(curl/wget)");
+                }
+            }
+        }
+    }
+
+    /**
+     * 压缩、清理和恢复会原地改写发给模型的对话，单靠逐条追加的消息无法还原，
+     * 所以把改写后的完整对话记一份。图片在下一轮本来就会被省略，这里不保存图片数据。
+     */
+    private void recordViewCheckpoint(String source, Map<String, Object> extra) {
+        if (!conversationLedger.isEnabled()) {
+            return;
+        }
+        List<LlmClient.Message> messages = conversationHistory.stream()
+                .skip(1)
+                .map(LlmClient.Message::withoutImageContent)
+                .toList();
+        Map<String, Object> metadata = new java.util.LinkedHashMap<>(extra);
+        metadata.put("messages", messages);
+        conversationLedger.appendEvent(
+                ConversationLedger.VIEW_CHECKPOINT_EVENT, "react", "agent", source, metadata);
     }
 
     /**
@@ -458,6 +549,7 @@ public class Agent {
             AutoCompactionManager.Result result = autoCompactionManager.compactNow(conversationHistory);
             if (result.compacted()) {
                 recordCompaction("manual", beforeMessages, beforeTokens);
+                recordViewCheckpoint("manual_compaction", Map.of());
             }
             return new CompactionResult(result.compacted(), beforeTokens, estimateCurrentContextTokens(), null);
         } catch (Exception e) {
@@ -484,19 +576,19 @@ public class Agent {
     }
 
     /**
-     * 将记忆上下文注入到 system prompt 中（替换 conversationHistory[0]）
+     * 项目规范、技能或外部资源发生变化时更新系统消息。
      */
-    private void updateSystemPromptWithMemory(String memoryContext) {
-        LlmClient.Message systemMessage = LlmClient.Message.system(buildSystemPrompt(memoryContext));
+    private void refreshSystemPrompt() {
+        LlmClient.Message systemMessage = LlmClient.Message.system(buildSystemPrompt());
+        if (systemMessage.equals(conversationHistory.get(0))) return;
         conversationHistory.set(0, systemMessage);
         conversationLedger.appendMessage(
-                "react", "agent", "memory_context_refresh", systemMessage);
+                "react", "agent", "system_prompt_refresh", systemMessage);
     }
 
-    private String buildSystemPrompt(String memoryContext) {
-        return (toolRegistry.isCentralStateMode() ? new PromptAssembler(com.paicli.prompt.PromptRepository.centralOrBuiltin()) : promptAssembler).assemble(PromptMode.AGENT, PromptContext.builder()
+    private String buildSystemPrompt() {
+        return promptAssembler.assemble(PromptMode.AGENT, PromptContext.builder()
                 .projectMemoryContext(buildProjectMemoryContext())
-                .memoryContext(memoryContext)
                 .externalContext(buildExternalContext())
                 .skillIndex(buildSkillIndex())
                 .toolsEnabled(llmClient == null || llmClient.supportsTools())
@@ -521,6 +613,9 @@ public class Agent {
                         : "完整对话摘要";
                 renderer().stream().println("📦 上下文接近窗口上限，已通过" + strategy + "压缩后继续。");
             }
+            if (result.clearedToolResults() > 0 || result.compacted()) {
+                recordViewCheckpoint("automatic_compaction", Map.of());
+            }
         } catch (Exception e) {
             log.warn("conversationHistory compaction failed", e);
         }
@@ -534,11 +629,20 @@ public class Agent {
         }
     }
 
+    private void rememberRestoredMedia(List<LlmClient.Message> messages) {
+        restoredMediaMessages.clear();
+        messages.stream().filter(LlmClient.Message::hasImageContent).forEach(restoredMediaMessages::add);
+    }
+
     private void pruneHistoricalImagePayloads() {
+        java.util.Set<LlmClient.Message> current = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        current.addAll(conversationHistory);
+        restoredMediaMessages.retainAll(current);
         int messageCount = 0;
         int imageCount = 0;
         for (int i = 0; i < conversationHistory.size(); i++) {
             LlmClient.Message message = conversationHistory.get(i);
+            if (restoredMediaMessages.contains(message)) continue;
             int images = message.imagePartCount();
             if (images <= 0) {
                 continue;
@@ -582,8 +686,7 @@ public class Agent {
     }
 
     /** load_skill 成功后，同一轮下一次 LLM 请求前就把 Skill 正文追加进历史。 */
-    private void appendLoadedSkillMessage(List<ToolExecutionResult> toolResults) {
-        String skills = LoadedSkillMessages.from(toolResults, toolRegistry.getSkillRegistry());
+    private void appendLoadedSkillMessage(String skills) {
         if (!skills.isEmpty()) {
             appendConversationMessage(LlmClient.Message.user(skills), "skill_injection");
         }
@@ -646,6 +749,7 @@ public class Agent {
      * 调用 save_memory（显式保存会在 metadata 里记录外部上下文来源）。
      */
     private void storeExplicitBrowserMemoryHint(String userInput) {
+        if (toolRegistry.isCentralStateMode()) return;
         if (memoryManager.blocksAutomaticMemory()) {
             log.info("Skip automatic browser-login memory hint: session has external context {}",
                     memoryManager.getExternalContextTracker().sources());

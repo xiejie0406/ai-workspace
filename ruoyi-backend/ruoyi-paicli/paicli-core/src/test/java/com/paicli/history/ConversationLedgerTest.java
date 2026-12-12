@@ -14,8 +14,12 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConversationLedgerTest {
@@ -158,5 +162,100 @@ class ConversationLedgerTest {
         assertArrayEquals(original, java.util.Arrays.copyOf(after, original.length));
         assertEquals(List.of(0L, 1L),
                 resumed.readAll().stream().map(ConversationLedger.Entry::sequence).toList());
+    }
+
+    @Test
+    void strictDefaultUsesExistingLayoutAndPersistsRecords(@TempDir Path tempDir) throws Exception {
+        ConversationLedger ledger = ConversationLedger.openDefaultStrict(tempDir);
+        assertTrue(ledger.isEnabled());
+        assertTrue(ledger.isWritable());
+        assertDoesNotThrow(ledger::requireWritable);
+        assertEquals(tempDir.resolve(".paicli/history/raw"), ledger.file().getParent());
+        ledger.appendMessage("react", "agent", "user_input", LlmClient.Message.user("first"));
+        assertEquals("first", ledger.readAll().get(0).message().content());
+    }
+
+    @Test
+    void strictReopenPreservesFormatSequenceAndExistingBytes(@TempDir Path tempDir) throws Exception {
+        ConversationLedger original = ConversationLedger.open(tempDir, "shared-format");
+        original.appendMessage("react", "agent", "user_input", LlmClient.Message.user("original"));
+        byte[] prior = Files.readAllBytes(original.file());
+        ConversationLedger strict = ConversationLedger.openStrict(tempDir, "shared-format");
+        strict.appendMessage("react", "agent", "user_input", LlmClient.Message.user("next"));
+        assertArrayEquals(prior, java.util.Arrays.copyOf(Files.readAllBytes(strict.file()), prior.length));
+        assertEquals(List.of(0L, 1L), strict.readAll().stream().map(ConversationLedger.Entry::sequence).toList());
+    }
+
+    @Test
+    void strictWriteFailureIsStickyEvenAfterFileIsRestored(@TempDir Path tempDir) throws Exception {
+        ConversationLedger ledger = ConversationLedger.openStrict(tempDir, "sticky");
+        ledger.appendMessage("react", "agent", "user_input", LlmClient.Message.user("saved"));
+        byte[] original = Files.readAllBytes(ledger.file());
+        Files.delete(ledger.file());
+        Files.createDirectory(ledger.file());
+
+        ConversationLedger.LedgerWriteException first = assertThrows(
+                ConversationLedger.LedgerWriteException.class,
+                () -> ledger.appendMessage("react", "agent", "user_input", LlmClient.Message.user("not-saved")));
+        assertEquals("sticky", first.sessionId());
+        assertNotNull(first.getCause());
+        assertTrue(ledger.isEnabled());
+        assertFalse(ledger.isWritable());
+        assertSame(first, assertThrows(ConversationLedger.LedgerWriteException.class, ledger::requireWritable));
+
+        Files.delete(ledger.file());
+        Files.write(ledger.file(), original);
+        assertSame(first, assertThrows(ConversationLedger.LedgerWriteException.class,
+                () -> ledger.appendEvent("should-not-retry", "react", "agent", "test", Map.of())));
+        assertSame(first, assertThrows(ConversationLedger.LedgerWriteException.class,
+                () -> ledger.appendMessage("react", "agent", "test", LlmClient.Message.user("again"))));
+        assertArrayEquals(original, Files.readAllBytes(ledger.file()));
+        assertEquals(1, ledger.readAll().size());
+    }
+
+    @Test
+    void strictWriteFailsWhenParentPathBecomesARegularFile(@TempDir Path tempDir) throws Exception {
+        ConversationLedger ledger = ConversationLedger.openStrict(tempDir, "parent-replaced");
+        Path parent = ledger.file().getParent();
+        Files.delete(ledger.file());
+        Files.delete(parent);
+        Files.writeString(parent, "parent is now a file");
+        assertThrows(ConversationLedger.LedgerWriteException.class,
+                () -> ledger.appendEvent("event", "react", "agent", "test", Map.of()));
+        assertFalse(ledger.isWritable());
+        assertEquals("parent is now a file", Files.readString(parent));
+    }
+
+    @Test
+    void originalBestEffortOpenKeepsCompatibilityOnWriteFailure(@TempDir Path tempDir) throws Exception {
+        ConversationLedger ledger = ConversationLedger.open(tempDir, "legacy");
+        Files.delete(ledger.file());
+        Files.createDirectory(ledger.file());
+        assertDoesNotThrow(() -> ledger.appendEvent("event", "react", "agent", "test", Map.of()));
+        assertTrue(Files.isDirectory(ledger.file()));
+    }
+
+    @Test
+    void centralSinkFailurePropagatesWithoutBecomingLocalWriteFailure() throws Exception {
+        RuntimeException rejected = new IllegalStateException("central-rejected");
+        java.util.concurrent.atomic.AtomicBoolean reject = new java.util.concurrent.atomic.AtomicBoolean(true);
+        ConversationLedger central = ConversationLedger.central("central", 10, entry -> {
+            if (reject.get()) throw rejected;
+        });
+        assertSame(rejected, assertThrows(IllegalStateException.class,
+                () -> central.appendEvent("first", "react", "agent", "test", Map.of())));
+        assertTrue(central.readAll().isEmpty());
+        assertEquals(null, central.file());
+        reject.set(false);
+        central.appendEvent("second", "react", "agent", "test", Map.of());
+        assertEquals(11, central.readAll().get(0).sequence());
+    }
+
+    @Test
+    void disabledLedgerCannotAuthorizeRecordedExecution() {
+        ConversationLedger disabled = ConversationLedger.disabled();
+        assertFalse(disabled.isWritable());
+        assertThrows(IllegalStateException.class, disabled::requireWritable);
+        assertDoesNotThrow(() -> disabled.appendEvent("event", "react", "agent", "test", Map.of()));
     }
 }

@@ -6,6 +6,7 @@ import com.paicli.agent.AgentRole;
 import com.paicli.eval.benchmark.SecureFiles;
 import com.paicli.eval.benchmark.ScopedRequestFingerprints.Binding;
 import com.paicli.llm.LlmClient;
+import com.paicli.prompt.TurnReminder;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -176,6 +177,11 @@ public final class TeamRequestAudit {
      */
     public synchronized void begin(String scope, List<LlmClient.Message> messages, List<LlmClient.Tool> tools)
             throws IOException {
+        begin(scope, messages, tools, null);
+    }
+
+    synchronized void begin(String scope, List<LlmClient.Message> messages, List<LlmClient.Tool> tools,
+                            TurnReminder expectedReminder) throws IOException {
         try {
             require(!failed && active == null, "Team request scope is unavailable/already active");
             require(providerAttempts.size() < MAX_REQUESTS, "Team request limit exceeded");
@@ -197,12 +203,20 @@ public final class TeamRequestAudit {
             if (activation.identity.role() != AgentRole.WORKER)
                 require(safeTools.isEmpty(), "planner/reviewer requests must not expose tools");
 
+            if (expectedReminder != null) {
+                for (var message : messages) {
+                    require(message.turnReminder() == null || expectedReminder.equals(message.turnReminder()),
+                            "Team turn reminder differs from the frozen clock");
+                }
+            }
             int index = lastUserIndex(messages);
             String inputText = messages.get(index).content();
             boolean finalizationRequest = activation.budgetFinalized && !activation.finalizationRequestSeen;
             if (finalizationRequest) {
                 require(safeTools.isEmpty(), "budget finalization must not expose tools");
             } else {
+                require(expectedReminder == null || expectedReminder.equals(messages.get(index).turnReminder()),
+                        "Team activation is missing its frozen turn reminder");
                 require(index == activation.input.userMessageIndex(),
                         "actual user input index differs from observed activation input");
                 require(TextFingerprint.of(inputText).equals(activation.input.userText()),

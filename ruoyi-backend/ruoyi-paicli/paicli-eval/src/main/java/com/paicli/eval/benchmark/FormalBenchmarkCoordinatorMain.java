@@ -27,7 +27,7 @@ public final class FormalBenchmarkCoordinatorMain {
             Options options = Options.parse(args);
             var admission = new FormalBenchmarkAdmission().admit(options.inputs());
             var ready = FormalBatchPreparation.prepare(admission,
-                    provider -> credential(PaiCliConfig.load(), provider));
+                    provider -> credential(PaiCliConfig.load(), provider), options.usageCalibration());
             out.println("Admitted: " + ready.caseCount() + " cases / " + ready.episodeCount()
                     + " episodes; batch=" + ready.batchSha256());
             if (options.checkOnly()) {
@@ -73,10 +73,10 @@ public final class FormalBenchmarkCoordinatorMain {
                 + " --frozen-root <absolute-path> --public-repository-root <absolute-path>"
                 + " --executable-suite <absolute-path> --batch-contract <absolute-path>"
                 + " --candidate-jar <absolute-path> --runner-jar <absolute-path>"
-                + " --output <absolute-private-path> --run-id <new-id> [--check]";
+                + " --output <absolute-private-path> --run-id <new-id> [--usage-calibration <private-proof.json>] [--check]";
     }
 
-    record Options(FormalBenchmarkAdmission.Inputs inputs, Path output, String runId, boolean checkOnly) {
+    record Options(FormalBenchmarkAdmission.Inputs inputs, Path output, String runId, boolean checkOnly, Path usageCalibration) {
         private static final Set<String> PATH_OPTIONS = Set.of("--frozen-root", "--public-repository-root",
                 "--executable-suite", "--batch-contract", "--candidate-jar", "--runner-jar", "--output");
 
@@ -91,7 +91,7 @@ public final class FormalBenchmarkCoordinatorMain {
                     check = true;
                     continue;
                 }
-                if (!PATH_OPTIONS.contains(name) && !"--run-id".equals(name))
+                if (!PATH_OPTIONS.contains(name) && !"--run-id".equals(name) && !"--usage-calibration".equals(name))
                     throw new IllegalArgumentException("unknown formal option");
                 if (++i == args.length || args[i] == null || args[i].isBlank() || args[i].startsWith("--"))
                     throw new IllegalArgumentException("missing formal option value");
@@ -112,9 +112,15 @@ public final class FormalBenchmarkCoordinatorMain {
             return new Options(new FormalBenchmarkAdmission.Inputs(paths.get("--frozen-root"),
                     paths.get("--public-repository-root"), paths.get("--executable-suite"),
                     paths.get("--batch-contract"), paths.get("--candidate-jar"), paths.get("--runner-jar")),
-                    paths.get("--output"), runId, check);
+                    paths.get("--output"), runId, check,
+                    values.containsKey("--usage-calibration") ? normalizedPath(values.get("--usage-calibration")) : null);
         }
 
+        private static Path normalizedPath(String value) {
+            Path path = Path.of(value);
+            if (!path.isAbsolute() || !path.equals(path.normalize())) throw new IllegalArgumentException("calibration path must be absolute and normalized");
+            return path;
+        }
         @Override public String toString() { return "FormalOptions[private artifact locations]"; }
     }
 }

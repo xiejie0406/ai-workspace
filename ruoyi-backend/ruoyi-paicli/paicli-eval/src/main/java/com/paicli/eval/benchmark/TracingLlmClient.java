@@ -65,6 +65,8 @@ public final class TracingLlmClient implements LlmClient {
     private int missingSystemPromptCalls;
     private final Set<String> systemPromptDigests = new LinkedHashSet<>();
     private String initialToolSchemaDigest;
+    private String initialSystemPromptDigest;
+    private final FormalContinuationBinding.Session continuationAudit;
     private final com.paicli.eval.benchmark.relay.PlanRequestAudit planAudit;
     private final com.paicli.eval.benchmark.relay.TeamRequestAudit teamAudit;
     private final java.util.List<ScopedRequestFingerprints.Request> scopedRequests = new java.util.ArrayList<>();
@@ -83,7 +85,16 @@ public final class TracingLlmClient implements LlmClient {
     public TracingLlmClient(LlmClient delegate, Path traceFile,
                             com.paicli.eval.benchmark.relay.PlanRequestAudit planAudit,
                             com.paicli.eval.benchmark.relay.TeamRequestAudit teamAudit) throws IOException {
-        if (planAudit != null && teamAudit != null) throw new IllegalArgumentException("conflicting mode audits");
+        this(delegate, traceFile, planAudit, teamAudit, null);
+    }
+
+    /** Only the same frozen continuation session used by the host relay may attribute compaction calls. */
+    public TracingLlmClient(LlmClient delegate, Path traceFile,
+            com.paicli.eval.benchmark.relay.PlanRequestAudit planAudit,
+            com.paicli.eval.benchmark.relay.TeamRequestAudit teamAudit,
+            FormalContinuationBinding.Session continuationAudit) throws IOException {
+        if ((planAudit != null ? 1 : 0) + (teamAudit != null ? 1 : 0) + (continuationAudit != null ? 1 : 0) > 1)
+            throw new IllegalArgumentException("conflicting mode audits");
         if (delegate == null) {
             throw new IllegalArgumentException("delegate must not be null");
         }
@@ -93,6 +104,7 @@ public final class TracingLlmClient implements LlmClient {
         this.delegate = delegate;
         this.planAudit = planAudit;
         this.teamAudit = teamAudit;
+        this.continuationAudit = continuationAudit;
         if (delegate instanceof ContextWindowCappedLlmClient capped) {
             this.requestedContextWindowCapTokens = capped.requestedContextWindowCapTokens();
             this.effectiveContextWindowCapTokens = capped.effectiveContextWindowCapTokens();
@@ -131,6 +143,7 @@ public final class TracingLlmClient implements LlmClient {
     private ChatResponse trace(List<Message> messages,
                                List<Tool> tools,
                                StreamListener listener) throws IOException {
+        if (continuationAudit != null) continuationAudit.requireActiveProviderInput(messages, tools);
         int call = calls.incrementAndGet();
         RequestFingerprint requestFingerprint = fingerprint(messages, tools);
         recordRequestEvidence(call, requestFingerprint);
@@ -281,6 +294,7 @@ public final class TracingLlmClient implements LlmClient {
         }
         if (call == 1) {
             initialToolSchemaDigest = fingerprint.toolSchemaSha256();
+            initialSystemPromptDigest = fingerprint.systemPromptSha256();
         }
     }
 
@@ -354,8 +368,8 @@ public final class TracingLlmClient implements LlmClient {
         boolean requestFingerprintComplete = calls.get() > 0
                 && requestEvidenceCalls == calls.get()
                 && missingSystemPromptCalls == 0
-                && (scoped == null ? systemPromptDigests.size() == 1
-                    : !(planAudit != null ? planAudit.failed() : teamAudit.failed())
+                && (continuationAudit != null ? continuationAudit.fingerprintEvidenceComplete(calls.get())
+                    : scoped == null ? systemPromptDigests.size() == 1 : !(planAudit != null ? planAudit.failed() : teamAudit.failed())
                         && scoped.completeFor(calls.get()))
                 && initialToolSchemaDigest != null;
         boolean contextCapSatisfied = calls.get() > 0
@@ -378,7 +392,8 @@ public final class TracingLlmClient implements LlmClient {
                 modelConsistent ? resolvedModels.iterator().next() : null,
                 modelConsistent,
                 successfulCalls > 0 && missingUsageCalls == 0,
-                requestFingerprintComplete && systemPromptDigests.size() == 1 ? systemPromptDigests.iterator().next() : null,
+                requestFingerprintComplete && continuationAudit != null ? initialSystemPromptDigest
+                    : requestFingerprintComplete && systemPromptDigests.size() == 1 ? systemPromptDigests.iterator().next() : null,
                 initialToolSchemaDigest,
                 requestFingerprintComplete,
                 requestedContextWindowCapTokens,
