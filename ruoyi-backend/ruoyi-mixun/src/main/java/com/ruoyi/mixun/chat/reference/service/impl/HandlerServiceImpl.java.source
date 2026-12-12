@@ -1,0 +1,33 @@
+package com.ruoyi.mixun.chat.service.impl;
+
+
+import com.ruoyi.mixun.chat.common.ResultModel;
+import com.ruoyi.mixun.chat.netty.handler.JsonWebSocketFrameHandler;
+import com.ruoyi.mixun.chat.service.HandlerService;
+import com.ruoyi.mixun.chat.utils.RedisUtils;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.handler.codec.http.FullHttpRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+/**
+ * Created by MySelf on 2018/11/21.
+ */
+@com.ruoyi.mixun.integration.MixunEnabled
+@Component("com.ruoyi.mixun.chat.service.impl.HandlerServiceImpl")
+public class HandlerServiceImpl extends HandlerService {
+
+
+    @Autowired
+    RedisUtils redisUtils;
+    @Autowired
+    JsonWebSocketFrameHandler textWebSocketFrameHandler;
+
+    @Override
+    public ResultModel handler(ChannelHandlerContext ctx, FullHttpRequest fullHttpRequest) {
+
+
+        return ResultModel.ok();
+    }
+
+}

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.NearbyTalkCommentMapper">
+
+    <resultMap type="NearbyTalkComment" id="NearbyTalkCommentResult">
+        <result property="id"    column="id"    />
+        <result property="talkId"    column="talk_id"    />
+        <result property="commentId"    column="comment_id"    />
+        <result property="commentContent"    column="comment_content"    />
+        <result property="uid"    column="uid"    />
+        <result property="type"    column="type"    />
+        <result property="likeNum"    column="like_num"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectNearbyTalkCommentVo">
+        select id, talk_id, comment_id, comment_content, uid, type, like_num, create_time from w_nearby_talk_comment
+    </sql>
+
+    <select id="selectNearbyTalkCommentList" parameterType="NearbyTalkComment" resultMap="NearbyTalkCommentResult">
+        <include refid="selectNearbyTalkCommentVo"/>
+        <where>
+            <if test="talkId != null "> and talk_id = #{talkId}</if>
+            <if test="commentId != null "> and comment_id = #{commentId}</if>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="type != null "> and type = #{type}</if>
+        </where>
+    </select>
+
+    <select id="selectNearbyTalkCommentById" parameterType="Long" resultMap="NearbyTalkCommentResult">
+        <include refid="selectNearbyTalkCommentVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertNearbyTalkComment" parameterType="NearbyTalkComment" useGeneratedKeys="true" keyProperty="id">
+        insert into w_nearby_talk_comment
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="talkId != null">talk_id,</if>
+            <if test="commentId != null">comment_id,</if>
+            <if test="commentContent != null">comment_content,</if>
+            <if test="uid != null">uid,</if>
+            <if test="type != null">type,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="likeNum != null">like_num,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="talkId != null">#{talkId},</if>
+            <if test="commentId != null">#{commentId},</if>
+            <if test="commentContent != null">#{commentContent},</if>
+            <if test="uid != null">#{uid},</if>
+            <if test="type != null">#{type},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="likeNum != null">#{likeNum},</if>
+         </trim>
+    </insert>
+
+    <update id="updateNearbyTalkComment" parameterType="NearbyTalkComment">
+        update w_nearby_talk_comment
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="talkId != null">talk_id = #{talkId},</if>
+            <if test="commentId != null">comment_id = #{commentId},</if>
+            <if test="commentContent != null">comment_content = #{commentContent},</if>
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="type != null">type = #{type},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="likeNum != null">like_num = #{likeNum},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteNearbyTalkCommentById" parameterType="Long">
+        delete from w_nearby_talk_comment where id = #{id}
+    </delete>
+
+    <delete id="deleteNearbyTalkCommentByIds" parameterType="String">
+        delete from w_nearby_talk_comment where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

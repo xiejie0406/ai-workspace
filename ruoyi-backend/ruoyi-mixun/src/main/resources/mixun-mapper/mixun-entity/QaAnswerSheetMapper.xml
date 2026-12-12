@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.QaAnswerSheetMapper">
+
+    <resultMap type="QaAnswerSheet" id="QaAnswerSheetResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="targetUid"    column="target_uid"    />
+        <result property="precisionRate"    column="precision_rate"    />
+        <result property="status"    column="status"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectQaAnswerSheetVo">
+        select id, uid, paper_id, target_uid, precision_rate, status, create_time from w_qa_answer_sheet
+    </sql>
+
+    <select id="selectQaAnswerSheetList" parameterType="QaAnswerSheet" resultMap="QaAnswerSheetResult">
+        <include refid="selectQaAnswerSheetVo"/>
+        <where>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="paperId != null "> and paper_id = #{paperId}</if>
+            <if test="targetUid != null "> and target_uid = #{targetUid}</if>
+            <if test="status != null "> and status = #{status}</if>
+        </where>
+    </select>
+
+    <select id="selectQaAnswerSheetById" parameterType="Long" resultMap="QaAnswerSheetResult">
+        <include refid="selectQaAnswerSheetVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertQaAnswerSheet" parameterType="QaAnswerSheet" useGeneratedKeys="true" keyProperty="id">
+        insert into w_qa_answer_sheet
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="paperId != null">paper_id,</if>
+            <if test="targetUid != null">target_uid,</if>
+            <if test="precisionRate != null">precision_rate,</if>
+            <if test="status != null">status,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="paperId != null">#{paperId},</if>
+            <if test="targetUid != null">#{targetUid},</if>
+            <if test="precisionRate != null">#{precisionRate},</if>
+            <if test="status != null">#{status},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateQaAnswerSheet" parameterType="QaAnswerSheet">
+        update w_qa_answer_sheet
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="paperId != null">paper_id = #{paperId},</if>
+            <if test="targetUid != null">target_uid = #{targetUid},</if>
+            <if test="precisionRate != null">precision_rate = #{precisionRate},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteQaAnswerSheetById" parameterType="Long">
+        delete from w_qa_answer_sheet where id = #{id}
+    </delete>
+
+    <delete id="deleteQaAnswerSheetByIds" parameterType="String">
+        delete from w_qa_answer_sheet where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

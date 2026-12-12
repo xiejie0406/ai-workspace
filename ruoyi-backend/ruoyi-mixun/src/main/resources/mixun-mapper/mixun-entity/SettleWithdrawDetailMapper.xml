@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.SettleWithdrawDetailMapper">
+
+    <resultMap type="SettleWithdrawDetail" id="SettleWithdrawDetailResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="crystalAmount"    column="crystal_amount"    />
+        <result property="rmbAmount"    column="rmb_amount"    />
+        <result property="alipayAccount"    column="alipay_account"    />
+        <result property="withdrawStatus"    column="withdraw_status"    />
+        <result property="withdrawTime"    column="withdraw_time"    />
+        <result property="incomeSourceId"    column="income_source_id"    />
+        <result property="settlementCode"    column="settlement_code"    />
+        <result property="settlementDetailId"    column="settlement_detail_id"    />
+        <result property="settlementStatus"    column="settlement_status"    />
+        <result property="settlementStatusTitle"    column="settlement_status_title"    />
+        <result property="payResultCode"    column="pay_result_code"    />
+        <result property="payResultMsg"    column="pay_result_msg"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="withdrawChannel"    column="withdraw_channel"    />
+        <result property="tradeNo"    column="trade_no"    />
+        <result property="bizFee"    column="biz_fee"    />
+        <result property="updateBy"    column="update_by"    />
+    </resultMap>
+
+    <sql id="selectSettleWithdrawDetailVo">
+        select id, uid, crystal_amount, rmb_amount, alipay_account, withdraw_status, withdraw_time, income_source_id, settlement_code, settlement_detail_id, settlement_status, settlement_status_title, pay_result_code, pay_result_msg, update_time, withdraw_channel, trade_no, biz_fee, update_by from w_settle_withdraw_detail
+    </sql>
+
+    <select id="selectSettleWithdrawDetailList" parameterType="SettleWithdrawDetail" resultMap="SettleWithdrawDetailResult">
+        <include refid="selectSettleWithdrawDetailVo"/>
+        <where>
+            <if test="id != null "> and id = #{id}</if>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="withdrawStatus != null "> and withdraw_status = #{withdrawStatus}</if>
+            <if test="params.beginWithdrawTime != null and params.beginWithdrawTime != '' and params.endWithdrawTime != null and params.endWithdrawTime != ''"> and withdraw_time between #{params.beginWithdrawTime} and #{params.endWithdrawTime}</if>
+            <if test="settlementStatus != null "> and settlement_status = #{settlementStatus}</if>
+            <if test="params.beginUpdateTime != null and params.beginUpdateTime != '' and params.endUpdateTime != null and params.endUpdateTime != ''"> and update_time between #{params.beginUpdateTime} and #{params.endUpdateTime}</if>
+            <if test="withdrawChannel != null "> and withdraw_channel = #{withdrawChannel}</if>
+        </where>
+
+    </select>
+
+    <select id="selectSettleWithdrawDetailById" parameterType="Long" resultMap="SettleWithdrawDetailResult">
+        <include refid="selectSettleWithdrawDetailVo"/>
+        where id = #{id}
+    </select>
+
+
+
+    <select id="selectSettleWithdrawDetailCount" resultType="com.ruoyi.mixun.dto.SettleWithdrawDetailDto">
+        select -1 as  id, -1 as  uid,  sum(crystal_amount) as crystal_amount,
+        sum(rmb_amount) as rmb_amount,
+        '汇总' as alipay_account,
+        -1 as withdraw_status,
+        null as withdraw_time,
+        '-' as income_source_id,
+        '-' as settlement_code, settlement_detail_id,
+        -1 as settlement_status,
+        '-' as settlement_status_title,  '-' as pay_result_code,  '-' as pay_result_msg,
+        null as update_time,
+        '0' as withdraw_channel,
+        '-' as trade_no, '-' as  biz_fee
+        from w_settle_withdraw_detail
+        <where>
+            <if test="id != null "> and id = #{id}</if>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="withdrawStatus != null "> and withdraw_status = #{withdrawStatus}</if>
+            <if test="params.beginWithdrawTime != null and params.beginWithdrawTime != '' and params.endWithdrawTime != null and params.endWithdrawTime != ''"> and withdraw_time between #{params.beginWithdrawTime} and #{params.endWithdrawTime}</if>
+            <if test="settlementStatus != null "> and settlement_status = #{settlementStatus}</if>
+            <if test="params.beginUpdateTime != null and params.beginUpdateTime != '' and params.endUpdateTime != null and params.endUpdateTime != ''"> and update_time between #{params.beginUpdateTime} and #{params.endUpdateTime}</if>
+            <if test="withdrawChannel != null "> and withdraw_channel = #{withdrawChannel}</if>
+        </where>
+    </select>
+
+    <insert id="insertSettleWithdrawDetail" parameterType="SettleWithdrawDetail" useGeneratedKeys="true" keyProperty="id">
+        insert into w_settle_withdraw_detail
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="crystalAmount != null">crystal_amount,</if>
+            <if test="rmbAmount != null">rmb_amount,</if>
+            <if test="alipayAccount != null and alipayAccount != ''">alipay_account,</if>
+            <if test="withdrawStatus != null">withdraw_status,</if>
+            <if test="withdrawTime != null">withdraw_time,</if>
+            <if test="incomeSourceId != null and incomeSourceId != ''">income_source_id,</if>
+            <if test="settlementCode != null and settlementCode != ''">settlement_code,</if>
+            <if test="settlementDetailId != null and settlementDetailId != ''">settlement_detail_id,</if>
+            <if test="settlementStatus != null">settlement_status,</if>
+            <if test="settlementStatusTitle != null and settlementStatusTitle != ''">settlement_status_title,</if>
+            <if test="payResultCode != null and payResultCode != ''">pay_result_code,</if>
+            <if test="payResultMsg != null and payResultMsg != ''">pay_result_msg,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="withdrawChannel != null">withdraw_channel,</if>
+            <if test="tradeNo != null and tradeNo != ''">trade_no,</if>
+            <if test="bizFee != null and bizFee != ''">biz_fee,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="crystalAmount != null">#{crystalAmount},</if>
+            <if test="rmbAmount != null">#{rmbAmount},</if>
+            <if test="alipayAccount != null and alipayAccount != ''">#{alipayAccount},</if>
+            <if test="withdrawStatus != null">#{withdrawStatus},</if>
+            <if test="withdrawTime != null">#{withdrawTime},</if>
+            <if test="incomeSourceId != null and incomeSourceId != ''">#{incomeSourceId},</if>
+            <if test="settlementCode != null and settlementCode != ''">#{settlementCode},</if>
+            <if test="settlementDetailId != null and settlementDetailId != ''">#{settlementDetailId},</if>
+            <if test="settlementStatus != null">#{settlementStatus},</if>
+            <if test="settlementStatusTitle != null and settlementStatusTitle != ''">#{settlementStatusTitle},</if>
+            <if test="payResultCode != null and payResultCode != ''">#{payResultCode},</if>
+            <if test="payResultMsg != null and payResultMsg != ''">#{payResultMsg},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="withdrawChannel != null">#{withdrawChannel},</if>
+            <if test="tradeNo != null and tradeNo != ''">#{tradeNo},</if>
+            <if test="bizFee != null and bizFee != ''">#{bizFee},</if>
+         </trim>
+    </insert>
+
+    <update id="updateSettleWithdrawDetail" parameterType="SettleWithdrawDetail">
+        update w_settle_withdraw_detail
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="crystalAmount != null">crystal_amount = #{crystalAmount},</if>
+            <if test="rmbAmount != null">rmb_amount = #{rmbAmount},</if>
+            <if test="alipayAccount != null and alipayAccount != ''">alipay_account = #{alipayAccount},</if>
+            <if test="withdrawStatus != null">withdraw_status = #{withdrawStatus},</if>
+            <if test="withdrawTime != null">withdraw_time = #{withdrawTime},</if>
+            <if test="incomeSourceId != null and incomeSourceId != ''">income_source_id = #{incomeSourceId},</if>
+            <if test="settlementCode != null and settlementCode != ''">settlement_code = #{settlementCode},</if>
+            <if test="settlementDetailId != null and settlementDetailId != ''">settlement_detail_id = #{settlementDetailId},</if>
+            <if test="settlementStatus != null">settlement_status = #{settlementStatus},</if>
+            <if test="settlementStatusTitle != null and settlementStatusTitle != ''">settlement_status_title = #{settlementStatusTitle},</if>
+            <if test="payResultCode != null and payResultCode != ''">pay_result_code = #{payResultCode},</if>
+            <if test="payResultMsg != null and payResultMsg != ''">pay_result_msg = #{payResultMsg},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="withdrawChannel != null">withdraw_channel = #{withdrawChannel},</if>
+            <if test="tradeNo != null and tradeNo != ''">trade_no = #{tradeNo},</if>
+            <if test="bizFee != null and bizFee != ''">biz_fee = #{bizFee},</if>
+            <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteSettleWithdrawDetailById" parameterType="Long">
+        delete from w_settle_withdraw_detail where id = #{id}
+    </delete>
+
+    <delete id="deleteSettleWithdrawDetailByIds" parameterType="String">
+        delete from w_settle_withdraw_detail where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

@@ -1,0 +1,31 @@
+const getters = {
+  quesItems: state => state.app.quesItems,
+  quesIndex: state => state.app.quesIndex,
+  delQuesIndex: state => state.app.delQuesIndex,
+  latitude: state => state.app.latitude,
+  longitude: state => state.app.longitude,
+  isAgreeAddr: state => state.app.isAgreeAddr,
+  addrLoading: state => state.app.addrLoading,
+  hideTabBar: state => state.app.hideTabBar,
+  isUpload: state => state.app.isUpload,
+  isDark: state => state.app.isDark,
+  openYouthModule: state => state.app.openYouthModule,
+  isTeenageMode: state => state.app.isTeenageMode,
+  teenageCode: state => state.app.teenageCode,
+  initialized: state => state.app.initialized,
+  circleList: state => state.app.circleList,
+  cachedChatMsgs: state => state.chatMsg.cachedChatMsgs,
+  totalPrivateMsgs: state => state.chatMsg.totalPrivateMsgs,
+  unreadMsgNums: state => state.chatMsg.unreadMsgNums,
+  circleGroupInfo: state => state.chatMsg.circleGroupInfo,
+  chatNearbyId: state => state.chatMsg.chatNearbyId,
+  chatTargetId: state => state.chatMsg.chatTargetId,
+  
+  token: state => state.user.token,
+  regflag: state => state.user.regflag,
+  avatar: state => state.user.avatar,
+  name: state => state.user.name,
+  userid: state => state.user.userid,
+  
+}
+export default getters

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.ProductRewardsMapper">
+    
+    <resultMap type="ProductRewards" id="ProductRewardsResult">
+        <result property="id"    column="id"    />
+        <result property="productId"    column="product_id"    />
+        <result property="productName"    column="product_name"    />
+        <result property="icon"    column="icon"    />
+        <result property="productPrice"    column="product_price"    />
+        <result property="status"    column="status"    />
+        <result property="discount"    column="discount"    />
+        <result property="productType"    column="product_type"    />
+        <result property="weight"    column="weight"    />
+        <result property="originalProductPrice"    column="original_product_price"    />
+        <result property="creatorId"    column="creator_id"    />
+        <result property="updaterId"    column="updater_id"    />
+        <result property="createAt"    column="create_at"    />
+        <result property="updateAt"    column="update_at"    />
+    </resultMap>
+
+    <sql id="selectProductRewardsVo">
+        select id, product_id, product_name, icon, product_price, status, discount, product_type, weight, original_product_price, creator_id, updater_id, create_at, update_at from w_product_rewards
+    </sql>
+
+    <select id="selectProductRewardsList" parameterType="ProductRewards" resultMap="ProductRewardsResult">
+        <include refid="selectProductRewardsVo"/>
+        <where>  
+            <if test="productName != null  and productName != ''"> and product_name like concat('%', #{productName}, '%')</if>
+            <if test="productPrice != null "> and product_price &lt;= #{productPrice}</if>
+            <if test="status != null "> and status = #{status}</if>
+        </where>
+    </select>
+    
+    <select id="selectProductRewardsById" parameterType="Long" resultMap="ProductRewardsResult">
+        <include refid="selectProductRewardsVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertProductRewards" parameterType="ProductRewards" useGeneratedKeys="true" keyProperty="id">
+        insert into w_product_rewards
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="productId != null">product_id,</if>
+            <if test="productName != null">product_name,</if>
+            <if test="icon != null">icon,</if>
+            <if test="productPrice != null">product_price,</if>
+            <if test="status != null">status,</if>
+            <if test="discount != null">discount,</if>
+            <if test="productType != null">product_type,</if>
+            <if test="weight != null">weight,</if>
+            <if test="originalProductPrice != null">original_product_price,</if>
+            <if test="creatorId != null">creator_id,</if>
+            <if test="updaterId != null">updater_id,</if>
+            <if test="createAt != null">create_at,</if>
+            <if test="updateAt != null">update_at,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="productId != null">#{productId},</if>
+            <if test="productName != null">#{productName},</if>
+            <if test="icon != null">#{icon},</if>
+            <if test="productPrice != null">#{productPrice},</if>
+            <if test="status != null">#{status},</if>
+            <if test="discount != null">#{discount},</if>
+            <if test="productType != null">#{productType},</if>
+            <if test="weight != null">#{weight},</if>
+            <if test="originalProductPrice != null">#{originalProductPrice},</if>
+            <if test="creatorId != null">#{creatorId},</if>
+            <if test="updaterId != null">#{updaterId},</if>
+            <if test="createAt != null">#{createAt},</if>
+            <if test="updateAt != null">#{updateAt},</if>
+         </trim>
+    </insert>
+
+    <update id="updateProductRewards" parameterType="ProductRewards">
+        update w_product_rewards
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="productId != null">product_id = #{productId},</if>
+            <if test="productName != null">product_name = #{productName},</if>
+            <if test="icon != null">icon = #{icon},</if>
+            <if test="productPrice != null">product_price = #{productPrice},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="discount != null">discount = #{discount},</if>
+            <if test="productType != null">product_type = #{productType},</if>
+            <if test="weight != null">weight = #{weight},</if>
+            <if test="originalProductPrice != null">original_product_price = #{originalProductPrice},</if>
+            <if test="creatorId != null">creator_id = #{creatorId},</if>
+            <if test="updaterId != null">updater_id = #{updaterId},</if>
+            <if test="createAt != null">create_at = #{createAt},</if>
+            <if test="updateAt != null">update_at = #{updateAt},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteProductRewardsById" parameterType="Long">
+        delete from w_product_rewards where id = #{id}
+    </delete>
+
+    <delete id="deleteProductRewardsByIds" parameterType="String">
+        delete from w_product_rewards where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

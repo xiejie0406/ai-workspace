@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.QaQuestionMapper">
+
+    <resultMap type="QaQuestion" id="QaQuestionResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="title"    column="title"    />
+        <result property="questionType"    column="question_type"    />
+        <result property="questionImg"    column="question_img"    />
+        <result property="sort"    column="sort"    />
+        <result property="status"    column="status"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="remark"    column="remark"    />
+    </resultMap>
+
+    <sql id="selectQaQuestionVo">
+        select id, uid, paper_id, title, question_type, question_img, sort, status, create_time, update_time, remark from w_qa_question
+    </sql>
+
+    <select id="selectQaQuestionList" parameterType="QaQuestion" resultMap="QaQuestionResult">
+        <include refid="selectQaQuestionVo"/>
+        <where>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="paperId != null "> and paper_id = #{paperId}</if>
+            <if test="questionType != null "> and question_type = #{questionType}</if>
+            <if test="status != null "> and status = #{status}</if>
+        </where>
+    </select>
+
+    <select id="selectQaQuestionById" parameterType="Long" resultMap="QaQuestionResult">
+        <include refid="selectQaQuestionVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertQaQuestion" parameterType="QaQuestion" useGeneratedKeys="true" keyProperty="id">
+        insert into w_qa_question
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="paperId != null">paper_id,</if>
+            <if test="title != null">title,</if>
+            <if test="questionType != null">question_type,</if>
+            <if test="questionImg != null">question_img,</if>
+            <if test="sort != null">sort,</if>
+            <if test="status != null">status,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="paperId != null">#{paperId},</if>
+            <if test="title != null">#{title},</if>
+            <if test="questionType != null">#{questionType},</if>
+            <if test="questionImg != null">#{questionImg},</if>
+            <if test="sort != null">#{sort},</if>
+            <if test="status != null">#{status},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateQaQuestion" parameterType="QaQuestion">
+        update w_qa_question
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="paperId != null">paper_id = #{paperId},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="questionType != null">question_type = #{questionType},</if>
+            <if test="questionImg != null">question_img = #{questionImg},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteQaQuestionById" parameterType="Long">
+        delete from w_qa_question where id = #{id}
+    </delete>
+
+    <delete id="deleteQaQuestionByIds" parameterType="String">
+        delete from w_qa_question where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

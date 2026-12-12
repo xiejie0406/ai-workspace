@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.NearbyTalkLikeShareMapper">
+
+    <resultMap type="NearbyTalkLikeShare" id="NearbyTalkLikeShareResult">
+        <result property="id"    column="id"    />
+        <result property="talkId"    column="talk_id"    />
+        <result property="commentId"    column="comment_id"    />
+        <result property="type"    column="type"    />
+        <result property="uid"    column="uid"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectNearbyTalkLikeShareVo">
+        select id, talk_id, comment_id, type, uid, create_time from w_nearby_talk_like_share
+    </sql>
+
+    <select id="selectNearbyTalkLikeShareList" parameterType="NearbyTalkLikeShare" resultMap="NearbyTalkLikeShareResult">
+        <include refid="selectNearbyTalkLikeShareVo"/>
+        <where>
+            <if test="talkId != null "> and talk_id = #{talkId}</if>
+            <if test="commentId != null "> and comment_id = #{commentId}</if>
+            <if test="type != null "> and type = #{type}</if>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="params.beginCreateTime != null and params.beginCreateTime != '' and params.endCreateTime != null and params.endCreateTime != ''"> and create_time between #{params.beginCreateTime} and #{params.endCreateTime}</if>
+        </where>
+    </select>
+
+    <select id="selectNearbyTalkLikeShareById" parameterType="Long" resultMap="NearbyTalkLikeShareResult">
+        <include refid="selectNearbyTalkLikeShareVo"/>
+        where id = #{id}
+    </select>
+
+    <select id="searchName" resultType="com.ruoyi.mixun.dto.NearbyTalkLikeShareReply">
+        SELECT l.*, u.nickname, u.icon
+        FROM w_nearby_talk_like_share l
+                 LEFT JOIN w_user_info u ON l.uid = u.uid
+        WHERE l.talk_id = #{talkId}
+          AND u.nickname LIKE CONCAT('%', #{name}, '%')
+    </select>
+
+    <insert id="insertNearbyTalkLikeShare" parameterType="NearbyTalkLikeShare" useGeneratedKeys="true" keyProperty="id">
+        insert into w_nearby_talk_like_share
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="talkId != null">talk_id,</if>
+            <if test="commentId != null">comment_id,</if>
+            <if test="type != null">type,</if>
+            <if test="uid != null">uid,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="talkId != null">#{talkId},</if>
+            <if test="commentId != null">#{commentId},</if>
+            <if test="type != null">#{type},</if>
+            <if test="uid != null">#{uid},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateNearbyTalkLikeShare" parameterType="NearbyTalkLikeShare">
+        update w_nearby_talk_like_share
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="talkId != null">talk_id = #{talkId},</if>
+            <if test="commentId != null">comment_id = #{commentId},</if>
+            <if test="type != null">type = #{type},</if>
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteNearbyTalkLikeShareById" parameterType="Long">
+        delete from w_nearby_talk_like_share where id = #{id}
+    </delete>
+
+    <delete id="deleteNearbyTalkLikeShareByIds" parameterType="String">
+        delete from w_nearby_talk_like_share where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

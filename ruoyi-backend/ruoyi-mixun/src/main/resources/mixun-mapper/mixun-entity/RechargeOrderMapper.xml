@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.RechargeOrderMapper">
+
+    <resultMap type="RechargeOrder" id="RechargeOrderResult">
+        <result property="id"    column="id"    />
+        <result property="rechargeId"    column="recharge_id"    />
+        <result property="uid"    column="uid"    />
+        <result property="productId"    column="product_id"    />
+        <result property="productName"    column="product_name"    />
+        <result property="productPlatType"    column="product_plat_type"    />
+        <result property="productPrice"    column="product_price"    />
+        <result property="productType"    column="product_type"    />
+        <result property="coinAmount"    column="coin_amount"    />
+        <result property="cashbackCoinAmount"    column="cashback_coin_amount"    />
+        <result property="vipDays"    column="vip_days"    />
+        <result property="rechargeAmount"    column="recharge_amount"    />
+        <result property="rechargeChannel"    column="recharge_channel"    />
+        <result property="rechargeIp"    column="recharge_ip"    />
+        <result property="rechargeStatus"    column="recharge_status"    />
+        <result property="channelOrderNo"    column="channel_order_no"    />
+        <result property="createAt"    column="create_at"    />
+        <result property="payTime"    column="pay_time"    />
+        <result property="notifyTime"    column="notify_time"    />
+        <result property="linkId"    column="link_id"    />
+        <result property="paySource"    column="pay_source"    />
+        <result property="platType"    column="plat_type"    />
+        <result property="mchId"    column="mch_id"    />
+        <result property="miniAppId"    column="mini_app_id"    />
+        <result property="movieId"    column="movie_id"    />
+        <result property="startSource"    column="start_source"    />
+        <result property="deviceType"    column="device_type"    />
+        <result property="deptId"    column="dept_id"    />
+    </resultMap>
+
+    <sql id="selectRechargeOrderVo">
+        select id, recharge_id, uid, product_id, product_name, product_plat_type, product_price, product_type, coin_amount, cashback_coin_amount, vip_days, recharge_amount, recharge_channel, recharge_ip, recharge_status, channel_order_no, create_at, pay_time, notify_time, link_id, pay_source, plat_type, mch_id, mini_app_id, movie_id, start_source, device_type, dept_id from w_recharge_order
+    </sql>
+
+    <select id="selectRechargeOrderList" parameterType="RechargeOrder" resultMap="RechargeOrderResult">
+        <include refid="selectRechargeOrderVo"/>
+        <where>
+            <if test="rechargeId != null  and rechargeId != ''"> and recharge_id = #{rechargeId}</if>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="productId != null  and productId != ''"> and product_id = #{productId}</if>
+            <if test="productPlatType != null "> and product_plat_type = #{productPlatType}</if>
+            <if test="productType != null "> and product_type = #{productType}</if>
+            <if test="rechargeChannel != null "> and recharge_channel = #{rechargeChannel}</if>
+            <if test="rechargeStatus != null "> and recharge_status = #{rechargeStatus}</if>
+            <if test="params.beginPayTime != null and params.beginPayTime != '' and params.endPayTime != null and params.endPayTime != ''"> and pay_time between #{params.beginPayTime} and #{params.endPayTime}</if>
+            <if test="paySource != null  and paySource != ''"> and pay_source = #{paySource}</if>
+            <if test="platType != null "> and plat_type = #{platType}</if>
+            <if test="startSource != null  and startSource != ''"> and start_source = #{startSource}</if>
+            <if test="deviceType != null "> and device_type = #{deviceType}</if>
+        </where>
+    </select>
+
+    <select id="selectRechargeOrderById" parameterType="Integer" resultMap="RechargeOrderResult">
+        <include refid="selectRechargeOrderVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertRechargeOrder" parameterType="RechargeOrder" useGeneratedKeys="true" keyProperty="id">
+        insert into w_recharge_order
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="rechargeId != null and rechargeId != ''">recharge_id,</if>
+            <if test="uid != null">uid,</if>
+            <if test="productId != null and productId != ''">product_id,</if>
+            <if test="productName != null and productName != ''">product_name,</if>
+            <if test="productPlatType != null">product_plat_type,</if>
+            <if test="productPrice != null">product_price,</if>
+            <if test="productType != null">product_type,</if>
+            <if test="coinAmount != null">coin_amount,</if>
+            <if test="cashbackCoinAmount != null">cashback_coin_amount,</if>
+            <if test="vipDays != null">vip_days,</if>
+            <if test="rechargeAmount != null">recharge_amount,</if>
+            <if test="rechargeChannel != null">recharge_channel,</if>
+            <if test="rechargeIp != null and rechargeIp != ''">recharge_ip,</if>
+            <if test="rechargeStatus != null">recharge_status,</if>
+            <if test="channelOrderNo != null">channel_order_no,</if>
+            <if test="createAt != null">create_at,</if>
+            <if test="payTime != null">pay_time,</if>
+            <if test="notifyTime != null">notify_time,</if>
+            <if test="linkId != null">link_id,</if>
+            <if test="paySource != null">pay_source,</if>
+            <if test="platType != null">plat_type,</if>
+            <if test="mchId != null">mch_id,</if>
+            <if test="miniAppId != null">mini_app_id,</if>
+            <if test="movieId != null">movie_id,</if>
+            <if test="startSource != null">start_source,</if>
+            <if test="deviceType != null">device_type,</if>
+            <if test="deptId != null">dept_id,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="rechargeId != null and rechargeId != ''">#{rechargeId},</if>
+            <if test="uid != null">#{uid},</if>
+            <if test="productId != null and productId != ''">#{productId},</if>
+            <if test="productName != null and productName != ''">#{productName},</if>
+            <if test="productPlatType != null">#{productPlatType},</if>
+            <if test="productPrice != null">#{productPrice},</if>
+            <if test="productType != null">#{productType},</if>
+            <if test="coinAmount != null">#{coinAmount},</if>
+            <if test="cashbackCoinAmount != null">#{cashbackCoinAmount},</if>
+            <if test="vipDays != null">#{vipDays},</if>
+            <if test="rechargeAmount != null">#{rechargeAmount},</if>
+            <if test="rechargeChannel != null">#{rechargeChannel},</if>
+            <if test="rechargeIp != null and rechargeIp != ''">#{rechargeIp},</if>
+            <if test="rechargeStatus != null">#{rechargeStatus},</if>
+            <if test="channelOrderNo != null">#{channelOrderNo},</if>
+            <if test="createAt != null">#{createAt},</if>
+            <if test="payTime != null">#{payTime},</if>
+            <if test="notifyTime != null">#{notifyTime},</if>
+            <if test="linkId != null">#{linkId},</if>
+            <if test="paySource != null">#{paySource},</if>
+            <if test="platType != null">#{platType},</if>
+            <if test="mchId != null">#{mchId},</if>
+            <if test="miniAppId != null">#{miniAppId},</if>
+            <if test="movieId != null">#{movieId},</if>
+            <if test="startSource != null">#{startSource},</if>
+            <if test="deviceType != null">#{deviceType},</if>
+            <if test="deptId != null">#{deptId},</if>
+        </trim>
+    </insert>
+
+    <update id="updateRechargeOrder" parameterType="RechargeOrder">
+        update w_recharge_order
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="rechargeId != null and rechargeId != ''">recharge_id = #{rechargeId},</if>
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="productId != null and productId != ''">product_id = #{productId},</if>
+            <if test="productName != null and productName != ''">product_name = #{productName},</if>
+            <if test="productPlatType != null">product_plat_type = #{productPlatType},</if>
+            <if test="productPrice != null">product_price = #{productPrice},</if>
+            <if test="productType != null">product_type = #{productType},</if>
+            <if test="coinAmount != null">coin_amount = #{coinAmount},</if>
+            <if test="cashbackCoinAmount != null">cashback_coin_amount = #{cashbackCoinAmount},</if>
+            <if test="vipDays != null">vip_days = #{vipDays},</if>
+            <if test="rechargeAmount != null">recharge_amount = #{rechargeAmount},</if>
+            <if test="rechargeChannel != null">recharge_channel = #{rechargeChannel},</if>
+            <if test="rechargeIp != null and rechargeIp != ''">recharge_ip = #{rechargeIp},</if>
+            <if test="rechargeStatus != null">recharge_status = #{rechargeStatus},</if>
+            <if test="channelOrderNo != null">channel_order_no = #{channelOrderNo},</if>
+            <if test="createAt != null">create_at = #{createAt},</if>
+            <if test="payTime != null">pay_time = #{payTime},</if>
+            <if test="notifyTime != null">notify_time = #{notifyTime},</if>
+            <if test="linkId != null">link_id = #{linkId},</if>
+            <if test="paySource != null">pay_source = #{paySource},</if>
+            <if test="platType != null">plat_type = #{platType},</if>
+            <if test="mchId != null">mch_id = #{mchId},</if>
+            <if test="miniAppId != null">mini_app_id = #{miniAppId},</if>
+            <if test="movieId != null">movie_id = #{movieId},</if>
+            <if test="startSource != null">start_source = #{startSource},</if>
+            <if test="deviceType != null">device_type = #{deviceType},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteRechargeOrderById" parameterType="Integer">
+        delete from w_recharge_order where id = #{id}
+    </delete>
+
+    <delete id="deleteRechargeOrderByIds" parameterType="String">
+        delete from w_recharge_order where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

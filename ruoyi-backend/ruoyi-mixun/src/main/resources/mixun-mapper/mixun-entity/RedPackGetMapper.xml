@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.RedPackGetMapper">
+
+    <resultMap type="RedPackGet" id="RedPackGetResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="redPackUrl"    column="red_pack_url"    />
+        <result property="status"    column="status"    />
+        <result property="getTime"    column="get_time"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectRedPackGetVo">
+        select id, uid, red_pack_url, status, get_time, create_time from w_red_pack_get
+    </sql>
+
+    <select id="selectRedPackGetList" parameterType="RedPackGet" resultMap="RedPackGetResult">
+        <include refid="selectRedPackGetVo"/>
+        <where>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="status != null  and status != ''"> and status = #{status}</if>
+            <if test="params.beginGetTime != null and params.beginGetTime != '' and params.endGetTime != null and params.endGetTime != ''"> and get_time between #{params.beginGetTime} and #{params.endGetTime}</if>
+            <if test="createTime != null "> and create_time = #{createTime}</if>
+        </where>
+    </select>
+
+    <select id="selectRedPackGetById" parameterType="Long" resultMap="RedPackGetResult">
+        <include refid="selectRedPackGetVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="batchInsert">
+        insert into w_red_pack_get (red_pack_url)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.redPackUrl})
+        </foreach>
+    </insert>
+
+
+    <insert id="insertRedPackGet" parameterType="RedPackGet" useGeneratedKeys="true" keyProperty="id">
+        insert into w_red_pack_get
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="redPackUrl != null">red_pack_url,</if>
+            <if test="status != null">status,</if>
+            <if test="getTime != null">get_time,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="redPackUrl != null">#{redPackUrl},</if>
+            <if test="status != null">#{status},</if>
+            <if test="getTime != null">#{getTime},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateRedPackGet" parameterType="RedPackGet">
+        update w_red_pack_get
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="redPackUrl != null">red_pack_url = #{redPackUrl},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="getTime != null">get_time = #{getTime},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteRedPackGetById" parameterType="Long">
+        delete from w_red_pack_get where id = #{id}
+    </delete>
+
+    <delete id="deleteRedPackGetByIds" parameterType="String">
+        delete from w_red_pack_get where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

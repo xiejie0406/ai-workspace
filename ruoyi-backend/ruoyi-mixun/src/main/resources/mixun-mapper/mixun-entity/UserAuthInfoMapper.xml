@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserAuthInfoMapper">
+
+    <resultMap type="UserAuthInfo" id="UserAuthInfoResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="realName"    column="real_name"    />
+        <result property="idCardNo"    column="id_card_no"    />
+        <result property="idCardFrontImg"    column="id_card_front_img"    />
+        <result property="idCardBackImg"    column="id_card_back_img"    />
+        <result property="idCardAuditStatus"    column="id_card_audit_status"    />
+        <result property="videoUrl"    column="video_url"    />
+        <result property="videoAuditStatus"    column="video_audit_status"    />
+        <result property="pictureUrl"    column="picture_url"    />
+        <result property="pictureAuditStatus"    column="picture_audit_status"    />
+<!--        <result property="verifyTime"    column="verify_time"    />-->
+<!--        <result property="opUid"    column="op_uid"    />-->
+        <result property="realNameAuthType"    column="real_name_auth_type"    />
+    </resultMap>
+
+    <sql id="selectUserAuthInfoVo">
+        select id, uid, real_name, id_card_no, id_card_front_img, id_card_back_img, id_card_audit_status, video_url, video_audit_status, picture_url, picture_audit_status, real_name_auth_type from w_user_auth_info
+    </sql>
+
+    <select id="selectUserAuthInfoList" parameterType="UserAuthInfo" resultMap="UserAuthInfoResult">
+        <include refid="selectUserAuthInfoVo"/>
+        <where>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="realName != null  and realName != ''"> and real_name like concat('%', #{realName}, '%')</if>
+            <if test="idCardNo != null  and idCardNo != ''"> and id_card_no = #{idCardNo}</if>
+            <if test="idCardAuditStatus != null "> and id_card_audit_status = #{idCardAuditStatus}</if>
+            <if test="videoAuditStatus != null "> and video_audit_status = #{videoAuditStatus}</if>
+            <if test="pictureAuditStatus != null "> and picture_audit_status = #{pictureAuditStatus}</if>
+            <if test="realNameAuthType != null "> and real_name_auth_type = #{realNameAuthType}</if>
+        </where>
+    </select>
+
+    <select id="selectUserAuthInfoById" parameterType="Long" resultMap="UserAuthInfoResult">
+        <include refid="selectUserAuthInfoVo"/>
+        where id = #{id}
+    </select>
+
+
+
+
+
+    <insert id="insertUserAuthInfo" parameterType="UserAuthInfo" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_auth_info
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="realName != null">real_name,</if>
+            <if test="idCardNo != null">id_card_no,</if>
+            <if test="idCardFrontImg != null">id_card_front_img,</if>
+            <if test="idCardBackImg != null">id_card_back_img,</if>
+            <if test="idCardAuditStatus != null">id_card_audit_status,</if>
+            <if test="videoUrl != null">video_url,</if>
+            <if test="videoAuditStatus != null">video_audit_status,</if>
+            <if test="pictureUrl != null">picture_url,</if>
+            <if test="pictureAuditStatus != null">picture_audit_status,</if>
+            <if test="realNameAuthType != null">real_name_auth_type,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="realName != null">#{realName},</if>
+            <if test="idCardNo != null">#{idCardNo},</if>
+            <if test="idCardFrontImg != null">#{idCardFrontImg},</if>
+            <if test="idCardBackImg != null">#{idCardBackImg},</if>
+            <if test="idCardAuditStatus != null">#{idCardAuditStatus},</if>
+            <if test="videoUrl != null">#{videoUrl},</if>
+            <if test="videoAuditStatus != null">#{videoAuditStatus},</if>
+            <if test="pictureUrl != null">#{pictureUrl},</if>
+            <if test="pictureAuditStatus != null">#{pictureAuditStatus},</if>
+            <if test="realNameAuthType != null">#{realNameAuthType},</if>
+         </trim>
+    </insert>
+
+    <update id="updateUserAuthInfo" parameterType="UserAuthInfo">
+        update w_user_auth_info
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="realName != null">real_name = #{realName},</if>
+            <if test="idCardNo != null">id_card_no = #{idCardNo},</if>
+            <if test="idCardFrontImg != null">id_card_front_img = #{idCardFrontImg},</if>
+            <if test="idCardBackImg != null">id_card_back_img = #{idCardBackImg},</if>
+            <if test="idCardAuditStatus != null">id_card_audit_status = #{idCardAuditStatus},</if>
+            <if test="videoUrl != null">video_url = #{videoUrl},</if>
+            <if test="videoAuditStatus != null">video_audit_status = #{videoAuditStatus},</if>
+            <if test="pictureUrl != null">picture_url = #{pictureUrl},</if>
+            <if test="pictureAuditStatus != null">picture_audit_status = #{pictureAuditStatus},</if>
+            <if test="realNameAuthType != null">real_name_auth_type = #{realNameAuthType},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteUserAuthInfoById" parameterType="Long">
+        delete from w_user_auth_info where id = #{id}
+    </delete>
+
+    <delete id="deleteUserAuthInfoByIds" parameterType="String">
+        delete from w_user_auth_info where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

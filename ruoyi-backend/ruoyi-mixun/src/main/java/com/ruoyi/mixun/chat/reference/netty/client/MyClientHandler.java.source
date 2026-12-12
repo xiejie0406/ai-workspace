@@ -1,0 +1,52 @@
+package com.ruoyi.mixun.chat.netty.client;
+
+import com.ruoyi.mixun.chat.netty.heartbeat.NettyChannelMap;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.channel.socket.SocketChannel;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+public class MyClientHandler extends SimpleChannelInboundHandler<String> {
+
+    @Override
+    protected void channelRead0(ChannelHandlerContext ctx, String msg) throws Exception {
+        System.out.println(ctx.channel().remoteAddress());
+        System.out.println("client output:" + msg);
+        ctx.channel().writeAndFlush("from client；" + System.currentTimeMillis());
+
+    }
+
+    @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
+        Channel channel = ctx.channel();
+        log.info("MyClientHandler.exceptionCaught 异常处理，关闭通道 {}", channel.id());
+        super.exceptionCaught(ctx, cause);
+        log.info("ConnectServerHandler.exceptionCaught 当前连接数 {}", NettyChannelMap.getMap().size());
+        cause.printStackTrace();
+        ctx.channel().close();
+        NettyChannelMap.remove((SocketChannel) channel);
+    }
+
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) throws Exception {
+        super.channelActive(ctx);
+    }
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+        System.out.println("客户端断开连接！");
+        super.channelInactive(ctx);
+    }
+
+    @Override
+    public void channelRegistered(ChannelHandlerContext ctx) throws Exception {
+        super.channelRegistered(ctx);
+    }
+
+    @Override
+    public void channelUnregistered(ChannelHandlerContext ctx) throws Exception {
+        super.channelUnregistered(ctx);
+    }
+}

@@ -1,0 +1,158 @@
+package com.ruoyi.mixun.api;
+
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.ruoyi.mixun.common.BaseApi;
+import com.ruoyi.mixun.common.CommonParam;
+import com.ruoyi.mixun.common.Result;
+import com.ruoyi.mixun.dto.business.AdListReply;
+import com.ruoyi.mixun.service.business.IAdService;
+import com.ruoyi.mixun.service.business.IUserService;
+import com.ruoyi.mixun.service.kafka.ChannelKafkaSendFacadeService;
+import com.ruoyi.mixun.util.HttpKit;
+import com.ruoyi.mixun.vo.business.AdClickParam;
+import com.ruoyi.mixun.vo.business.AdConnectParam;
+import com.ruoyi.mixun.vo.business.AdFeedbackParam;
+import com.ruoyi.mixun.vo.business.AdListParam;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.validation.Valid;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+@Slf4j
+@Api(tags = "广告相关接口")
+@com.ruoyi.mixun.integration.MixunEnabled
+@RestController("com.ruoyi.mixun.api.AdApi")
+@RequestMapping("/mixun/api/ad")
+public class AdApi extends BaseApi {
+    @org.springframework.beans.factory.annotation.Value("${mixun.integrations.ad-enabled:false}")
+    private boolean adEnabled;
+    @org.springframework.beans.factory.annotation.Value("${mixun.integrations.ad-base-url:}")
+    private String adBaseUrl;
+
+
+
+    @Autowired
+    private IUserService userService;
+    @Autowired
+    private ChannelKafkaSendFacadeService channelKafkaSendFacadeService;
+    @Autowired
+    private IAdService adService;
+
+    @ApiOperation("广告列表")
+    @PostMapping("/adList")
+    public Result<List<AdListReply>> adList(@RequestHeader Map<String, String> headers,
+                                            @RequestBody @Valid AdListParam param) throws Exception {
+        if (!adEnabled || org.apache.commons.lang3.StringUtils.isBlank(adBaseUrl)) return Result.failure("第三方广告服务暂未启用或未配置");
+        log.info("AdApi.adList param={}", param);
+        CommonParam commonParam = getCommonParam(headers);
+        Long uidBy = userService.getUidByToken(getToken(headers));
+
+        String url = adBaseUrl.replaceAll("/+$", "") + "/api/v1/matching_ad";
+        Map<String, Object> map = new HashMap<>();
+        map.put("uid", uidBy);
+        map.put("app_id", commonParam.getMiniAppId());
+//        map.put("app_id", 1);
+        map.put("ad_location", param.getAdLocation());
+//        发送请求
+        String result = HttpKit.post(url, JSONObject.toJSONString(map));
+        log.info("广告url:{} map:{} result:{}", url, map, result);
+        JSONObject jsonObject = JSONObject.parseObject(result);
+        Integer code = jsonObject.getInteger("code");
+        String msg = jsonObject.getString("msg");
+//        判断状态码
+        if (code != 0) {
+            return Result.failure(msg);
+        }
+        JSONArray data = jsonObject.getJSONArray("data");
+        List<AdListReply> list = new ArrayList<>();
+        for (Object obj : data) {
+            AdListReply adListReply = new AdListReply();
+//            log.info("obj.toString={}", obj.toString());
+//            log.info("toJSONString={}", JSONObject.toJSONString(obj));
+            JSONObject jsonObject1 = JSONObject.parseObject(obj.toString(), JSONObject.class);
+            adListReply.setAdId(jsonObject1.getString("ad_id"));
+            adListReply.setAdType(jsonObject1.getInteger("ad_type"));
+            adListReply.setAdTarget(jsonObject1.getString("ad_target"));
+            adListReply.setAdName(jsonObject1.getString("ad_name"));
+            adListReply.setAdTitle(jsonObject1.getString("ad_title"));
+            adListReply.setAdText(jsonObject1.getString("ad_text"));
+            adListReply.setImgUrl(jsonObject1.getString("img_url"));
+            adListReply.setVideoUrl(jsonObject1.getString("video_url"));
+            adListReply.setAdPageUrl(jsonObject1.getString("ad_page_url"));
+            adListReply.setAdSuperUrl(jsonObject1.getString("ad_super_url"));
+            adListReply.setAppDownloadUrl(jsonObject1.getString("app_download_url"));
+            adListReply.setAdLogoUrl(jsonObject1.getString("ad_logo_url"));
+            adListReply.setInterval(jsonObject1.getInteger("interval"));
+//            AdListReply adListReply = JSONObject.parseObject(JSONObject.toJSONString(obj), AdListReply.class);
+            list.add(adListReply);
+        }
+        return Result.success(list);
+    }
+
+
+
+    @ApiOperation("广告反馈")
+    @PostMapping("/adFeedback")
+    public Result<Void> adFeedback(@RequestHeader Map<String, String> headers,
+                                            @RequestBody @Valid AdFeedbackParam param) throws Exception {
+        log.info("AdApi.adFeedback param={}", param);
+        CommonParam commonParam = getCommonParam(headers);
+        Long uidBy = userService.getUidByToken(getToken(headers));
+
+        channelKafkaSendFacadeService.sendKafkaAdFeedback(param, uidBy);
+        return Result.success();
+    }
+
+
+    @ApiOperation("广告点击")
+    @PostMapping("/adClick")
+    public Result<Void> adClick(@RequestHeader Map<String, String> headers,
+                                   @RequestBody @Valid AdClickParam param) throws Exception {
+        log.info("AdApi.adClick param={}", param);
+        CommonParam commonParam = getCommonParam(headers);
+        Long uidBy = userService.getUidByToken(getToken(headers));
+
+        channelKafkaSendFacadeService.sendKafkaAdClick(param, uidBy, commonParam);
+        return Result.success();
+    }
+
+
+    ///todo
+    @ApiOperation("用户联系广告")
+    @PostMapping("/adConnect")
+    public Result<Void> adConnect(@RequestHeader Map<String, String> headers,
+                                  @RequestBody @Valid AdConnectParam param) throws Exception{
+        if (!adEnabled || org.apache.commons.lang3.StringUtils.isBlank(adBaseUrl)) return Result.failure("第三方广告服务暂未启用或未配置");
+        log.info("AdApi.adConnect param={}",param);
+        CommonParam commonParam = getCommonParam(headers);
+        Long uidBy = userService.getUidByToken(getToken(headers));
+
+        Date date = new Date();
+        SimpleDateFormat dateFormat= new SimpleDateFormat("yyyy-MM-dd :hh:mm:ss");
+        String createTime = dateFormat.format(date);
+        String url = adBaseUrl.replaceAll("/+$", "") + "/api/v1/ad_user";
+        Map<String,Object> map = new HashMap<>();
+        map.put("uid",uidBy);
+        map.put("ad_id",param.getAdId());
+        map.put("name",param.getName());
+        map.put("phone",param.getPhone());
+        map.put("create_time",createTime);
+        String result = HttpKit.post(url,JSONObject.toJSONString(map));
+        log.info("url:{} map:{} result:{}", url, map, result);
+        JSONObject jsonObject = JSONObject.parseObject(result);
+        Integer code = jsonObject.getInteger("code");
+        String msg = jsonObject.getString("msg");
+        if (code != 0){
+            return Result.failure(msg);
+        }
+        return Result.success();
+
+    }
+
+}

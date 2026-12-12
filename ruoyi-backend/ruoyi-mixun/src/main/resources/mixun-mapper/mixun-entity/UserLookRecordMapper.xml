@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserLookRecordMapper">
+
+    <resultMap type="UserLookRecord" id="UserLookRecordResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="targetUid"    column="target_uid"    />
+        <result property="lookTime"    column="look_time"    />
+    </resultMap>
+
+    <sql id="selectUserLookRecordVo">
+        select id, uid, target_uid, look_time from w_user_look_record
+    </sql>
+
+    <select id="selectUserLookRecordList" parameterType="UserLookRecord" resultMap="UserLookRecordResult">
+        <include refid="selectUserLookRecordVo"/>
+        <where>
+            <if test="uid != null"> and uid = #{uid}</if>
+            <if test="targetUid != null"> and target_uid = #{targetUid}</if>
+            <if test="lookTime != null "> and look_time = #{lookTime}</if>
+        </where>
+        order by id desc
+    </select>
+
+    <select id="selectUserLookRecordById" parameterType="Long" resultMap="UserLookRecordResult">
+        <include refid="selectUserLookRecordVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertUserLookRecord" parameterType="UserLookRecord" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_look_record
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="targetUid != null">target_uid,</if>
+            <if test="lookTime != null">look_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="targetUid != null">#{targetUid},</if>
+            <if test="lookTime != null">#{lookTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updateUserLookRecord" parameterType="UserLookRecord">
+        update w_user_look_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="targetUid != null">target_uid = #{targetUid},</if>
+            <if test="lookTime != null">look_time = #{lookTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <!--修改我们的状态-->
+    <update id="updatebuystatus" parameterType="map">
+        update w_user_look_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="status != null">status = #{status},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <!--查询被查看的次数,但是我们传递进来的就是一个openid-->
+    <select id="BuyNumber" resultType="int">
+        SELECT count(*) as buy_number from w_user_look_record WHERE target_uid=#{targetUid}
+    </select>
+
+    <!--查询我们的openid-->
+    <select id="selectOpenid" resultType="map">
+        SELECT target_uid as uid from w_user_look_record WHERE uid=#{uid} and status=1
+        ORDER BY look_time desc
+    </select>
+
+    <!--查询是否被绑定过了-->
+    <select id="selectbind" resultType="map">
+        SELECT * from w_user_look_record WHERE uid=#{uid} and target_uid=#{targetUid}
+    </select>
+
+    <!--查询自己已经购买的人-->
+    <select id="selectUserbybuy" resultType="java.util.Map">
+        select target_uid from w_user_look_record where uid=#{uid}
+    </select>
+
+
+    <!--查询一个月的相差时间-->
+    <select id="selectbuy" resultType="java.util.Map">
+        select * from w_user_look_record where  now()>DATE_ADD(look_time,INTERVAL 30 DAY)
+    </select>
+
+    <!--添加我们的这种绑定的关系-->
+    <insert id="insertbind" parameterType="map">
+        insert into w_user_look_record values (#{id},#{uid},#{targetUid},#{phone},#{otherPhone},now(),1)
+    </insert>
+
+
+    <delete id="deleteUserLookRecordById" parameterType="Long">
+        delete from w_user_look_record where id = #{id}
+    </delete>
+
+    <delete id="deleteUserLookRecordByIds" parameterType="String">
+        delete from w_user_look_record where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

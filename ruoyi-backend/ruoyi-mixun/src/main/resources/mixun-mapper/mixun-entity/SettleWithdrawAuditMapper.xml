@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.SettleWithdrawAuditMapper">
+    
+    <resultMap type="SettleWithdrawAudit" id="SettleWithdrawAuditResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="crystalAmount"    column="crystal_amount"    />
+        <result property="rmbAmount"    column="rmb_amount"    />
+        <result property="alipayAccount"    column="alipay_account"    />
+        <result property="withdrawStatus"    column="withdraw_status"    />
+        <result property="withdrawTime"    column="withdraw_time"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="withdrawChannel"    column="withdraw_channel"    />
+        <result property="tradeNo"    column="trade_no"    />
+        <result property="updateBy"    column="update_by"    />
+    </resultMap>
+
+    <sql id="selectSettleWithdrawAuditVo">
+        select id, uid, crystal_amount, rmb_amount, alipay_account, withdraw_status, withdraw_time, update_time, withdraw_channel, trade_no, update_by from w_settle_withdraw_audit
+    </sql>
+
+    <select id="selectSettleWithdrawAuditList" parameterType="SettleWithdrawAudit" resultMap="SettleWithdrawAuditResult">
+        <include refid="selectSettleWithdrawAuditVo"/>
+        <where>  
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="alipayAccount != null  and alipayAccount != ''"> and alipay_account = #{alipayAccount}</if>
+            <if test="withdrawStatus != null "> and withdraw_status = #{withdrawStatus}</if>
+            <if test="withdrawTime != null "> and  DATE(withdraw_time) = DATE(#{withdrawTime})</if>
+            <if test="rmbAmount != null "> and rmb_amount >= #{rmbAmount}</if>
+        </where>
+        order by update_time desc
+    </select>
+    
+    <select id="selectSettleWithdrawAuditById" parameterType="Long" resultMap="SettleWithdrawAuditResult">
+        <include refid="selectSettleWithdrawAuditVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertSettleWithdrawAudit" parameterType="SettleWithdrawAudit" useGeneratedKeys="true" keyProperty="id">
+        insert into w_settle_withdraw_audit
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="crystalAmount != null">crystal_amount,</if>
+            <if test="rmbAmount != null">rmb_amount,</if>
+            <if test="alipayAccount != null and alipayAccount != ''">alipay_account,</if>
+            <if test="withdrawStatus != null">withdraw_status,</if>
+            <if test="withdrawTime != null">withdraw_time,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="withdrawChannel != null">withdraw_channel,</if>
+            <if test="tradeNo != null">trade_no,</if>
+            <if test="updateBy != null">update_by,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="crystalAmount != null">#{crystalAmount},</if>
+            <if test="rmbAmount != null">#{rmbAmount},</if>
+            <if test="alipayAccount != null and alipayAccount != ''">#{alipayAccount},</if>
+            <if test="withdrawStatus != null">#{withdrawStatus},</if>
+            <if test="withdrawTime != null">#{withdrawTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="withdrawChannel != null">#{withdrawChannel},</if>
+            <if test="tradeNo != null">#{tradeNo},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+         </trim>
+    </insert>
+
+    <update id="updateSettleWithdrawAudit" parameterType="SettleWithdrawAudit">
+        update w_settle_withdraw_audit
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="crystalAmount != null">crystal_amount = #{crystalAmount},</if>
+            <if test="rmbAmount != null">rmb_amount = #{rmbAmount},</if>
+            <if test="alipayAccount != null and alipayAccount != ''">alipay_account = #{alipayAccount},</if>
+            <if test="withdrawStatus != null">withdraw_status = #{withdrawStatus},</if>
+            <if test="withdrawTime != null">withdraw_time = #{withdrawTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="withdrawChannel != null">withdraw_channel = #{withdrawChannel},</if>
+            <if test="tradeNo != null">trade_no = #{tradeNo},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteSettleWithdrawAuditById" parameterType="Long">
+        delete from w_settle_withdraw_audit where id = #{id}
+    </delete>
+
+    <delete id="deleteSettleWithdrawAuditByIds" parameterType="String">
+        delete from w_settle_withdraw_audit where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

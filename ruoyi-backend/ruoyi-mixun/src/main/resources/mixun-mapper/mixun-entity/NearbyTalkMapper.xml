@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.NearbyTalkMapper">
+
+    <resultMap type="NearbyTalk" id="NearbyTalkResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="content"    column="content"    />
+        <result property="img"    column="img"    />
+        <result property="address"    column="address"    />
+        <result property="longitude"    column="longitude"    />
+        <result property="latitude"    column="latitude"    />
+        <result property="pv"    column="pv"    />
+        <result property="likeNum"    column="like_num"    />
+        <result property="commentNum"    column="comment_num"    />
+        <result property="shareNum"    column="share_num"    />
+        <result property="unreadNum"    column="unread_num"    />
+        <result property="status"    column="status"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectNearbyTalkVo">
+        select id, uid, content, img, address, longitude, latitude, pv, like_num, comment_num, share_num, unread_num, status, create_time, update_time from w_nearby_talk
+    </sql>
+
+    <select id="selectNearbyTalkList" parameterType="NearbyTalk" resultMap="NearbyTalkResult">
+        <include refid="selectNearbyTalkVo"/>
+        <where>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="status != null "> and status = #{status}</if>
+            <if test="params.beginCreateTime != null and params.beginCreateTime != '' and params.endCreateTime != null and params.endCreateTime != ''"> and create_time between #{params.beginCreateTime} and #{params.endCreateTime}</if>
+        </where>
+    </select>
+
+    <select id="selectNearbyTalkById" parameterType="Long" resultMap="NearbyTalkResult">
+        <include refid="selectNearbyTalkVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertNearbyTalk" parameterType="NearbyTalk" useGeneratedKeys="true" keyProperty="id">
+        insert into w_nearby_talk
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="content != null">content,</if>
+            <if test="img != null">img,</if>
+            <if test="address != null">address,</if>
+            <if test="longitude != null">longitude,</if>
+            <if test="latitude != null">latitude,</if>
+            <if test="pv != null">pv,</if>
+            <if test="likeNum != null">like_num,</if>
+            <if test="commentNum != null">comment_num,</if>
+            <if test="shareNum != null">share_num,</if>
+            <if test="unreadNum != null">unread_num,</if>
+            <if test="status != null">status,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="content != null">#{content},</if>
+            <if test="img != null">#{img},</if>
+            <if test="address != null">#{address},</if>
+            <if test="longitude != null">#{longitude},</if>
+            <if test="latitude != null">#{latitude},</if>
+            <if test="pv != null">#{pv},</if>
+            <if test="likeNum != null">#{likeNum},</if>
+            <if test="commentNum != null">#{commentNum},</if>
+            <if test="shareNum != null">#{shareNum},</if>
+            <if test="unreadNum != null">#{unreadNum},</if>
+            <if test="status != null">#{status},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateNearbyTalk" parameterType="NearbyTalk">
+        update w_nearby_talk
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="img != null">img = #{img},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="longitude != null">longitude = #{longitude},</if>
+            <if test="latitude != null">latitude = #{latitude},</if>
+            <if test="pv != null">pv = #{pv},</if>
+            <if test="likeNum != null">like_num = #{likeNum},</if>
+            <if test="commentNum != null">comment_num = #{commentNum},</if>
+            <if test="shareNum != null">share_num = #{shareNum},</if>
+            <if test="unreadNum != null">unread_num = #{unreadNum},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteNearbyTalkById" parameterType="Long">
+        delete from w_nearby_talk where id = #{id}
+    </delete>
+
+    <delete id="deleteNearbyTalkByIds" parameterType="String">
+        delete from w_nearby_talk where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

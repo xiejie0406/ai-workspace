@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.TaskDetailMapper">
+
+    <resultMap type="TaskDetail" id="TaskDetailResult">
+        <result property="id"    column="id"    />
+        <result property="day"    column="day"    />
+        <result property="reward"    column="reward"    />
+        <result property="level"    column="level"    />
+        <result property="type"    column="type"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="updateBy"    column="update_by"    />
+    </resultMap>
+
+    <sql id="selectTaskDetailVo">
+        select id, day, reward, level, type, create_time, update_time, create_by, update_by from w_task_detail
+    </sql>
+
+    <select id="selectTaskDetailList" parameterType="TaskDetail" resultMap="TaskDetailResult">
+        <include refid="selectTaskDetailVo"/>
+        <where>
+            <if test="type != null "> and type = #{type}</if>
+        </where>
+    </select>
+
+    <select id="selectTaskDetailById" parameterType="Long" resultMap="TaskDetailResult">
+        <include refid="selectTaskDetailVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertTaskDetail" parameterType="TaskDetail" useGeneratedKeys="true" keyProperty="id">
+        insert into w_task_detail
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="day != null">day,</if>
+            <if test="reward != null">reward,</if>
+            <if test="level != null">level,</if>
+            <if test="type != null">type,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="day != null">#{day},</if>
+            <if test="reward != null">#{reward},</if>
+            <if test="level != null">#{level},</if>
+            <if test="type != null">#{type},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateTaskDetail" parameterType="TaskDetail">
+        update w_task_detail
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="day != null">day = #{day},</if>
+            <if test="reward != null">reward = #{reward},</if>
+            <if test="level != null">level = #{level},</if>
+            <if test="type != null">type = #{type},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteTaskDetailById" parameterType="Long">
+        delete from w_task_detail where id = #{id}
+    </delete>
+
+    <delete id="deleteTaskDetailByIds" parameterType="String">
+        delete from w_task_detail where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

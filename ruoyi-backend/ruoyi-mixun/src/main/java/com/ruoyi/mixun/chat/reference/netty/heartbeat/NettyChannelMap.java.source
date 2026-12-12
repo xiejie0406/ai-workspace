@@ -1,0 +1,100 @@
+package com.ruoyi.mixun.chat.netty.heartbeat;
+
+import io.netty.channel.Channel;
+import io.netty.channel.socket.SocketChannel;
+import lombok.extern.slf4j.Slf4j;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 心跳辅助类，存储会话
+ * Created by Ethan on 2018/11/21.
+ */
+@Slf4j
+public class NettyChannelMap {
+
+    private static Map<String, ChannelMapObject> map = new ConcurrentHashMap<>();
+
+    public static Map<String, ChannelMapObject> getMap() {
+        return map;
+    }
+
+    public static void setMap(Map<String, ChannelMapObject> map) {
+        NettyChannelMap.map = map;
+    }
+
+    /**
+     * 添加连接
+     *
+     * @param clientId
+     * @param obj
+     */
+    public static void add(String clientId, ChannelMapObject obj) {
+        log.info("NettyChannelMap.add clientId:{} 添加连接之前，连接数：{}", clientId, map.size());
+        map.put(clientId, obj);
+        log.info("NettyChannelMap.add 添加连接之后，连接数：{}", map.size());
+    }
+
+    public static Channel getChannel(String clientId) {
+        ChannelMapObject channelMapObject = map.get(clientId);
+        if(Objects.isNull(channelMapObject)) return null;
+        return channelMapObject.getSocketChannel();
+    }
+
+    public static Channel getChannel(SocketChannel socketChannel) {
+        for (Map.Entry entry : map.entrySet()) {
+            SocketChannel channel = ((ChannelMapObject) entry.getValue()).getSocketChannel();
+            if (channel == socketChannel) {
+                return channel;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 关闭连接
+     *
+     * @param socketChannel
+     */
+    public static void remove(SocketChannel socketChannel) {
+        //关闭某个连接  保存的所有进来的连接
+        for (Map.Entry entry : map.entrySet()) {
+            SocketChannel channel = ((ChannelMapObject) entry.getValue()).getSocketChannel();
+            if (channel == socketChannel) {
+                System.out.println("关闭这个不活跃通道！：" + channel);
+                channel.close();
+                map.remove(entry.getKey());
+            }
+        }
+        //关闭单独存websocket连接的map
+        Map<String, List<Channel>> channelsMap = WebSocketChannelMap.getChannels();
+
+        for (Map.Entry entry : channelsMap.entrySet()) {
+            List<Channel> removeList = new ArrayList<>();
+            List<Channel> channels = (List<Channel>) entry.getValue();
+            for (Channel channel : channels) {
+                if (channel == socketChannel) {
+                    log.info("关闭这个不活跃通道！ {}", channel);
+                    channel.close();
+                    removeList.add(channel);
+                }
+            }
+            channels.removeAll(removeList);
+        }
+    }
+
+    public static ChannelMapObject getMapObject(SocketChannel socketChannel) {
+        for (Map.Entry entry : map.entrySet()) {
+            ChannelMapObject object = (ChannelMapObject) entry.getValue();
+            SocketChannel channel = object.getSocketChannel();
+            if (channel == socketChannel)
+                return object;
+        }
+        return null;
+    }
+
+}

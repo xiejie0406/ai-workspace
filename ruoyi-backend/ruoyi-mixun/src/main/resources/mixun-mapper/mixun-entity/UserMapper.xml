@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserMapper">
+
+    <resultMap type="User" id="UserResult">
+        <result property="uid"    column="uid"    />
+        <result property="nickname"    column="nickname"    />
+        <result property="icon"    column="icon"    />
+        <result property="openid"    column="openid"    />
+        <result property="phone"    column="phone"    />
+        <result property="shareUid"    column="share_uid"    />
+        <result property="sessionKey"    column="session_key"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="mixunId"    column="mixun_id"    />
+        <result property="status"    column="status"    />
+        <result property="cancelTime"    column="cancel_time"    />
+        <result property="unlockTime"    column="unlock_time"    />
+    </resultMap>
+
+    <sql id="selectUserVo">
+        select uid, nickname, icon, openid, phone, share_uid, session_key, create_time ,mixun_id,status,cancel_time,unlock_time from w_user
+    </sql>
+
+    <select id="selectUserList" parameterType="User" resultMap="UserResult">
+        <include refid="selectUserVo"/>
+        <where>
+            <if test="mixunId != null and mixunId != ''"> and mixun_id = #{mixunId}</if>
+            <if test="uid != null"> and uid = #{uid}</if>
+            <if test="nickname != null  and nickname != ''"> and nickname like concat('%', #{nickname}, '%')</if>
+            <if test="icon != null  and icon != ''"> and icon = #{icon}</if>
+            <if test="openid != null  and openid != ''"> and openid = #{openid}</if>
+            <if test="phone != null  and phone != ''"> and phone = #{phone}</if>
+            <if test="shareUid != null"> and share_uid = #{shareUid}</if>
+            <if test="sessionKey != null"> and session_key = #{sessionKey}</if>
+        </where>
+    </select>
+
+    <select id="selectUserByUserid" parameterType="Long" resultMap="UserResult">
+        <include refid="selectUserVo"/>
+        where uid = #{uid}
+    </select>
+
+    <insert id="insertUser" parameterType="User" useGeneratedKeys="true" keyProperty="uid">
+        insert into w_user
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="nickname != null">nickname,</if>
+            <if test="icon != null">icon,</if>
+            <if test="openid != null">openid,</if>
+            <if test="phone != null">phone,</if>
+            <if test="unionid != null">unionid,</if>
+            <if test="sessionKey != null">session_key,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="nickname != null">#{nickname},</if>
+            <if test="icon != null">#{icon},</if>
+            <if test="openid != null">#{openid},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="unionid != null">#{unionid},</if>
+            <if test="sessionKey != null">#{sessionKey},</if>
+        </trim>
+    </insert>
+
+    <update id="updateUser" parameterType="User">
+        update w_user
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="icon != null">icon = #{icon},</if>
+            <if test="openid != null">openid = #{openid},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="cancelTime != null">cancel_time = #{cancelTime},</if>
+        </trim>
+        where uid = #{uid}
+    </update>
+
+
+    <!--查询对象是否已经存在-->
+    <select id="selectOpenid" resultType="map">
+        select * from w_user where openid=#{openid}
+    </select>
+
+    <!--查询昵称和头像-->
+    <select id="selectname" resultType="map">
+        select nickname,icon from w_user where openid=#{openid}
+    </select>
+
+    <!--查询我们的电话号码-->
+    <select id="selectPhone" resultType="java.lang.String">
+        select phone from w_user where openid=#{openid}
+    </select>
+
+    <!--查询用户的信息是否存在-->
+    <select id="selectuserid" resultType="map">
+        SELECT openid as name FROM w_user WHERE phone=#{phone}
+    </select>
+
+    <!--查询有无当前的账号-->
+    <select id="selectis" resultType="java.util.Map">
+        select * from w_user where openid=#{openid}
+    </select>
+
+    <!--通过openid查询用户信息-->
+    <select id="selectuserinfo" resultType="map">
+        select city,zodiac,age,height,constellation,sex,phone from  userinfo where openid=#{openid}
+    </select>
+
+    <!--查询用户信息-->
+    <select id="selectinfo" resultType="java.util.Map">
+        select nickname,icon from  w_user where openid=#{openid}
+    </select>
+
+    <!--查询会员积分-->
+    <select id="selectmemberpoints" resultType="String">
+        SELECT membership_points FROM w_recharge WHERE openid=#{openid}
+    </select>
+
+    <!--查询提现积分-->
+    <select id="selectsignpoints" resultType="java.lang.String">
+        SELECT DISTINCT withdraw_points FROM `w_share` WHERE openid=#{openid}
+    </select>
+
+
+    <!--查询我们的授权openid-->
+    <select id="selectopenidh5" resultType="java.lang.String">
+        SELECT openid FROM w_user WHERE phone =#{phone}
+</select>
+
+    <!--查询我们的手机号-->
+    <select id="selectphoneinfo" resultType="java.lang.String">
+        select phone from w_user where unionid=#{unionId}
+    </select>
+
+    <!--获取红包接口-->
+    <select id="getred" resultType="java.lang.String">
+        SELECT id,red_pack FROM w_ared where  excessnumber !=0
+    </select>
+
+
+    <!--查询之前是否有-->
+    <select id="selecthavebind" resultType="java.util.Map">
+        select  * from  abind where unionid=#{UnionId}
+    </select>
+
+    <!--查询openid-->
+    <select id="selectOpenidby" resultType="java.lang.String">
+        select openid from w_user where phone=#{phone}
+    </select>
+
+    <!--查询红包是否-->
+    <select id="selectredok" resultType="java.util.Map">
+        SELECT * FROM userinfo
+        WHERE openid=#{openid} and member_level != "v0"
+    </select>
+
+
+    <!--获取红包-->
+    <select id="getredok" resultType="java.util.Map">
+        SELECT id,red_pack,excessnumber FROM w_ared where  excessnumber !=0
+    </select>
+
+
+    <!--查询用户编号-->
+    <select id="selectId" resultType="java.lang.String">
+        SELECT uid FROM w_user where  phone =#{phone}
+    </select>
+
+
+    <!--数据减少-->
+    <update id="updateredok">
+        update  w_ared set excessnumber=excessnumber-1
+    </update>
+
+
+    <!--插入信息-->
+    <insert id="insertinfo" parameterType="map">
+        insert into w_user
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="nickname != null">nickname,</if>
+            <if test="icon != null">icon,</if>
+            <if test="openid != null">openid,</if>
+            <if test="phone != null">phone,</if>
+            <if test="unionid != null">unionid,</if>
+            <if test="shareUid != null">share_uid,</if>
+            <if test="sessionKey != null">session_key,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="nickname != null">#{nickname},</if>
+            <if test="icon != null">#{icon},</if>
+            <if test="openid != null">#{openid},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="unionid != null">#{unionid},</if>
+            <if test="shareUid != null">#{shareUid},</if>
+            <if test="sessionKey != null">#{sessionKey},</if>
+        </trim>
+    </insert>
+
+    <!--添加我们公众号的绑定关系-->
+    <insert id="insertbindinfo" parameterType="map">
+        insert into abind
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="openid != null">openid,</if>
+            <if test="phone != null">phone,</if>
+            <if test="unionid != null">unionid,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="openid != null">#{openid},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="unionid != null">#{UnionId},</if>
+        </trim>
+    </insert>
+
+
+    <delete id="deleteUserByUserid" parameterType="Long">
+        delete from w_user where uid = #{uid}
+    </delete>
+
+    <delete id="deleteUserByUserids" parameterType="String">
+        delete from w_user where uid in
+        <foreach item="uid" collection="array" open="(" separator="," close=")">
+            #{uid}
+        </foreach>
+    </delete>
+
+    <select id="getUserListByNickname" resultType="com.ruoyi.mixun.model.User">
+        SELECT uid FROM w_user where  nickname = #{nickname}
+    </select>
+</mapper>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserCancelRecordMapper">
+
+    <resultMap type="UserCancelRecord" id="CancelAccountRecordResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="auditStatus"    column="audit_status"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="opUid"    column="op_uid"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="auditTime"    column="audit_time"    />
+    </resultMap>
+
+    <sql id="selectCancelAccountRecordVo">
+        select id, uid, audit_status, create_time, op_uid, update_by, audit_time from w_user_cancel_record
+    </sql>
+
+    <select id="selectCancelAccountRecordList" parameterType="UserCancelRecord" resultMap="CancelAccountRecordResult">
+        <include refid="selectCancelAccountRecordVo"/>
+        <where>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="auditStatus != null "> and audit_status = #{auditStatus}</if>
+            <if test="params.beginCreateTime != null and params.beginCreateTime != '' and params.endCreateTime != null and params.endCreateTime != ''"> and create_time between #{params.beginCreateTime} and #{params.endCreateTime}</if>
+            <if test="params.beginAuditTime != null and params.beginAuditTime != '' and params.endAuditTime != null and params.endAuditTime != ''"> and audit_time between #{params.beginAuditTime} and #{params.endAuditTime}</if>
+        </where>
+        order by ${sortBy_} ${sortord}
+    </select>
+
+    <select id="selectCancelAccountRecordById" parameterType="Long" resultMap="CancelAccountRecordResult">
+        <include refid="selectCancelAccountRecordVo"/>
+        where id = #{id}
+    </select>
+
+
+
+
+
+    <insert id="insertCancelAccountRecord" parameterType="UserCancelRecord" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_cancel_record
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="auditStatus != null">audit_status,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="opUid != null">op_uid,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="auditTime != null">audit_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="auditStatus != null">#{auditStatus},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="opUid != null">#{opUid},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="auditTime != null">#{auditTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateCancelAccountRecord" parameterType="UserCancelRecord">
+        update w_user_cancel_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="opUid != null">op_uid = #{opUid},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="auditTime != null">audit_time = #{auditTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteCancelAccountRecordById" parameterType="Long">
+        delete from w_user_cancel_record where id = #{id}
+    </delete>
+
+    <delete id="deleteCancelAccountRecordByIds" parameterType="String">
+        delete from w_user_cancel_record where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

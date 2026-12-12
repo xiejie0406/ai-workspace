@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.ChatCircleUserRecordMapper">
+
+    <resultMap type="ChatCircleUserRecord" id="ChatCircleUserRecordResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="circleId"    column="circle_id"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectChatCircleUserRecordVo">
+        select id, uid, circle_id, create_time from w_chat_circle_user_record
+    </sql>
+
+    <select id="selectChatCircleUserRecordList" parameterType="ChatCircleUserRecord" resultMap="ChatCircleUserRecordResult">
+        <include refid="selectChatCircleUserRecordVo"/>
+        <where>
+            <if test="uid != null"> and uid = #{uid}</if>
+            <if test="circleId != null"> and circle_id = #{circleId}</if>
+            <if test="createTime != null "> and create_time = #{createTime}</if>
+        </where>
+        order by id desc
+    </select>
+
+    <select id="selectChatCircleUserRecordById" parameterType="Long" resultMap="ChatCircleUserRecordResult">
+        <include refid="selectChatCircleUserRecordVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertChatCircleUserRecord" parameterType="ChatCircleUserRecord" useGeneratedKeys="true" keyProperty="id">
+        insert into w_chat_circle_user_record
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="circleId != null">circle_id,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="circleId != null">#{circleId},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updateChatCircleUserRecord" parameterType="ChatCircleUserRecord">
+        update w_chat_circle_user_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="circleId != null">circle_id = #{circleId},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <!--修改我们的状态-->
+    <update id="updatebuystatus" parameterType="map">
+        update w_chat_circle_user_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="status != null">status = #{status},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <!--查询被查看的次数,但是我们传递进来的就是一个openid-->
+    <select id="BuyNumber" resultType="int">
+        SELECT count(*) as buy_number from w_chat_circle_user_record WHERE circle_id=#{circleId}
+    </select>
+
+    <!--查询我们的openid-->
+    <select id="selectOpenid" resultType="map">
+        SELECT circle_id as uid from w_chat_circle_user_record WHERE uid=#{uid} and status=1
+        ORDER BY create_time desc
+    </select>
+
+    <!--查询是否被绑定过了-->
+    <select id="selectbind" resultType="map">
+        SELECT * from w_chat_circle_user_record WHERE uid=#{uid} and circle_id=#{circleId}
+    </select>
+
+    <!--查询自己已经购买的人-->
+    <select id="selectUserbybuy" resultType="java.util.Map">
+        select circle_id from w_chat_circle_user_record where uid=#{uid}
+    </select>
+
+
+    <!--查询一个月的相差时间-->
+    <select id="selectbuy" resultType="java.util.Map">
+        select * from w_chat_circle_user_record where  now()>DATE_ADD(create_time,INTERVAL 30 DAY)
+    </select>
+
+    <!--添加我们的这种绑定的关系-->
+    <insert id="insertbind" parameterType="map">
+        insert into w_chat_circle_user_record values (#{id},#{uid},#{circleId},#{phone},#{otherPhone},now(),1)
+    </insert>
+
+
+    <delete id="deleteChatCircleUserRecordById" parameterType="Long">
+        delete from w_chat_circle_user_record where id = #{id}
+    </delete>
+
+    <delete id="deleteChatCircleUserRecordByIds" parameterType="String">
+        delete from w_chat_circle_user_record where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

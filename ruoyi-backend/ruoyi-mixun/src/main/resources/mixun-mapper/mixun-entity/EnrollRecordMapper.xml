@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.EnrollRecordMapper">
+    
+    <resultMap type="EnrollRecord" id="EnrollRecordResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="date"    column="date"    />
+        <result property="reward"    column="reward"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectEnrollRecordVo">
+        select id, uid, date, reward, create_time, update_time from w_enroll_record
+    </sql>
+
+    <select id="selectEnrollRecordList" parameterType="EnrollRecord" resultMap="EnrollRecordResult">
+        <include refid="selectEnrollRecordVo"/>
+        <where>  
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="params.beginDate != null and params.beginDate != '' and params.endDate != null and params.endDate != ''"> and date between #{params.beginDate} and #{params.endDate}</if>
+            <if test="params.beginCreateTime != null and params.beginCreateTime != '' and params.endCreateTime != null and params.endCreateTime != ''"> and create_time between #{params.beginCreateTime} and #{params.endCreateTime}</if>
+        </where>
+    </select>
+    
+    <select id="selectEnrollRecordById" parameterType="Long" resultMap="EnrollRecordResult">
+        <include refid="selectEnrollRecordVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertEnrollRecord" parameterType="EnrollRecord" useGeneratedKeys="true" keyProperty="id">
+        insert into w_enroll_record
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="date != null and date != ''">date,</if>
+            <if test="reward != null and reward != ''">reward,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="date != null and date != ''">#{date},</if>
+            <if test="reward != null and reward != ''">#{reward},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateEnrollRecord" parameterType="EnrollRecord">
+        update w_enroll_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="date != null and date != ''">date = #{date},</if>
+            <if test="reward != null and reward != ''">reward = #{reward},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteEnrollRecordById" parameterType="Long">
+        delete from w_enroll_record where id = #{id}
+    </delete>
+
+    <delete id="deleteEnrollRecordByIds" parameterType="String">
+        delete from w_enroll_record where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

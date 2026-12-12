@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserWalletBalanceMapper">
+
+    <resultMap type="UserWalletBalance" id="UserWalletBalanceResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="rechargePoints"    column="recharge_points"    />
+        <result property="freePoints"    column="free_points"    />
+        <result property="revenuePoints"    column="revenue_points"    />
+        <result property="memberLevel"    column="member_level"    />
+        <result property="lastRechargeTime"    column="last_recharge_time"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectUserWalletBalanceVo">
+        select wb.id, wb.uid, wb.recharge_points, wb.free_points, wb.revenue_points, ui.member_level as member_level, wb.last_recharge_time, wb.create_time, wb.update_time from w_user_wallet_balance wb left join w_user_info ui on ui.uid = wb.uid
+    </sql>
+
+    <select id="selectUserWalletBalanceList" parameterType="UserWalletBalance" resultMap="UserWalletBalanceResult">
+        <include refid="selectUserWalletBalanceVo"/>
+        <where>
+            <if test="uid != null "> and wb.uid = #{uid}</if>
+            <if test="rechargePoints != null "> and wb.recharge_points = #{rechargePoints}</if>
+            <if test="freePoints != null "> and wb.free_points = #{freePoints}</if>
+            <if test="revenuePoints != null "> and wb.revenue_points = #{revenuePoints}</if>
+            <if test="memberLevel != null "> and ui.member_level = #{memberLevel}</if>
+            <if test="lastRechargeTime != null "> and wb.last_recharge_time &lt; #{lastRechargeTime}</if>
+            <if test="params.beginLastRechargeTime != null and params.beginLastRechargeTime != '' and params.endLastRechargeTime != null and params.endLastRechargeTime != ''"> and wb.last_recharge_time between #{params.beginLastRechargeTime} and #{params.endLastRechargeTime}</if>
+            <if test="updateTime != null "> and wb.update_time like concat('%', #{updateTime}, '%')</if>
+        </where>
+    </select>
+
+    <select id="selectUserWalletBalanceById" parameterType="Long" resultMap="UserWalletBalanceResult">
+        <include refid="selectUserWalletBalanceVo"/>
+        where wb.id = #{id}
+    </select>
+
+    <insert id="insertUserWalletBalance" parameterType="UserWalletBalance" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_wallet_balance
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="rechargePoints != null">recharge_points,</if>
+            <if test="freePoints != null">free_points,</if>
+            <if test="revenuePoints != null">revenue_points,</if>
+            <if test="memberLevel != null">member_level,</if>
+            <if test="lastRechargeTime != null">last_recharge_time,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="rechargePoints != null">#{rechargePoints},</if>
+            <if test="freePoints != null">#{freePoints},</if>
+            <if test="revenuePoints != null">#{revenuePoints},</if>
+            <if test="memberLevel != null">#{memberLevel},</if>
+            <if test="lastRechargeTime != null">#{lastRechargeTime},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateUserWalletBalance" parameterType="UserWalletBalance">
+        update w_user_wallet_balance
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="rechargePoints != null">recharge_points = #{rechargePoints},</if>
+            <if test="freePoints != null">free_points = #{freePoints},</if>
+            <if test="revenuePoints != null">revenue_points = #{revenuePoints},</if>
+            <if test="memberLevel != null">member_level = #{memberLevel},</if>
+            <if test="lastRechargeTime != null">last_recharge_time = #{lastRechargeTime},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteUserWalletBalanceById" parameterType="Long">
+        delete from w_user_wallet_balance where id = #{id}
+    </delete>
+
+    <delete id="deleteUserWalletBalanceByIds" parameterType="String">
+        delete from w_user_wallet_balance where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

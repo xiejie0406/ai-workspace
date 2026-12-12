@@ -1,0 +1,187 @@
+package com.ruoyi.mixun.chat.listener;
+
+import cn.hutool.core.collection.CollUtil;
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import com.google.common.collect.Lists;
+import com.ruoyi.mixun.chat.constant.RedisKeys;
+import com.ruoyi.mixun.chat.domain.ChatUserBlacklist;
+import com.ruoyi.mixun.chat.domain.Userinfo;
+import com.ruoyi.mixun.chat.netty.heartbeat.ChannelMapObject;
+import com.ruoyi.mixun.chat.netty.heartbeat.NettyChannelMap;
+import com.ruoyi.mixun.chat.service.IChatUserBlacklistService;
+import com.ruoyi.mixun.chat.service.IMessageSyncService;
+import com.ruoyi.mixun.chat.service.IUserinfoService;
+import com.ruoyi.mixun.chat.service.impl.UserOnlineServiceImpl;
+import com.ruoyi.mixun.chat.utils.RedisUtils;
+import com.ruoyi.mixun.chat.utils.oss.properties.OssProperties;
+import com.ruoyi.mixun.chat.utils.string.StringUtils;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelFutureListener;
+import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.redisson.api.RMap;
+import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+
+@com.ruoyi.mixun.integration.MixunEnabled
+
+
+@Component("com.ruoyi.mixun.chat.listener.ChatMsgKafkaListener")
+@Slf4j()
+public class ChatMsgKafkaListener {
+
+    @Autowired
+    private RedisUtils redisUtils;
+    @Autowired
+    private UserOnlineServiceImpl userOnlineService;
+    @Autowired
+    private IUserinfoService userinfoService;
+    @Autowired
+    private RedissonClient redissonClient;
+    @Autowired
+    private OssProperties ossProperties;
+    @Autowired
+    private IMessageSyncService messageSyncService;
+    @Autowired
+    private IChatUserBlacklistService chatUserBlacklistService;
+
+
+    @KafkaListener(topics = {"message_rego"}, groupId = "msgout")
+    public void handle(List<ConsumerRecord<String, String>> recordList) {
+        try {
+            JSONArray jsonArray = (JSONArray) JSONArray.parse(recordList.toString());
+            log.info("kafka消费 jsonArray：{} size：{}", jsonArray, jsonArray.size());
+//            ack.acknowledge();//手动确认
+            jsonArray.forEach(record -> {
+                Optional<?> kafkaMessage = Optional.ofNullable(record.toString());
+                if (kafkaMessage.isPresent()) {
+                    Object message = kafkaMessage.get();
+
+                    log.info("ChatMsgKafkaListener 接收数据 message={}", message.toString());
+
+                    JSONObject jsonObject = JSON.parseObject(message.toString());
+                    JSONArray reclist = jsonObject.getJSONArray("reclist");
+                    Long uidFrom = jsonObject.getLong("uid");
+
+                    Userinfo userinfo = userinfoService.selectByUid(uidFrom);
+                    if (Objects.nonNull(userinfo)) {
+                        if (!userinfo.getIcon().startsWith("http"))
+                            userinfo.setIcon(ossProperties.getImgDomain() + userinfo.getIcon());
+                    }
+                    userinfo.setPhone("");
+                    Integer isuid = jsonObject.getInteger("isuid");
+                    // 是否属于群聊 1属于 2不属于
+                    Integer groupChatType = 0;
+                    if (null != jsonObject.getInteger("isGroupChatType")){
+                        groupChatType = jsonObject.getInteger("isGroupChatType");
+                    }
+                    // 聊天类型：1私聊 2群聊 3广播 4圈子聊
+//                    Integer chatType = jsonObject.getInteger("type");
+
+                    List<Object> list = Lists.newArrayList();
+                    if (isuid == 0) {
+                        if (groupChatType == 1){
+                            // 群聊
+                            for (Object groupId : reclist) {
+                                RMap<String, List<Object>> map = redissonClient.getMap(RedisKeys.GROUP_ID_USER_ID_MAP);
+                                list.addAll(map.get(groupId));
+                            }
+
+                        }else{
+                            //圈子聊
+                            for (Object circleId : reclist) {
+                                RMap<String, List<Object>> map = redissonClient.getMap(RedisKeys.CIRCLE_ID_USER_ID_MAP);
+                                list.addAll(map.get(circleId));
+                            }
+                        }
+
+                    } else {
+                        list = reclist.stream().collect(Collectors.toList());
+                    }
+                    log.info("kafka消费 给客户端发送消息 发送人集合list:{}", list);
+
+                    for (Object uidTo : list) {
+                        Long userIdTo = Long.valueOf(uidTo.toString());
+
+                        //查看是否屏蔽了，如果是群聊消息，则不检查屏蔽
+                        if (groupChatType != 1){
+                            ChatUserBlacklist chatUserBlacklist = new ChatUserBlacklist();
+                            chatUserBlacklist.setUid(userIdTo);
+                            chatUserBlacklist.setRelatedUid(uidFrom);
+                            chatUserBlacklist.setStatus(0);
+                            List<ChatUserBlacklist> blacklistList = chatUserBlacklistService.getList(chatUserBlacklist);
+                            log.info("屏蔽记录 userIdTo:{} uidFrom:{} blacklistList:{}", userIdTo, uidFrom, blacklistList);
+                            if (CollUtil.isNotEmpty(blacklistList)) {
+                                continue;
+                            }
+                        }
+
+                        Boolean online = userOnlineService.isOnline(userIdTo);
+                        log.info("给客户端发送消息 userIdTo:{} online:{}", userIdTo, online);
+                        if (!online) {
+                            log.info("给客户端发送消息，对方不在线 userIdTo:{} online:{}", userIdTo, online);
+                            continue;
+                        }
+                        String channelId = (String) redisUtils.getHashKey(RedisKeys.USER_ID_CHANNEL_ID_MAP, userIdTo.toString());
+                        log.info("给客户端发送消息 userIdTo:{} online:{} channelId:{}", userIdTo, online, channelId);
+                        if (StringUtils.isBlank(channelId)) {
+                            log.info("给客户端发送消息，对方连接不存在 userIdTo:{} online:{} channelId:{}", userIdTo, online, channelId);
+                            continue;
+                        }
+                        Map<String, ChannelMapObject> map = NettyChannelMap.getMap();
+//                        log.info("给客户端发送消息 channelMap:{}", map);
+                        Channel channel = NettyChannelMap.getChannel(channelId);
+                        if (Objects.isNull(channel)) {
+                            log.info("给客户端发送消息，对方连接不存在 userIdTo:{} online:{} channelId:{}", userIdTo, online, channelId);
+                            continue;
+                        }
+                        jsonObject.put("userinfo", userinfo);
+//                    jsonObject.put("id", messageSync.getId());
+                        if (Objects.isNull(channel)) {
+                            log.error("给客户端发送消息 通道不存在");
+                            continue;
+                        }
+//                        String msgId = jsonObject.getString("msgId");
+//                        MessageSync byMsgId = messageSyncService.getByMsgId(msgId);
+
+                        jsonObject.put("id", System.currentTimeMillis());
+
+                        ChannelFuture future = channel.writeAndFlush(new TextWebSocketFrame(jsonObject.toJSONString()));
+                        log.info("给客户端发送消息 userIdTo:{} online:{} channelId:{} channel:{}",
+                                userIdTo, online, channelId, channel);
+                        future.addListener(new ChannelFutureListener() {
+                            @Override
+                            public void operationComplete(ChannelFuture future) {
+                                if (future.isSuccess()) {
+                                    log.info("给客户端发送消息，发送成功 userIdTo:{} online:{} channelId:{} channel:{}",
+                                            userIdTo, online, channelId, channel);
+                                } else {
+                                    log.info("给客户端发送消息，发送失败 userIdTo:{} online:{} channelId:{} channel:{}",
+                                            userIdTo, online, channelId, channel);
+                                    future.cause().printStackTrace();
+                                }
+                            }
+                        });
+                    }
+                    log.info("ChatMsgKafkaListener 处理完成 message={}", message.toString());
+                }
+            });
+        } catch (Exception e) {
+            log.error("ChatMsgKafkaListener 处理失败 {}", recordList, e);
+        }
+    }
+
+}

@@ -1,0 +1,928 @@
+package com.ruoyi.mixun.chat.netty.handler;
+
+
+import cn.hutool.core.collection.CollUtil;
+import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.google.common.collect.Lists;
+import com.ruoyi.mixun.chat.constant.RedisKeys;
+import com.ruoyi.mixun.chat.constant.RouteType;
+import com.ruoyi.mixun.chat.domain.*;
+import com.ruoyi.mixun.chat.netty.heartbeat.ChannelMapObject;
+import com.ruoyi.mixun.chat.netty.heartbeat.NettyChannelMap;
+import com.ruoyi.mixun.chat.service.*;
+import com.ruoyi.mixun.chat.service.impl.UserOnlineServiceImpl;
+import com.ruoyi.mixun.chat.utils.RedisUtils;
+import com.ruoyi.mixun.chat.utils.jiguangpushdemo.AESDecryption;
+import com.ruoyi.mixun.chat.utils.jiguangpushdemo.JiGuangPushService;
+import com.ruoyi.mixun.chat.utils.jiguangpushdemo.PushBean;
+import com.ruoyi.mixun.chat.utils.kafka.KafkaTopic;
+import com.ruoyi.mixun.chat.utils.oss.properties.OssProperties;
+import io.netty.channel.*;
+import io.netty.channel.group.ChannelGroup;
+import io.netty.channel.group.DefaultChannelGroup;
+import io.netty.channel.socket.SocketChannel;
+import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.util.concurrent.ImmediateEventExecutor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
+import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.concurrent.ListenableFuture;
+import org.springframework.util.concurrent.ListenableFutureCallback;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+@Slf4j
+@com.ruoyi.mixun.integration.MixunEnabled
+@Component("com.ruoyi.mixun.chat.netty.handler.JsonWebSocketFrameHandler")
+@ChannelHandler.Sharable
+public class JsonWebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
+
+    @Autowired
+    private RedisUtils redisUtils;
+    @Autowired
+    private UserOnlineServiceImpl userOnlineService;
+    @Autowired
+    private IMessageSyncService messageSyncService;
+    @Autowired
+    private IGroupMessageSyncService groupMessageSyncService;
+    @Autowired
+    private IChatUserListService chatUserListService;
+    @Autowired
+    @Qualifier("kafkaTemplate")
+    private KafkaTemplate<String, String> kafkaTemplate;
+    @Autowired
+    private IUserinfoService userinfoService;
+    @Autowired
+    private RedissonClient redissonClient;
+    @Autowired
+    private OssProperties ossProperties;
+    @Autowired
+    private IChatUserBlacklistService chatUserBlacklistService;
+    @Autowired
+    private IUserWalletBalanceService userWalletBalanceService;
+    @Autowired
+    private IUserRemarkService userRemarkService;
+    @Autowired
+    private IChatGroupUserService chatGroupUserService;
+    @Autowired
+    private IUserService userService;
+    @Autowired
+    private IChatGroupService chatGroupService;
+    @Autowired
+    private IUserRemarkGroupService userRemarkGroupService;
+
+    @Autowired
+    private JiGuangPushService jiGuangService; //注入极光推送服务类对象
+
+
+    private final ChannelGroup group;
+
+    public JsonWebSocketFrameHandler(ChannelGroup group) {
+        this.group = group;
+    }
+
+    public JsonWebSocketFrameHandler() {
+        this.group = new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE);
+    }
+
+    public ChannelGroup getGroup() {
+        return group;
+    }
+
+    /**
+     * 心跳链接是来这里
+     *
+     * @param ctx
+     * @param evt
+     * @throws Exception
+     */
+    @Override
+    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+        //当WebSocket连接成功
+        if (evt == WebSocketServerProtocolHandler.ServerHandshakeStateEvent.HANDSHAKE_COMPLETE) {
+            //不需要再处理HTTP请求
+            ctx.pipeline().remove(ProtocolRoutingServerHandler.class);
+            //告诉已经连接的客户端有新的客户端连接进来了
+//            group.writeAndFlush(new TextWebSocketFrame("Client " + ctx.channel() + " joined"));
+            //将新的客户端添加到ChannelGroup中
+            group.add(ctx.channel());
+
+            //手动保存websocket连接到map
+//            Channel channel = ctx.channel();
+//            WebSocketChannelMap.add("gameAll", channel);
+        } else {
+            super.userEventTriggered(ctx, evt);
+        }
+    }
+
+
+    /**
+     * 心跳链接不会执行这里，只有发送数据才到这里
+     *
+     * @param ctx
+     * @param msg
+     * @throws Exception
+     */
+    @Override
+    public void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame msg) throws Exception {
+        TextWebSocketFrame retain = msg.retain();
+        String jsonText = retain.text();
+        log.info("socket推送内容：{}", jsonText);
+        //消息转发给每一个客户端
+//        group.writeAndFlush(msg.retain());
+//        group.writeAndFlush(new TextWebSocketFrame("ping"));
+        if (StringUtils.isBlank(jsonText)) {
+            return;
+        }
+        JSONObject jsonObject = JSONObject.parseObject(jsonText);
+        String type = jsonObject.getString("type");
+        if (StringUtils.isBlank(type)) {
+            return;
+        }
+        Long uidFrom = jsonObject.getLong("uid");
+        if (type.equals(RouteType.WEBSOCKET_API_TYPE_HEARTBEAT)) {
+            //在线用户存缓存
+            userOnlineService.userOnline(uidFrom);
+            //连接id和uid关系
+            Channel channel = ctx.channel();
+            String channelId = channel.id().asLongText();
+            String cacheUid = (String) redisUtils.getHashKey(RedisKeys.USER_CHANNEL_USER_MAP, channelId);
+            if (StringUtils.isBlank(cacheUid)) {
+                //新的连接
+                redisUtils.put(RedisKeys.USER_CHANNEL_USER_MAP, channelId, uidFrom.toString());
+            } else {
+                if (!cacheUid.equals(uidFrom)) {
+                    redisUtils.delete(RedisKeys.USER_CHANNEL_USER_MAP, channelId);
+                    redisUtils.put(RedisKeys.USER_CHANNEL_USER_MAP, channelId, uidFrom.toString());
+                }
+            }
+            String cacheChannelId = (String) redisUtils.getHashKey(RedisKeys.USER_ID_CHANNEL_ID_MAP, uidFrom.toString());
+            if (StringUtils.isBlank(cacheChannelId)) {
+                redisUtils.put(RedisKeys.USER_ID_CHANNEL_ID_MAP, uidFrom.toString(), channelId);
+            } else {
+                if (!cacheChannelId.equals(channelId)) {
+                    redisUtils.delete(RedisKeys.USER_ID_CHANNEL_ID_MAP, uidFrom.toString());
+                    redisUtils.put(RedisKeys.USER_ID_CHANNEL_ID_MAP, uidFrom.toString(), channelId);
+
+                    //把老的数据删掉
+                    redisUtils.delete(RedisKeys.USER_CHANNEL_USER_MAP, cacheChannelId);
+                }
+            }
+            log.info("接收到心跳 uid:{} channelId:{} cacheUid:{} cacheChannelId:{}", uidFrom, channelId, cacheUid, cacheChannelId);
+        } else {
+            // TODO
+            Long groupId = jsonObject.getLong("groupId");
+            Long toUid = jsonObject.getLong("toUid");
+            String msgId = jsonObject.getString("msgId");
+            Integer msgType = jsonObject.getInteger("msgType");
+            Integer opType = jsonObject.getInteger("opType");
+            Integer chatType = jsonObject.getInteger("chatType");
+            String quoteMsgId = jsonObject.getString("quoteMsgId");
+            String msgContent = jsonObject.getString("msgContent");
+            String longitude = jsonObject.getString("longitude");
+            String latitude = jsonObject.getString("latitude");
+            if (type.equals(RouteType.WEBSOCKET_API_TYPE_PRIVATE_CHAT)) {
+                //TODO 私聊，如果对方没有回复自己，需要扣积分
+                log.info("netty查未读消息数: size toUid = {} uidFrom = {}", toUid, uidFrom);
+//                List<MessageSync> byFromUIdToUidPrivateChat = messageSyncService.getByFromUIdToUidPrivateChat(toUid, uidFrom);
+//                if (Objects.isNull(byFromUIdToUidPrivateChat)) {
+//                    Integer consumePints = 2;
+//                    userWalletBalanceService.aggregatePayment(uidFrom, toUid, consumePints);
+//                }
+
+                //添加回复标记
+                QueryWrapper<UserRemark> remarkWrapper = new QueryWrapper<>();
+                remarkWrapper.eq("uid", toUid);
+                remarkWrapper.eq("related_uid", uidFrom);
+
+                UserRemark remark = userRemarkService.getOne(remarkWrapper);
+                int countInt = 0;
+                if (Objects.isNull(remark)) {
+                    LambdaQueryWrapper<MessageSync> queryWrapper = Wrappers.lambdaQuery();
+                    queryWrapper.eq(MessageSync::getFromUid, uidFrom);
+                    queryWrapper.eq(MessageSync::getToUid, toUid);
+                    queryWrapper.eq(MessageSync::getIsUnread, 1);
+                    long count = messageSyncService.count(queryWrapper);
+                    countInt = (int) count; // 强制类型转换
+
+                    log.info("扣积分数量: size = {}", countInt);
+                }
+                int consumePints;
+                if (countInt ==0){
+                    consumePints =0;
+                }else {
+                    consumePints  = (int) Math.pow(2, countInt);
+                }
+
+                QueryWrapper<UserWalletBalance> userWalletBalanceQueryWrapper = new QueryWrapper<>();
+                userWalletBalanceQueryWrapper.eq("uid", uidFrom);
+                UserWalletBalance balanceOne = userWalletBalanceService.getOne(userWalletBalanceQueryWrapper);
+                int balanceOneMoney = balanceOne.getFreePoints() + balanceOne.getRechargePoints();
+                Boolean isSend = true;
+                if (Objects.nonNull(balanceOne) && balanceOneMoney < consumePints) {
+                    isSend = false;
+                }
+
+                //查看是否屏蔽了
+                ChatUserBlacklist chatUserBlacklist = new ChatUserBlacklist();
+                chatUserBlacklist.setUid(toUid);
+                chatUserBlacklist.setRelatedUid(uidFrom);
+                chatUserBlacklist.setStatus(0);
+                List<ChatUserBlacklist> blacklistList = chatUserBlacklistService.getList(chatUserBlacklist);
+                log.info("屏蔽记录 userIdTo:{} uidFrom:{} blacklistList:{}", toUid, uidFrom, blacklistList);
+                if (CollUtil.isNotEmpty(blacklistList)) {
+                    return;
+                }
+
+                if (isSend) {
+                    //记录聊天记录
+                    MessageSync messageSync = new MessageSync();
+                    messageSync.setFromUid(uidFrom);
+                    messageSync.setToUid(toUid);
+                    messageSync.setMsgId(msgId);
+                    messageSync.setQuoteMsgId(quoteMsgId);
+                    messageSync.setMsgType(msgType);
+                    messageSync.setOpType(opType);
+                    messageSync.setChatType(chatType);
+                    messageSync.setMsgContent(msgContent);
+                    messageSync.setMsgTime(new Date());
+                    messageSync.setLongitude(Double.valueOf(longitude));
+                    messageSync.setLatitude(Double.valueOf(latitude));
+                    messageSync.setIsUnread(1);
+                    boolean save = messageSyncService.save(messageSync);
+                    if (save) {
+                        if (countInt > 0) {
+                            userWalletBalanceService.aggregatePayment(uidFrom, toUid, consumePints);
+                        }
+                        Userinfo userinfo = userinfoService.selectByUid(uidFrom);
+                        String nickname = userinfo.getNickname();
+                        String pushMsg ="[图片]";
+                        if(!msgContent.startsWith("data")){
+                            pushMsg = AESDecryption.aesDecrypt(msgContent);
+                        }
+
+                        //定义和赋值推送实体
+                        PushBean pushBean = new PushBean();
+                        pushBean.setTitle(nickname);
+                        pushBean.setAlert(pushMsg);
+                        //额外推送信息
+//                    Map<String,String> map = new HashMap<>();
+//                    map.put("userName","张三");
+//                    pushBean.setExtras(map);
+                        //进行推送，推送到指定Android客户端的用户，返回推送结果布尔值
+                        User byId = userService.getById(toUid);
+                        if (Objects.nonNull(byId)){
+                            String registerId = byId.getRegisterId();
+                            if (StringUtils.isNotBlank(registerId)) {
+                                String[] rids = new String[1];
+                                rids[0] = registerId;//指定id
+                                boolean flag = jiGuangService.pushAndroidAndIos(pushBean, rids);
+                            }
+                        }
+
+
+                        QueryWrapper<UserRemark> contactQueryWrapper = new QueryWrapper<>();
+                        contactQueryWrapper.eq("uid", uidFrom);
+                        contactQueryWrapper.eq("related_uid", toUid);
+
+                        UserRemark one = userRemarkService.getOne(contactQueryWrapper);
+                        if (Objects.isNull(one)) {
+                            UserRemark userRemark = new UserRemark();
+                            userRemark.setUid(uidFrom);
+                            userRemark.setRelatedUid(toUid);
+                            userRemark.setCreateTime(new Date());
+                            userRemark.setUpdateTime(new Date());
+                            userRemarkService.save(userRemark);
+                        }
+                        //记录聊过的好友
+                        ChatUserList chatUserList = new ChatUserList();
+                        chatUserList.setUid(uidFrom);
+                        chatUserList.setRelatedUid(toUid);
+                        List<ChatUserList> list = chatUserListService.getList(chatUserList);
+                        if (CollectionUtils.isEmpty(list)) {
+                            boolean save1 = chatUserListService.saveOrUpdate(chatUserList);
+                        } else {
+                            ChatUserList chatUserListOld = list.get(0);
+                            if (chatUserListOld.getStatus().equals(1)) {
+                                chatUserListOld.setStatus(0);
+                            }
+                            chatUserListOld.setUpdateTime(new Date());
+                            chatUserListService.saveOrUpdate(chatUserListOld);
+                        }
+
+                        ChatUserList chatUserList2 = new ChatUserList();
+                        chatUserList2.setUid(toUid);
+                        chatUserList2.setRelatedUid(uidFrom);
+                        List<ChatUserList> list2 = chatUserListService.getList(chatUserList2);
+                        if (CollectionUtils.isEmpty(list2)) {
+                            chatUserListService.save(chatUserList2);
+                        } else {
+                            ChatUserList chatUserListOld = list2.get(0);
+                            if (chatUserListOld.getStatus().equals(1)) {
+                                chatUserListOld.setStatus(0);
+                            }
+                            chatUserListOld.setUpdateTime(new Date());
+                            chatUserListService.saveOrUpdate(chatUserListOld);
+                        }
+                    }
+
+                    //发给自己和对方
+                    List<Long> uids = Lists.newArrayList();
+                    uids.add(uidFrom);
+                    uids.add(toUid);
+                    for (Long userIdTo : uids) {
+                        Boolean online = userOnlineService.isOnline(userIdTo);
+                        log.info("给客户端发送消息 userId:{} online:{}", userIdTo, online);
+                        if (!online) {
+                            log.info("给客户端发送消息，对方不在线 userId:{} online:{}", userIdTo, online);
+                            return;
+                        }
+                        String channelId = (String) redisUtils.getHashKey(RedisKeys.USER_ID_CHANNEL_ID_MAP, userIdTo.toString());
+                        log.info("给客户端发送消息 userId:{} online:{} channelId:{}", userIdTo, online, channelId);
+                        if (StringUtils.isBlank(channelId)) {
+                            log.info("给客户端发送消息，对方连接不存在 userId:{} online:{} channelId:{}", userIdTo, online, channelId);
+                            return;
+                        }
+                        Map<String, ChannelMapObject> map = NettyChannelMap.getMap();
+//                    log.info("给客户端发送消息 channelMap:{}", map);
+                        Channel channel = NettyChannelMap.getChannel(channelId);
+                        if (Objects.isNull(channel)) {
+                            log.info("给客户端发送消息，对方连接不存在 userId:{} online:{} channelId:{}", userIdTo, online, channelId);
+                            return;
+                        }
+
+                        Userinfo userinfo = userinfoService.selectByUid(uidFrom);
+                        if (Objects.nonNull(userinfo)) {
+                            if (!userinfo.getIcon().startsWith("http"))
+                                userinfo.setIcon(ossProperties.getImgDomain() + userinfo.getIcon());
+                        }
+                        Date msgTime = messageSync.getMsgTime();
+                        SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+                        String formattedDate = formatter.format(msgTime);
+                        userinfo.setPhone("");
+                        jsonObject.put("userinfo", userinfo);
+                        jsonObject.put("id", messageSync.getId());
+                        jsonObject.put("msgId", messageSync.getMsgId());
+                        jsonObject.put("msgTime", formattedDate);
+                        if (Objects.isNull(channel)) {
+                            log.error("给客户端发送消息 通道不存在");
+                            continue;
+                        }
+                        ChannelFuture future = channel.writeAndFlush(new TextWebSocketFrame(jsonObject.toJSONString()));
+                        log.info("给客户端发送消息 userId:{} online:{} channelId:{} channel:{}",
+                                userIdTo, online, channelId, channel);
+                        future.addListener(new ChannelFutureListener() {
+                            @Override
+                            public void operationComplete(ChannelFuture future) {
+                                if (future.isSuccess()) {
+                                    log.info("给客户端发送消息，发送成功 userId:{} online:{} channelId:{} channel:{}",
+                                            userIdTo, online, channelId, channel);
+                                } else {
+                                    log.info("给客户端发送消息，发送失败 userId:{} online:{} channelId:{} channel:{}",
+                                            userIdTo, online, channelId, channel);
+                                    future.cause().printStackTrace();
+                                }
+                            }
+                        });
+                    }
+
+                } else {
+                    String errMsg = "密币余额不足，请先去充值！";
+                    //发给自己
+                    Boolean online = userOnlineService.isOnline(uidFrom);
+                    log.info("给客户端发送消息 userId:{} online:{}", uidFrom, online);
+                    if (!online) {
+                        log.info("给客户端发送消息，对方不在线 userId:{} online:{}", uidFrom, online);
+                        return;
+                    }
+                    String channelId = (String) redisUtils.getHashKey(RedisKeys.USER_ID_CHANNEL_ID_MAP, uidFrom.toString());
+                    log.info("给客户端发送消息 userId:{} online:{} channelId:{}", uidFrom, online, channelId);
+                    if (StringUtils.isBlank(channelId)) {
+                        log.info("给客户端发送消息，对方连接不存在 userId:{} online:{} channelId:{}", uidFrom, online, channelId);
+                        return;
+                    }
+                    Map<String, ChannelMapObject> map = NettyChannelMap.getMap();
+//                    log.info("给客户端发送消息 channelMap:{}", map);
+                    Channel channel = NettyChannelMap.getChannel(channelId);
+                    if (Objects.isNull(channel)) {
+                        log.info("给客户端发送消息，对方连接不存在 userId:{} online:{} channelId:{}", uidFrom, online, channelId);
+                        return;
+                    }
+
+                    Userinfo userinfo = userinfoService.selectByUid(uidFrom);
+                    if (Objects.nonNull(userinfo)) {
+                        if (!userinfo.getIcon().startsWith("http"))
+                            userinfo.setIcon(ossProperties.getImgDomain() + userinfo.getIcon());
+                    }
+//                    userinfo.setPhone("");
+//                    jsonObject.put("userinfo", userinfo);
+                    jsonObject.put("errMsg",errMsg);
+//                    jsonObject.put("msgId", messageSync.getMsgId());
+                    if (Objects.isNull(channel)) {
+                        log.error("给客户端发送消息 通道不存在");
+                    }
+                    ChannelFuture future = channel.writeAndFlush(new TextWebSocketFrame(jsonObject.toJSONString()));
+                    log.info("给客户端发送消息 userId:{} online:{} channelId:{} channel:{}",
+                            uidFrom, online, channelId, channel);
+                    future.addListener(new ChannelFutureListener() {
+                        @Override
+                        public void operationComplete(ChannelFuture future) {
+                            if (future.isSuccess()) {
+                                log.info("给客户端发送消息，发送成功 userId:{} online:{} channelId:{} channel:{}",
+                                        uidFrom, online, channelId, channel);
+                            } else {
+                                log.info("给客户端发送消息，发送失败 userId:{} online:{} channelId:{} channel:{}",
+                                        uidFrom, online, channelId, channel);
+                                future.cause().printStackTrace();
+                            }
+                        }
+                    });
+                }
+
+            } else if (type.equals(RouteType.WEBSOCKET_API_TYPE_BROADCAST_CHAT)) {
+                Integer islocaluser = jsonObject.getInteger("islocaluser");
+                if (Objects.nonNull(islocaluser) && islocaluser.equals(0)) {
+                    Integer consumePints = 1;
+                    userWalletBalanceService.aggregatePayment(uidFrom, groupId, consumePints);
+                }
+
+                //查看是否屏蔽了
+//                ChatUserBlacklist chatUserBlacklist = new ChatUserBlacklist();
+//                chatUserBlacklist.setUid(toUid);
+//                chatUserBlacklist.setRelatedUid(uidFrom);
+//                chatUserBlacklist.setStatus(0);
+//                List<ChatUserBlacklist> blacklistList = chatUserBlacklistService.getList(chatUserBlacklist);
+//                log.info("屏蔽记录 userIdTo:{} uidFrom:{} blacklistList:{}", toUid, uidFrom, blacklistList);
+//                if (CollUtil.isNotEmpty(blacklistList)) {
+//                    return;
+//                }
+
+                //记录聊天记录
+                MessageSync messageSync = new MessageSync();
+                messageSync.setGroupId(groupId);
+                messageSync.setFromUid(uidFrom);
+                messageSync.setToUid(toUid);
+                messageSync.setMsgId(msgId);
+                messageSync.setQuoteMsgId(quoteMsgId);
+                messageSync.setMsgType(msgType);
+                messageSync.setOpType(opType);
+                messageSync.setChatType(chatType);
+                messageSync.setMsgContent(msgContent);
+                messageSync.setMsgTime(new Date());
+                messageSync.setLongitude(Double.valueOf(longitude));
+                messageSync.setLatitude(Double.valueOf(latitude));
+                messageSync.setIsUnread(1);
+                messageSyncService.save(messageSync);
+                //发送kafka
+                ListenableFuture<SendResult<String, String>> send = kafkaTemplate.send(KafkaTopic.TOPIC_WEBSOCKET_BROADCAST_CHAT, jsonObject.toJSONString());
+                send.addCallback(new ListenableFutureCallback<SendResult<String, String>>() {
+                    @Override
+                    public void onFailure(Throwable ex) {
+                        log.error("发送消息失败:{}", ex.getMessage());
+                    }
+
+                    @Override
+                    public void onSuccess(SendResult<String, String> result) {
+                        String topicName = result.getRecordMetadata().topic();
+                        int num = result.getRecordMetadata().partition();
+                        long offset = result.getRecordMetadata().offset();
+                        log.info("发送消息成功:topic={},partition={},offset={}", topicName, num, offset);
+                    }
+                });
+
+                //发给指定附近的人
+                /*RMap<Object, Object> map = redissonClient.getMap(RedisKeys.NEARBY_ID_USER_ID_MAP);
+                if(Objects.isNull(map)){
+                    log.info("给客户端发送广播消息，缓存圈子为空");
+                    return;
+                }
+                List<String> list = (List<String>)map.get(groupId.toString());
+                if(CollectionUtils.isEmpty(list)){
+                    log.info("给客户端发送广播消息，该圈子用户为空 groupId:{}", groupId);
+                    return;
+                }
+                log.info("给客户端发送广播消息，所有人:{}", list);
+                for (String userId : list) {
+                    Boolean online = userOnlineService.isOnline(Long.valueOf(userId));
+                    log.info("给客户端发送广播消息 userId:{} online:{}", userId, online);
+                    if (!online) {
+                        log.info("给客户端发送广播消息，对方不在线 userId:{} online:{}", userId, online);
+                        return;
+                    }
+                    String channelId = (String) redisUtils.getHashKey(RedisKeys.USER_ID_CHANNEL_ID_MAP, userId.toString());
+                    log.info("给客户端发送广播消息 userId:{} online:{} channelId:{}", userId, online, channelId);
+                    if (StringUtils.isBlank(channelId)) {
+                        log.info("给客户端发送广播消息，对方连接不存在 userId:{} online:{} channelId:{}", userId, online, channelId);
+                        return;
+                    }
+                    Channel channel = NettyChannelMap.getChannel(channelId);
+                    Userinfo userinfo = userinfoService.selectByUid(uid);
+                    if (Objects.nonNull(userinfo)) {
+                        if (!userinfo.getIcon().startsWith("http"))
+                            userinfo.setIcon(ossProperties.getImgDomain() + userinfo.getIcon());
+                    }
+                    jsonObject.put("userinfo", userinfo);
+                    jsonObject.put("id", messageSync.getId());
+                    if(Objects.isNull(channel)){
+                        log.error("给客户端发送群聊消息 通道不存在");
+                        continue;
+                    }
+                    ChannelFuture future = channel.writeAndFlush(new TextWebSocketFrame(jsonObject.toJSONString()));
+                    log.info("给客户端发送广播消息 userId:{} online:{} channelId:{} channel:{}",
+                            userId, online, channelId, channel);
+                    future.addListener(new ChannelFutureListener() {
+                        @Override
+                        public void operationComplete(ChannelFuture future) {
+                            if (future.isSuccess()) {
+                                log.info("给客户端发送广播消息，发送成功 toUid:{} online:{} channelId:{} channel:{}",
+                                        userId, online, channelId, channel);
+                            } else {
+                                log.info("给客户端发送广播消息，发送失败 toUid:{} online:{} channelId:{} channel:{}",
+                                        userId, online, channelId, channel);
+                                future.cause().printStackTrace();
+                            }
+                        }
+                    });
+                }*/
+
+            } else if (type.equals(RouteType.WEBSOCKET_API_TYPE_CIRCLE_CHAT)) {
+                Integer islocaluser = jsonObject.getInteger("islocaluser");
+                if (Objects.nonNull(islocaluser) && islocaluser.equals(0)) {
+                    Integer consumePints = 1;
+                    userWalletBalanceService.aggregatePayment(uidFrom, groupId, consumePints);
+                }
+                //查看是否屏蔽了
+//                ChatUserBlacklist chatUserBlacklist = new ChatUserBlacklist();
+//                chatUserBlacklist.setUid(toUid);
+//                chatUserBlacklist.setRelatedUid(uidFrom);
+//                chatUserBlacklist.setStatus(0);
+//                List<ChatUserBlacklist> blacklistList = chatUserBlacklistService.getList(chatUserBlacklist);
+//                log.info("屏蔽记录 userIdTo:{} uidFrom:{} blacklistList:{}", toUid, uidFrom, blacklistList);
+//                if (CollUtil.isNotEmpty(blacklistList)) {
+//                    return;
+//                }
+
+                //圈子聊
+                MessageSync messageSync = new MessageSync();
+                messageSync.setGroupId(groupId);
+                messageSync.setFromUid(uidFrom);
+                messageSync.setToUid(toUid);
+                messageSync.setMsgId(msgId);
+                messageSync.setQuoteMsgId(quoteMsgId);
+                messageSync.setMsgType(msgType);
+                messageSync.setOpType(opType);
+                messageSync.setChatType(chatType);
+                messageSync.setMsgContent(msgContent);
+                messageSync.setMsgTime(new Date());
+                messageSync.setLongitude(Double.valueOf(longitude));
+                messageSync.setLatitude(Double.valueOf(latitude));
+                messageSync.setIsUnread(1);
+                boolean save = messageSyncService.save(messageSync);
+
+//                if (save) {
+//                    //记录聊过的好友
+//                    ChatUserList chatUserListGroup = new ChatUserList();
+//                    chatUserListGroup.setUid(uidFrom);
+//                    chatUserListGroup.setGroupId(groupId);
+//                    ;
+//                    List<ChatUserList> list = chatUserListService.getList(chatUserListGroup);
+//                    if (CollectionUtils.isEmpty(list)) {
+//                        boolean save1 = chatUserListService.saveOrUpdate(chatUserListGroup);
+//                    } else {
+//                        ChatUserList chatUserListOld = list.get(0);
+//                        if (chatUserListOld.getStatus().equals(1)) {
+//                            chatUserListOld.setStatus(0);
+//                            chatUserListService.saveOrUpdate(chatUserListOld);
+//                        }
+//                    }
+//                }
+
+
+                //发送kafka
+                ListenableFuture<SendResult<String, String>> send = kafkaTemplate.send(KafkaTopic.TOPIC_WEBSOCKET_BROADCAST_CHAT, jsonObject.toJSONString());
+                send.addCallback(new ListenableFutureCallback<SendResult<String, String>>() {
+                    @Override
+                    public void onFailure(Throwable ex) {
+                        log.error("发送消息失败:{}", ex.getMessage());
+                    }
+
+                    @Override
+                    public void onSuccess(SendResult<String, String> result) {
+                        String topicName = result.getRecordMetadata().topic();
+                        int num = result.getRecordMetadata().partition();
+                        long offset = result.getRecordMetadata().offset();
+                        log.info("发送消息成功:topic={},partition={},offset={}", topicName, num, offset);
+                    }
+                });
+                //发给指定圈子的人
+                /*RMap<Object, Object> map = redissonClient.getMap(RedisKeys.CIRCLE_ID_USER_ID_MAP);
+                if(Objects.isNull(map)){
+                    log.info("给客户端发送群聊消息，缓存圈子为空");
+                    return;
+                }
+                List<String> list = (List<String>)map.get(groupId.toString());
+                if(CollectionUtils.isEmpty(list)){
+                    log.info("给客户端发送群聊消息，该圈子用户为空 groupId:{}", groupId);
+                    return;
+                }
+                log.info("给客户端发送群聊消息，圈子所有人:{}", list);
+                for (String userId : list) {
+                    Boolean online = userOnlineService.isOnline(Long.valueOf(userId));
+                    log.info("给客户端发送群聊消息 userId:{} online:{}", userId, online);
+                    if (!online) {
+                        log.info("给客户端发送群聊消息，对方不在线 userId:{} online:{}", userId, online);
+                        return;
+                    }
+                    String channelId = (String) redisUtils.getHashKey(RedisKeys.USER_ID_CHANNEL_ID_MAP, userId.toString());
+                    log.info("给客户端发送群聊消息 userId:{} online:{} channelId:{}", userId, online, channelId);
+                    if (StringUtils.isBlank(channelId)) {
+                        log.info("给客户端发送群聊消息，对方连接不存在 userId:{} online:{} channelId:{}", userId, online, channelId);
+                        return;
+                    }
+                    Channel channel = NettyChannelMap.getChannel(channelId);
+                    Userinfo userinfo = userinfoService.selectByUid(uid);
+                    if (Objects.nonNull(userinfo)) {
+                        if (!userinfo.getIcon().startsWith("http"))
+                            userinfo.setIcon(ossProperties.getImgDomain() + userinfo.getIcon());
+                    }
+                    jsonObject.put("userinfo", userinfo);
+                    jsonObject.put("id", messageSync.getId());
+                    if(Objects.isNull(channel)){
+                        log.error("给客户端发送群聊消息 通道不存在");
+                        continue;
+                    }
+                    ChannelFuture future = channel.writeAndFlush(new TextWebSocketFrame(jsonObject.toJSONString()));
+                    log.info("给客户端发送群聊消息 userId:{} online:{} channelId:{} channel:{}",
+                            userId, online, channelId, channel);
+                    future.addListener(new ChannelFutureListener() {
+                        @Override
+                        public void operationComplete(ChannelFuture future) {
+                            if (future.isSuccess()) {
+                                log.info("给客户端发送群聊消息，发送成功 toUid:{} online:{} channelId:{} channel:{}",
+                                        toUid, online, channelId, channel);
+                            } else {
+                                log.info("给客户端发送群聊消息，发送失败 toUid:{} online:{} channelId:{} channel:{}",
+                                        toUid, online, channelId, channel);
+                                future.cause().printStackTrace();
+                            }
+                        }
+                    });
+                }*/
+            } else if (type.equals(RouteType.WEBSOCKET_API_TYPE_GROUP_CHAT)) {
+                // 群聊
+
+                /*
+                 * 积分操作待写
+                 */
+
+                GroupMessageSync groupMessageSync = new GroupMessageSync();
+                groupMessageSync.setGroupId(groupId);
+                groupMessageSync.setFromUid(uidFrom);
+                groupMessageSync.setMsgId(msgId);
+                groupMessageSync.setQuoteMsgId(quoteMsgId);
+                groupMessageSync.setMsgType(msgType);
+                groupMessageSync.setOpType(opType);
+                groupMessageSync.setMsgContent(msgContent);
+                groupMessageSync.setMsgTime(new Date());
+                groupMessageSync.setCreateTime(new Date());
+                groupMessageSync.setIsUnread(1);
+                groupMessageSyncService.save(groupMessageSync);
+
+//                // 1、将消息保存到redis
+//                String key = GROUP_ID_MSG_MAP  + ":"+ groupId;
+//                RScoredSortedSet<String> sortedSet = redissonClient.getScoredSortedSet(key);
+//
+//                // 添加元素到有序集合中
+//                sortedSet.add(System.currentTimeMillis(), groupMessageSync.toString());
+//
+//                // 设置键的过期时间为1个月
+//                RBucket<Object> bucket = redissonClient.getBucket(key);
+//                if (!bucket.isExists()) {
+//                    bucket.expire(30, TimeUnit.DAYS);
+//                }
+
+
+
+                /*
+                // 发送kafka
+                ListenableFuture<SendResult<String,String>> send = kafkaTemplate.send(KafkaTopic.TOPIC_WEBSOCKET_BROADCAST_CHAT,jsonObject.toJSONString());
+                send.addCallback(new ListenableFutureCallback<SendResult<String, String>>() {
+                    @Override
+                    public void onFailure(Throwable ex) {
+                        log.error("发送消息失败:{}",ex.getMessage());
+                    }
+
+                    @Override
+                    public void onSuccess(SendResult<String, String> result) {
+                        String topicName = result.getRecordMetadata().topic();
+                        int num = result.getRecordMetadata().partition();
+                        long offset = result.getRecordMetadata().offset();
+                        log.info("发送消息成功:topic={},partition={},offset={}",topicName,num,offset);
+
+                    }
+                });
+*/
+
+//                uids.add(uidFrom);
+//                uids.add(toUid);
+                //广播
+//                TODO redis查询群成员
+//                RMap<String, List<Object>> groupMap = redissonClient.getMap(RedisKeys.GROUP_ID_USER_ID_MAP);
+//                List<Object> listById = groupMap.get(groupId.toString());
+//                log.info("群聊给客户端发送消息 list:{}", listById);
+//                if (CollectionUtils.isEmpty(list)) {
+//                    uids.addAll(
+//                            list.stream()
+//                                    .filter(obj -> obj instanceof Long) // 过滤出 Long 类型的对象
+//                                    .map(obj -> (Long) obj) // 将 Object 转换为 Long
+//                                    .collect(Collectors.toList()) // 收集到一个 List<Long>
+//                    );
+//                }
+                List<Long> uids = Lists.newArrayList();
+                QueryWrapper<ChatGroupUser> groupWrapper = new QueryWrapper<ChatGroupUser>().eq("group_id", groupId);
+                List<ChatGroupUser> list = chatGroupUserService.list(groupWrapper);
+                if (list != null && !list.isEmpty()) {
+                    uids = list.stream()
+                            .map(ChatGroupUser::getUid)
+                            .collect(Collectors.toList());
+                }
+                log.info("群聊给客户端发送消息 uids:{}", uids);
+
+                for (Long userIdTo : uids) {
+//                    GroupMessageSync groupMessage1 = new GroupMessageSync();
+//                    groupMessage1.setGroupId(groupId);
+//                    groupMessage1.setMsgId(msgId);
+//                    groupMessage1.setRelatedUid(userIdTo);
+//                    groupMessage1.setQuoteMsgId(quoteMsgId);
+//                    groupMessage1.setMsgType(msgType);
+//                    groupMessage1.setOpType(opType);
+//                    groupMessage1.setMsgContent(msgContent);
+//                    groupMessage1.setMsgTime(new Date());
+//                    groupMessage1.setIsUnread(1);
+//                    groupMessageSyncService.save(groupMessage1);
+                    if (!Objects.equals(uidFrom, userIdTo)) {
+                        String pushMsg ="[图片]";
+                        if(!msgContent.startsWith("data")){
+                            pushMsg = AESDecryption.aesDecrypt(msgContent);
+                        }
+
+                        User userMsg = userService.getById(uidFrom);
+                        pushMsg = userMsg.getNickname() + ":" + pushMsg;
+                        ChatGroup chatGroup = chatGroupService.getById(groupId);
+                        //定义和赋值推送实体
+                        PushBean pushBean = new PushBean();
+                        pushBean.setTitle(chatGroup.getGroupName());
+                        pushBean.setAlert(pushMsg);
+                        //额外推送信息
+//                    Map<String,String> map = new HashMap<>();
+//                    map.put("userName","张三");
+//                    pushBean.setExtras(map);
+                        //进行推送，推送到指定Android客户端的用户，返回推送结果布尔值
+                        User byId = userService.getById(userIdTo);
+                        if (Objects.nonNull(byId)){
+                            String registerId = byId.getRegisterId();
+                            if (StringUtils.isNotBlank(registerId)) {
+                                String[] rids = new String[1];
+                                rids[0] = registerId;//指定id
+                                boolean flag = jiGuangService.pushAndroidAndIos(pushBean, rids);
+                            }
+                        }
+
+
+                        QueryWrapper<UserRemarkGroup> remarkGroupQueryWrapper = new QueryWrapper<UserRemarkGroup>().eq("uid", userIdTo).eq("group_id", groupId);
+                        UserRemarkGroup one = userRemarkGroupService.getOne(remarkGroupQueryWrapper);
+                        if (Objects.nonNull(one)) {
+                            one.setUnread(one.getUnread() + 1);
+                            userRemarkGroupService.updateById(one);
+                        } else {
+                            UserRemarkGroup userRemarkGroup = new UserRemarkGroup();
+                            userRemarkGroup.setUid(userIdTo);
+                            userRemarkGroup.setGroupId(groupId);
+                            userRemarkGroup.setUnread(1);
+                            userRemarkGroupService.save(userRemarkGroup);
+                        }
+
+//                        // 2、标记每个用户未读消息数
+//                        String keyUnread = GROUP_UNREAD_COUNT_KEY + ":"+ groupId;
+//                        RMap<String, Integer> unreadCountMap = redissonClient.getMap(key);
+//                        // 增加用户的未读消息数
+//                        unreadCountMap.compute(userIdTo.toString(), (k, v) -> (v == null) ? 1 : v + 1);
+//                        // 检查键是否存在并设置过期时间为1个月
+//                        RBucket<Object> bucketUnread = redissonClient.getBucket(keyUnread);
+//                        if (!bucketUnread.isExists()) {
+//                            bucketUnread.expire(30, TimeUnit.DAYS);
+//                        }
+
+                        QueryWrapper<ChatUserList> listQueryWrapper = new QueryWrapper<ChatUserList>()
+                                .eq("uid", userIdTo).eq("group_id", groupId);
+                        ChatUserList one1 = chatUserListService.getOne(listQueryWrapper);
+                        if (Objects.nonNull(one1)) {
+                            if (one1.getStatus().equals(1)) {
+                                one1.setStatus(0);
+                                one1.setUpdateTime(new Date());
+                                chatUserListService.updateById(one1);
+                            } else {
+                                one1.setUpdateTime(new Date());
+                                chatUserListService.updateById(one1);
+                            }
+                        } else {
+                            ChatUserList chatUserListGroup = new ChatUserList();
+                            chatUserListGroup.setUid(userIdTo);
+                            chatUserListGroup.setGroupId(groupId);
+                            chatUserListService.save(chatUserListGroup);
+                        }
+
+                    }
+
+
+                    Boolean online = userOnlineService.isOnline(userIdTo);
+                    log.info("给客户端发送消息 userId:{} online:{}", userIdTo, online);
+                    if (!online) {
+                        log.info("给客户端发送消息，对方不在线 userId:{} online:{}", userIdTo, online);
+                        continue;
+                    }
+                    String channelId = (String) redisUtils.getHashKey(RedisKeys.USER_ID_CHANNEL_ID_MAP, userIdTo.toString());
+                    log.info("给客户端发送消息 userId:{} online:{} channelId:{}", userIdTo, online, channelId);
+                    if (StringUtils.isBlank(channelId)) {
+                        log.info("给客户端发送消息，对方连接不存在 userId:{} online:{} channelId:{}", userIdTo, online, channelId);
+                        continue;
+                    }
+                    Map<String, ChannelMapObject> map = NettyChannelMap.getMap();
+                    log.info("给客户端发送消息 channelMap:{}", map);
+                    Channel channel = NettyChannelMap.getChannel(channelId);
+                    if (Objects.isNull(channel)) {
+                        log.info("给客户端发送消息，对方连接不存在 userId:{} online:{} channelId:{}", userIdTo, online, channelId);
+                        continue;
+                    }
+
+                    Userinfo userinfo = userinfoService.selectByUid(uidFrom);
+                    if (Objects.nonNull(userinfo)) {
+                        if (!userinfo.getIcon().startsWith("http"))
+                            userinfo.setIcon(ossProperties.getImgDomain() + userinfo.getIcon());
+                    }
+                    userinfo.setPhone("");
+                    Date msgTime = groupMessageSync.getMsgTime();
+                    SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+                    String formattedDate = formatter.format(msgTime);
+                    jsonObject.put("userinfo", userinfo);
+                    jsonObject.put("id", groupMessageSync.getId());
+                    jsonObject.put("msgId", groupMessageSync.getMsgId());
+                    jsonObject.put("msgTime", formattedDate);
+
+                    if (Objects.isNull(channel)) {
+                        log.error("给客户端发送消息 通道不存在");
+                        continue;
+                    }
+                    ChannelFuture future = channel.writeAndFlush(new TextWebSocketFrame(jsonObject.toJSONString()));
+                    log.info("给客户端发送消息 userId:{} online:{} channelId:{} channel:{}",
+                            userIdTo, online, channelId, channel);
+                    future.addListener(new ChannelFutureListener() {
+                        @Override
+                        public void operationComplete(ChannelFuture future) {
+                            if (future.isSuccess()) {
+                                log.info("给客户端发送消息，发送成功 userId:{} online:{} channelId:{} channel:{}",
+                                        userIdTo, online, channelId, channel);
+                            } else {
+                                log.info("给客户端发送消息，发送失败 userId:{} online:{} channelId:{} channel:{}",
+                                        userIdTo, online, channelId, channel);
+                                future.cause().printStackTrace();
+                            }
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    @Override
+    public void channelUnregistered(ChannelHandlerContext ctx) throws Exception {
+        ctx.fireChannelUnregistered();
+    }
+
+
+    @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        Channel channel = ctx.channel();
+        log.info("JsonWebSocketFrameHandler.exceptionCaught 异常处理，关闭通道 {}", channel.id());
+        ctx.close();
+        NettyChannelMap.remove((SocketChannel) channel);
+        log.info("ConnectServerHandler.exceptionCaught 当前连接数 {}", NettyChannelMap.getMap().size());
+        cause.printStackTrace();
+    }
+
+}

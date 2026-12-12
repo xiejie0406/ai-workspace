@@ -1,0 +1,20 @@
+# 示例文件不会自动加载。使用本文件时显式设置SPRING_CONFIG_IMPORT=classpath:mixun-connection.example.yml，
+# 再设置下列MIXUN_DB_*变量和MIXUN_ENABLED=true。
+# 不加载本文件时，也可直接设置标准环境变量MIXUN_ENABLED、MIXUN_DATABASE_URL、
+# MIXUN_DATABASE_SCHEMA、MIXUN_DATABASE_USERNAME、MIXUN_DATABASE_PASSWORD（及可选MIXUN_DATABASE_SOURCE）。
+# 确认既有密询业务库、账号权限和备份后再开启；示例无实际账号、密码或业务库初始化步骤。
+# 不创建数据库、不执行SQL；不从源项目复制凭据。
+# 用户已批准迁入当前若依库：显式SOURCE=ruoyi、SCHEMA=ry-vue复用dynamicDataSource；
+# 此模式不配置URL/用户名/密码，不新建pool，实际平台主/从路由库名均须一致。
+# 默认configured模式仍只接受既有mixun或mixun_test，不静默回退ry-vue。
+mixun:
+  enabled: false
+  database:
+    source: ${MIXUN_DB_SOURCE:configured}
+    url: ${MIXUN_DB_URL:}
+    schema: ${MIXUN_DB_SCHEMA:}
+    username: ${MIXUN_DB_USERNAME:}
+    password: ${MIXUN_DB_PASSWORD:}
+# MIXUN_DB_URL 应指向已存在的mixun或mixun_test库及已有MySQL实例。
+# 使用既有连接Bean时设置mixun.database.source=existing，并用@Bean(name="mixunBusinessDataSource",defaultCandidate=false)注册；仍须设置schema并通过URL核对。
+# Redis直接复用平台已配置的Standalone连接；不新增Redis实例或复制数据。

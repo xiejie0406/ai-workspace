@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserSpouseConfigMapper">
+
+    <resultMap type="UserSpouseConfig" id="UserSpouseConfigResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="city"    column="city"    />
+        <result property="sex"    column="sex"    />
+        <result property="age"    column="age"    />
+        <result property="constellation"    column="constellation"    />
+        <result property="height"    column="height"    />
+        <result property="zodiac"    column="zodiac"    />
+
+    </resultMap>
+
+    <sql id="selectUserSpouseConfigVo">
+        select id, uid, city, sex, age, constellation, height, zodiac from w_user_spouse_config
+    </sql>
+
+    <select id="selectUserSpouseConfigList" parameterType="UserSpouseConfig" resultMap="UserSpouseConfigResult">
+        <include refid="selectUserSpouseConfigVo"/>
+        <where>
+            <if test="city != null  and city != ''"> and city = #{city}</if>
+            <if test="uid != null"> and uid = #{uid}</if>
+            <if test="sex != null  and sex != ''"> and sex = #{sex}</if>
+            <if test="age != null  and age != ''"> and age = #{age}</if>
+            <if test="constellation != null  and constellation != ''"> and constellation = #{constellation}</if>
+            <if test="height != null  and height != ''"> and height = #{height}</if>
+            <if test="zodiac != null  and zodiac != ''"> and zodiac = #{zodiac}</if>
+        </where>
+    </select>
+
+    <select id="selectUserSpouseConfigById" parameterType="Long" resultMap="UserSpouseConfigResult">
+        <include refid="selectUserSpouseConfigVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertUserSpouseConfig" parameterType="UserSpouseConfig" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_spouse_config
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="city != null">city,</if>
+            <if test="uid != null">uid,</if>
+            <if test="sex != null">sex,</if>
+            <if test="age != null">age,</if>
+            <if test="constellation != null">constellation,</if>
+            <if test="height != null">height,</if>
+            <if test="zodiac != null">zodiac,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="city != null">#{city},</if>
+            <if test="uid != null">#{uid},</if>
+            <if test="sex != null">#{sex},</if>
+            <if test="age != null">#{age},</if>
+            <if test="constellation != null">#{constellation},</if>
+            <if test="height != null">#{height},</if>
+            <if test="zodiac != null">#{zodiac},</if>
+        </trim>
+    </insert>
+
+    <update id="updateUserSpouseConfig" parameterType="UserSpouseConfig">
+        update w_user_spouse_config
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="city != null">city = #{city},</if>
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="constellation != null">constellation = #{constellation},</if>
+            <if test="height != null">height = #{height},</if>
+            <if test="zodiac != null">zodiac = #{zodiac},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteUserSpouseConfigById" parameterType="Long">
+        delete from w_user_spouse_config where id = #{id}
+    </delete>
+
+
+    <!--插入数据-->
+    <insert id="insertConditioninfo" parameterType="map">
+        insert into w_user_spouse_config values (#{id},#{uid},#{city},#{sex},#{age},#{constellation},#{height},#{zodiac})
+    </insert>
+
+    <!--查询全部的数据-->
+    <select id="selectCondition" resultType="map">
+        select uid, city,sex,age,constellation,height,zodiac from w_user_spouse_config
+    </select>
+
+    <!--查询信息-->
+    <select id="selectConditioninfo" resultType="map">
+        select * from w_user_spouse_config
+    </select>
+
+    <!--修改当前的项目-->
+    <update id="updateUserSpouseConfiginfo" parameterType="map">
+        update w_user_spouse_config
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="city != null">city = #{city},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="constellation != null">constellation = #{constellation},</if>
+            <if test="height != null">height = #{height},</if>
+            <if test="zodiac != null">zodiac = #{zodiac},</if>
+        </trim>
+    </update>
+
+
+    <delete id="deleteUserSpouseConfigByIds" parameterType="String">
+        delete from w_user_spouse_config where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

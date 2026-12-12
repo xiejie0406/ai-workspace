@@ -1,0 +1,70 @@
+package com.ruoyi.mixun.chat.utils.kafka;
+
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.producer.RecordMetadata;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.stereotype.Component;
+import org.springframework.util.concurrent.ListenableFuture;
+import org.springframework.util.concurrent.ListenableFutureCallback;
+
+
+@com.ruoyi.mixun.integration.MixunEnabled
+
+
+@Component("com.ruoyi.mixun.chat.utils.kafka.KafkaSender")
+@Slf4j(topic = "kafka")
+public class KafkaSender {
+
+
+    @Autowired
+    @Qualifier("kafkaTemplate")
+    private KafkaTemplate<String, String> kafkaTemplate;
+
+    @Autowired
+    @Qualifier("kafkaSenderIOThreadPoolTaskExecutor")
+    private ThreadPoolTaskExecutor kafkaIOThreadPoolTaskExecutor;
+
+    public void send(final String topic, final String data) {
+        kafkaIOThreadPoolTaskExecutor.execute(() -> {
+            log.info("发送数据到kafka队列 [{}]: {}", topic, data);
+            ListenableFuture<SendResult<String, String>> future = kafkaTemplate.send(topic, data);
+            future.addCallback(new ListenableFutureCallback<SendResult<String, String>>() {
+                @Override
+                public void onFailure(Throwable ex) {
+                    log.error("发送数据到kafka队列 [" + topic + "] 失败: " + data, ex);
+                }
+
+                @Override
+                public void onSuccess(SendResult<String, String> result) {
+                    RecordMetadata recordMetadata = result.getRecordMetadata();
+                    log.info("发送数据到kafka队列 [{}] 成功，offset:{}, data:{}", topic, recordMetadata.offset(), data);
+                }
+            });
+        });
+    }
+
+
+    public void sendChannelKafka(final String topic, final String data) {
+        kafkaIOThreadPoolTaskExecutor.execute(() -> {
+            log.info("发送数据到Channel-kafka队列 [{}]: {}", topic, data);
+            ListenableFuture<SendResult<String, String>> future = kafkaTemplate.send(topic, data);
+            future.addCallback(new ListenableFutureCallback<SendResult<String, String>>() {
+                @Override
+                public void onFailure(Throwable ex) {
+                    log.error("发送数据到Channel-kafka队列 [" + topic + "] 失败: " + data, ex);
+                }
+
+                @Override
+                public void onSuccess(SendResult<String, String> result) {
+                    RecordMetadata recordMetadata = result.getRecordMetadata();
+                    log.info("发送数据到Channel-kafka队列 [{}] 成功，offset:{}, data:{}", topic, recordMetadata.offset(), data);
+                }
+            });
+        });
+    }
+
+}

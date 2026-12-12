@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.AppUpdateFileMapper">
+
+    <resultMap type="AppUpdateFile" id="AppUpdateFileResult">
+        <result property="id"    column="id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="versionCode"    column="version_code"    />
+        <result property="ch"    column="ch"    />
+        <result property="downloadUrl"    column="download_url"    />
+        <result property="enabled"    column="enabled"    />
+    </resultMap>
+
+    <sql id="selectAppUpdateFileVo">
+        select id, app_id, version_code, ch, download_url, enabled from m_app_update_file
+    </sql>
+
+    <select id="selectAppUpdateFileList" parameterType="AppUpdateFile" resultMap="AppUpdateFileResult">
+        <include refid="selectAppUpdateFileVo"/>
+        <where>
+            <if test="appId != null "> and app_id = #{appId}</if>
+            <if test="versionCode != null "> and version_code = #{versionCode}</if>
+            <if test="ch != null  and ch != ''"> and ch = #{ch}</if>
+            <if test="enabled != null "> and enabled = #{enabled}</if>
+        </where>
+        order by ${sortBy_} ${sortord}
+    </select>
+
+    <select id="selectAppUpdateFileById" parameterType="Long" resultMap="AppUpdateFileResult">
+        <include refid="selectAppUpdateFileVo"/>
+        where id = #{id}
+    </select>
+
+
+    <select id="selectJoinList" parameterType="Integer" resultType="com.ruoyi.mixun.dto.AppUpdateFileDTO">
+        select
+        a.id id,
+        a.app_id appId,
+        a.version_code versionCode,
+        a.ch ch,
+        a.download_url downloadUrl,
+        a.enabled enabled
+        ,b.pkg_name pkgName
+        from m_app_update_file a
+        left join m_app_info b on a.app_id = b.id
+    <where>
+            <if test="appId != null "> and app_id = #{appId}</if>
+                <if test="versionCode != null "> and version_code = #{versionCode}</if>
+                <if test="ch != null  and ch != ''"> and ch = #{ch}</if>
+                <if test="enabled != null "> and enabled = #{enabled}</if>
+        </where>
+    </select>
+
+
+
+    <insert id="insertAppUpdateFile" parameterType="AppUpdateFile" useGeneratedKeys="true" keyProperty="id">
+        insert into m_app_update_file
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="appId != null">app_id,</if>
+            <if test="versionCode != null">version_code,</if>
+            <if test="ch != null and ch != ''">ch,</if>
+            <if test="downloadUrl != null and downloadUrl != ''">download_url,</if>
+            <if test="enabled != null">enabled,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="appId != null">#{appId},</if>
+            <if test="versionCode != null">#{versionCode},</if>
+            <if test="ch != null and ch != ''">#{ch},</if>
+            <if test="downloadUrl != null and downloadUrl != ''">#{downloadUrl},</if>
+            <if test="enabled != null">#{enabled},</if>
+         </trim>
+    </insert>
+
+    <update id="updateAppUpdateFile" parameterType="AppUpdateFile">
+        update m_app_update_file
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="appId != null">app_id = #{appId},</if>
+            <if test="versionCode != null">version_code = #{versionCode},</if>
+            <if test="ch != null and ch != ''">ch = #{ch},</if>
+            <if test="downloadUrl != null and downloadUrl != ''">download_url = #{downloadUrl},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteAppUpdateFileById" parameterType="Long">
+        delete from m_app_update_file where id = #{id}
+    </delete>
+
+    <delete id="deleteAppUpdateFileByIds" parameterType="String">
+        delete from m_app_update_file where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserAlipayBindingMapper">
+    
+    <resultMap type="UserAlipayBinding" id="UserAlipayBindingResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="alipayAccount"    column="alipay_account"    />
+        <result property="realName"    column="real_name"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectUserAlipayBindingVo">
+        select id, uid, alipay_account, real_name, create_time, update_time from w_user_alipay_binding
+    </sql>
+
+    <select id="selectUserAlipayBindingList" parameterType="UserAlipayBinding" resultMap="UserAlipayBindingResult">
+        <include refid="selectUserAlipayBindingVo"/>
+        <where>  
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="alipayAccount != null  and alipayAccount != ''"> and alipay_account = #{alipayAccount}</if>
+            <if test="realName != null  and realName != ''"> and real_name = #{realName}</if>
+        </where>
+    </select>
+    
+    <select id="selectUserAlipayBindingById" parameterType="Long" resultMap="UserAlipayBindingResult">
+        <include refid="selectUserAlipayBindingVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertUserAlipayBinding" parameterType="UserAlipayBinding" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_alipay_binding
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="alipayAccount != null and alipayAccount != ''">alipay_account,</if>
+            <if test="realName != null and realName != ''">real_name,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="alipayAccount != null and alipayAccount != ''">#{alipayAccount},</if>
+            <if test="realName != null and realName != ''">#{realName},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateUserAlipayBinding" parameterType="UserAlipayBinding">
+        update w_user_alipay_binding
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="alipayAccount != null and alipayAccount != ''">alipay_account = #{alipayAccount},</if>
+            <if test="realName != null and realName != ''">real_name = #{realName},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteUserAlipayBindingById" parameterType="Long">
+        delete from w_user_alipay_binding where id = #{id}
+    </delete>
+
+    <delete id="deleteUserAlipayBindingByIds" parameterType="String">
+        delete from w_user_alipay_binding where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

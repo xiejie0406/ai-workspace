@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.AppUpdateMapper">
+
+    <resultMap type="AppUpdate" id="AppUpdateResult">
+        <result property="id"    column="id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="versionName"    column="version_name"    />
+        <result property="versionCode"    column="version_code"    />
+        <result property="isForced"    column="is_forced"    />
+        <result property="releaseTime"    column="release_time"    />
+        <result property="releaseDesc"    column="release_desc"    />
+        <result property="downloadUrl"    column="download_url"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectAppUpdateVo">
+        select id, app_id, version_name, version_code, is_forced, release_time, release_desc, download_url, create_time from m_app_update
+    </sql>
+
+    <select id="selectAppUpdateList" parameterType="AppUpdate" resultMap="AppUpdateResult">
+        <include refid="selectAppUpdateVo"/>
+        <where>
+            <if test="appId != null "> and app_id = #{appId}</if>
+            <if test="versionName != null  and versionName != ''"> and version_name like concat('%', #{versionName}, '%')</if>
+            <if test="versionCode != null "> and version_code = #{versionCode}</if>
+            <if test="params.beginReleaseTime != null and params.beginReleaseTime != '' and params.endReleaseTime != null and params.endReleaseTime != ''"> and release_time between #{params.beginReleaseTime} and #{params.endReleaseTime}</if>
+        </where>
+        order by ${sortBy_} ${sortord}
+    </select>
+
+    <select id="selectAppUpdateById" parameterType="Integer" resultMap="AppUpdateResult">
+        <include refid="selectAppUpdateVo"/>
+        where id = #{id}
+    </select>
+
+    <select id="selectJoinList" parameterType="Integer" resultType="com.ruoyi.mixun.dto.AppUpdateDTO">
+        select
+               a.id id,
+               a.app_id appId,
+               a.version_name versionName,
+               a.version_code versionCode,
+               a.is_forced isForced,
+               a.release_time releaseTime,
+               a.release_desc releaseDesc,
+               a.download_url downloadUrl,
+               a.create_time createTime,
+               b.pkg_name pkgName
+        from m_app_update a
+        left join m_app_info b on a.app_id = b.id
+        <where>
+            <if test="appId != null "> and a.app_id = #{appId}</if>
+            <if test="isForced != null "> and a.is_forced = #{isForced}</if>
+            <if test="versionName != null  and versionName != ''"> and a.version_name like concat('%', #{versionName}, '%')</if>
+            <if test="versionCode != null "> and a.version_code = #{versionCode}</if>
+            <if test="params.beginReleaseTime != null and params.beginReleaseTime != '' and params.endReleaseTime != null and params.endReleaseTime != ''"> and a.release_time between #{params.beginReleaseTime} and #{params.endReleaseTime}</if>
+        </where>
+    </select>
+
+
+    <insert id="insertAppUpdate" parameterType="AppUpdate" useGeneratedKeys="true" keyProperty="id">
+        insert into m_app_update
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="appId != null">app_id,</if>
+            <if test="versionName != null and versionName != ''">version_name,</if>
+            <if test="versionCode != null">version_code,</if>
+            <if test="isForced != null">is_forced,</if>
+            <if test="releaseTime != null">release_time,</if>
+            <if test="releaseDesc != null">release_desc,</if>
+            <if test="downloadUrl != null and downloadUrl != ''">download_url,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="appId != null">#{appId},</if>
+            <if test="versionName != null and versionName != ''">#{versionName},</if>
+            <if test="versionCode != null">#{versionCode},</if>
+            <if test="isForced != null">#{isForced},</if>
+            <if test="releaseTime != null">#{releaseTime},</if>
+            <if test="releaseDesc != null">#{releaseDesc},</if>
+            <if test="downloadUrl != null and downloadUrl != ''">#{downloadUrl},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updateAppUpdate" parameterType="AppUpdate">
+        update m_app_update
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="appId != null">app_id = #{appId},</if>
+            <if test="versionName != null and versionName != ''">version_name = #{versionName},</if>
+            <if test="versionCode != null">version_code = #{versionCode},</if>
+            <if test="isForced != null">is_forced = #{isForced},</if>
+            <if test="releaseTime != null ">release_time = #{releaseTime},</if>
+            <if test="releaseDesc != null">release_desc = #{releaseDesc},</if>
+            <if test="downloadUrl != null and downloadUrl != ''">download_url = #{downloadUrl},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteAppUpdateById" parameterType="Integer">
+        delete from m_app_update where id = #{id}
+    </delete>
+
+    <delete id="deleteAppUpdateByIds" parameterType="String">
+        delete from m_app_update where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

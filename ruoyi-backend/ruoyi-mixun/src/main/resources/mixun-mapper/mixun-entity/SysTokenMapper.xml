@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.SysTokenMapper">
+
+    <resultMap type="SysToken" id="SysTokenResult">
+        <result property="id"    column="id"    />
+        <result property="accessToken"    column="access_token"    />
+        <result property="expiresIn"    column="expires_in"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="appid"    column="appid"    />
+        <result property="appsecret"    column="appsecret"    />
+        <result property="page"    column="page"    />
+        <result property="accountId"    column="account_id"    />
+    </resultMap>
+
+    <sql id="selectSysTokenVo">
+        select id, access_token, expires_in, update_time, appid, appsecret, page, account_id from sys_token
+    </sql>
+
+    <select id="selectSysTokenList" parameterType="SysToken" resultMap="SysTokenResult">
+        <include refid="selectSysTokenVo"/>
+        <where>
+            <if test="accessToken != null  and accessToken != ''"> and access_token = #{accessToken}</if>
+            <if test="expiresIn != null  and expiresIn != ''"> and expires_in = #{expiresIn}</if>
+            <if test="appid != null  and appid != ''"> and appid = #{appid}</if>
+            <if test="appsecret != null  and appsecret != ''"> and appsecret = #{appsecret}</if>
+            <if test="page != null  and page != ''"> and page = #{page}</if>
+            <if test="accountId != null  and accountId != ''"> and account_id = #{accountId}</if>
+        </where>
+    </select>
+
+    <select id="selectSysTokenById" parameterType="Long" resultMap="SysTokenResult">
+        <include refid="selectSysTokenVo"/>
+        where id = #{id}
+    </select>
+
+
+    <!--获取我们的token-->
+    <select id="getToken" resultType="java.util.Map">
+        select access_token as accessToken,
+               expires_in as expiresIn,
+               date(update_time) as updateTime,
+               appid,
+               appsecret,
+               page,
+               account_id as accountId
+        from  sys_token
+    </select>
+
+    <insert id="insertSysToken" parameterType="SysToken" useGeneratedKeys="true" keyProperty="id">
+        insert into sys_token
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="accessToken != null">access_token,</if>
+            <if test="expiresIn != null">expires_in,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="appid != null">appid,</if>
+            <if test="appsecret != null">appsecret,</if>
+            <if test="page != null">page,</if>
+            <if test="accountId != null">account_id,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="accessToken != null">#{accessToken},</if>
+            <if test="expiresIn != null">#{expiresIn},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="appid != null">#{appid},</if>
+            <if test="appsecret != null">#{appsecret},</if>
+            <if test="page != null">#{page},</if>
+            <if test="accountId != null">#{accountId},</if>
+        </trim>
+    </insert>
+
+    <update id="updateSysToken" parameterType="SysToken">
+        update sys_token
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="accessToken != null">access_token = #{accessToken},</if>
+            <if test="expiresIn != null">expires_in = #{expiresIn},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="appid != null">appid = #{appid},</if>
+            <if test="appsecret != null">appsecret = #{appsecret},</if>
+            <if test="page != null">page = #{page},</if>
+            <if test="accountId != null">account_id = #{accountId},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+
+    <!--修改我们的token-->
+    <!--把我们的对象传递进来-->
+    <update id="updateToken" parameterType="SysToken">
+        update sys_token set access_token=#{accessToken} ,update_time=#{updateTime}
+    </update>
+
+    <delete id="deleteSysTokenById" parameterType="Long">
+        delete from sys_token where id = #{id}
+    </delete>
+
+    <delete id="deleteSysTokenByIds" parameterType="String">
+        delete from sys_token where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

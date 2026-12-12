@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.MessageSyncMapper">
+
+    <resultMap type="MessageSync" id="MessageSyncResult">
+        <result property="id"    column="id"    />
+        <result property="groupId"    column="group_id"    />
+        <result property="fromUid"    column="from_uid"    />
+        <result property="toUid"    column="to_uid"    />
+        <result property="chatType"    column="chat_type"    />
+        <result property="quoteMsgId"    column="quote_msg_id"    />
+        <result property="msgId"    column="msg_id"    />
+        <result property="msgType"    column="msg_type"    />
+        <result property="msgContent"    column="msg_content"    />
+        <result property="opType"    column="op_type"    />
+        <result property="opReason"    column="op_reason"    />
+        <result property="position"    column="position"    />
+        <result property="minutes"    column="minutes"    />
+        <result property="msgTime"    column="msg_time"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="longitude"    column="longitude"    />
+        <result property="latitude"    column="latitude"    />
+        <result property="likeNum"    column="like_num"    />
+        <result property="isUnread"    column="is_unread"    />
+    </resultMap>
+
+    <sql id="selectMessageSyncVo">
+        select id, group_id, from_uid, to_uid, chat_type, quote_msg_id, msg_id, msg_type, msg_content, op_type, op_reason, position, minutes, msg_time, create_time, longitude, latitude, like_num, is_unread from w_chat_message_1
+    </sql>
+
+    <select id="selectMessageSyncList" parameterType="MessageSync" resultMap="MessageSyncResult">
+        <include refid="selectMessageSyncVo"/>
+        <where>
+            <if test="groupId != null "> and group_id = #{groupId}</if>
+            <if test="fromUid != null "> and from_uid = #{fromUid}</if>
+            <if test="toUid != null "> and to_uid = #{toUid}</if>
+            <if test="chatType != null "> and chat_type = #{chatType}</if>
+            <if test="quoteMsgId != null "> and quote_msg_id = #{quoteMsgId}</if>
+            <if test="msgId != null  and msgId != ''"> and msg_id = #{msgId}</if>
+            <if test="msgType != null "> and msg_type = #{msgType}</if>
+            <if test="isUnread != null "> and is_unread = #{isUnread}</if>
+            <if test="msgContent != null  and msgContent != ''"> and msg_content = #{msgContent}</if>
+            <if test="opType != null "> and op_type = #{opType}</if>
+            <if test="position != null  and position != ''"> and position = #{position}</if>
+            <if test="params.beginMsgTime != null and params.beginMsgTime != '' and params.endMsgTime != null and params.endMsgTime != ''"> and msg_time between #{params.beginMsgTime} and #{params.endMsgTime}</if>
+        </where>
+    </select>
+
+    <select id="selectMessageSyncById" parameterType="Integer" resultMap="MessageSyncResult">
+        <include refid="selectMessageSyncVo"/>
+        where id = #{id}
+    </select>
+
+
+    <insert id="insertMessageSync" parameterType="MessageSync" useGeneratedKeys="true" keyProperty="id">
+        insert into w_chat_message_1
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="groupId != null">group_id,</if>
+            <if test="fromUid != null">from_uid,</if>
+            <if test="toUid != null">to_uid,</if>
+            <if test="chatType != null">chat_type,</if>
+            <if test="quoteMsgId != null">quote_msg_id,</if>
+            <if test="msgId != null and msgId != ''">msg_id,</if>
+            <if test="msgType != null">msg_type,</if>
+            <if test="msgContent != null and msgContent != ''">msg_content,</if>
+            <if test="opType != null">op_type,</if>
+            <if test="opReason != null">op_reason,</if>
+            <if test="position != null and position != ''">position,</if>
+            <if test="minutes != null">minutes,</if>
+            <if test="msgTime != null">msg_time,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="longitude != null">longitude,</if>
+            <if test="latitude != null">latitude,</if>
+            <if test="likeNum != null">like_num,</if>
+            <if test="isUnread != null">is_unread,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="groupId != null">#{groupId},</if>
+            <if test="fromUid != null">#{fromUid},</if>
+            <if test="toUid != null">#{toUid},</if>
+            <if test="chatType != null">#{chatType},</if>
+            <if test="quoteMsgId != null">#{quoteMsgId},</if>
+            <if test="msgId != null and msgId != ''">#{msgId},</if>
+            <if test="msgType != null">#{msgType},</if>
+            <if test="msgContent != null and msgContent != ''">#{msgContent},</if>
+            <if test="opType != null">#{opType},</if>
+            <if test="opReason != null">#{opReason},</if>
+            <if test="position != null and position != ''">#{position},</if>
+            <if test="minutes != null">#{minutes},</if>
+            <if test="msgTime != null">#{msgTime},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="longitude != null">#{longitude},</if>
+            <if test="latitude != null">#{latitude},</if>
+            <if test="likeNum != null">#{likeNum},</if>
+            <if test="isUnread != null">#{isUnread},</if>
+         </trim>
+    </insert>
+
+    <update id="updateMessageSync" parameterType="MessageSync">
+        update w_chat_message_1
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="groupId != null">group_id = #{groupId},</if>
+            <if test="fromUid != null">from_uid = #{fromUid},</if>
+            <if test="toUid != null">to_uid = #{toUid},</if>
+            <if test="chatType != null">chat_type = #{chatType},</if>
+            <if test="quoteMsgId != null">quote_msg_id = #{quoteMsgId},</if>
+            <if test="msgId != null and msgId != ''">msg_id = #{msgId},</if>
+            <if test="msgType != null">msg_type = #{msgType},</if>
+            <if test="msgContent != null and msgContent != ''">msg_content = #{msgContent},</if>
+            <if test="opType != null">op_type = #{opType},</if>
+            <if test="opReason != null">op_reason = #{opReason},</if>
+            <if test="position != null and position != ''">position = #{position},</if>
+            <if test="minutes != null">minutes = #{minutes},</if>
+            <if test="msgTime != null">msg_time = #{msgTime},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="longitude != null">longitude = #{longitude},</if>
+            <if test="latitude != null">latitude = #{latitude},</if>
+            <if test="likeNum != null">like_num = #{likeNum},</if>
+            <if test="isUnread != null">is_unread = #{isUnread},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteMessageSyncById" parameterType="Integer">
+        delete from w_chat_message_1 where id = #{id}
+    </delete>
+
+    <delete id="deleteMessageSyncByEntity" parameterType="MessageSync">
+        delete from w_chat_message_1
+        <where>
+            <if test="chatType != null "> and chat_type != #{chatType}</if>
+            <if test="likeNum != null "> and like_num = #{likeNum}</if>
+            <if test="createTime != null"> and create_time &lt; #{createTime}</if>
+        </where>
+    </delete>
+
+    <delete id="deleteMessageSyncByIds" parameterType="String">
+        delete from w_chat_message_1 where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserEnrollMapper">
+    
+    <resultMap type="UserEnroll" id="UserEnrollResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="lastEnrollDate"    column="last_enroll_date"    />
+        <result property="totalAward"    column="total_award"    />
+        <result property="enrollCount"    column="enroll_count"    />
+        <result property="createAt"    column="create_at"    />
+        <result property="updateAt"    column="update_at"    />
+    </resultMap>
+
+    <sql id="selectUserEnrollVo">
+        select id, uid, last_enroll_date, total_award, enroll_count, create_at, update_at from w_user_enroll
+    </sql>
+
+    <select id="selectUserEnrollList" parameterType="UserEnroll" resultMap="UserEnrollResult">
+        <include refid="selectUserEnrollVo"/>
+        <where>  
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="params.beginLastEnrollDate != null and params.beginLastEnrollDate != '' and params.endLastEnrollDate != null and params.endLastEnrollDate != ''"> and last_enroll_date between #{params.beginLastEnrollDate} and #{params.endLastEnrollDate}</if>
+            <if test="params.beginCreateAt != null and params.beginCreateAt != '' and params.endCreateAt != null and params.endCreateAt != ''"> and create_at between #{params.beginCreateAt} and #{params.endCreateAt}</if>
+        </where>
+    </select>
+    
+    <select id="selectUserEnrollById" parameterType="Long" resultMap="UserEnrollResult">
+        <include refid="selectUserEnrollVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertUserEnroll" parameterType="UserEnroll" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_enroll
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="lastEnrollDate != null and lastEnrollDate != ''">last_enroll_date,</if>
+            <if test="totalAward != null">total_award,</if>
+            <if test="enrollCount != null">enroll_count,</if>
+            <if test="createAt != null">create_at,</if>
+            <if test="updateAt != null">update_at,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="lastEnrollDate != null and lastEnrollDate != ''">#{lastEnrollDate},</if>
+            <if test="totalAward != null">#{totalAward},</if>
+            <if test="enrollCount != null">#{enrollCount},</if>
+            <if test="createAt != null">#{createAt},</if>
+            <if test="updateAt != null">#{updateAt},</if>
+         </trim>
+    </insert>
+
+    <update id="updateUserEnroll" parameterType="UserEnroll">
+        update w_user_enroll
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="lastEnrollDate != null and lastEnrollDate != ''">last_enroll_date = #{lastEnrollDate},</if>
+            <if test="totalAward != null">total_award = #{totalAward},</if>
+            <if test="enrollCount != null">enroll_count = #{enrollCount},</if>
+            <if test="createAt != null">create_at = #{createAt},</if>
+            <if test="updateAt != null">update_at = #{updateAt},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteUserEnrollById" parameterType="Long">
+        delete from w_user_enroll where id = #{id}
+    </delete>
+
+    <delete id="deleteUserEnrollByIds" parameterType="String">
+        delete from w_user_enroll where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

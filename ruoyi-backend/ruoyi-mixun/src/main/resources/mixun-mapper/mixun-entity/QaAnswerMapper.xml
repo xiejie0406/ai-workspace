@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.QaAnswerMapper">
+    
+    <resultMap type="QaAnswer" id="QaAnswerResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="questonId"    column="queston_id"    />
+        <result property="optionNo"    column="option_no"    />
+        <result property="optionContent"    column="option_content"    />
+        <result property="isAnswer"    column="is_answer"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectQaAnswerVo">
+        select id, uid, paper_id, queston_id, option_no, option_content, is_answer, create_time from w_qa_answer
+    </sql>
+
+    <select id="selectQaAnswerList" parameterType="QaAnswer" resultMap="QaAnswerResult">
+        <include refid="selectQaAnswerVo"/>
+        <where>  
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="paperId != null "> and paper_id = #{paperId}</if>
+            <if test="questonId != null "> and queston_id = #{questonId}</if>
+            <if test="isAnswer != null "> and is_answer = #{isAnswer}</if>
+        </where>
+    </select>
+    
+    <select id="selectQaAnswerById" parameterType="Long" resultMap="QaAnswerResult">
+        <include refid="selectQaAnswerVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertQaAnswer" parameterType="QaAnswer" useGeneratedKeys="true" keyProperty="id">
+        insert into w_qa_answer
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="paperId != null">paper_id,</if>
+            <if test="questonId != null">queston_id,</if>
+            <if test="optionNo != null">option_no,</if>
+            <if test="optionContent != null">option_content,</if>
+            <if test="isAnswer != null">is_answer,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="paperId != null">#{paperId},</if>
+            <if test="questonId != null">#{questonId},</if>
+            <if test="optionNo != null">#{optionNo},</if>
+            <if test="optionContent != null">#{optionContent},</if>
+            <if test="isAnswer != null">#{isAnswer},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateQaAnswer" parameterType="QaAnswer">
+        update w_qa_answer
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="paperId != null">paper_id = #{paperId},</if>
+            <if test="questonId != null">queston_id = #{questonId},</if>
+            <if test="optionNo != null">option_no = #{optionNo},</if>
+            <if test="optionContent != null">option_content = #{optionContent},</if>
+            <if test="isAnswer != null">is_answer = #{isAnswer},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteQaAnswerById" parameterType="Long">
+        delete from w_qa_answer where id = #{id}
+    </delete>
+
+    <delete id="deleteQaAnswerByIds" parameterType="String">
+        delete from w_qa_answer where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

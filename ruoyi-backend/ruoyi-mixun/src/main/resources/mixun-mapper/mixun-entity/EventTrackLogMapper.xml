@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.EventTrackLogMapper">
+    
+    <resultMap type="EventTrackLog" id="EventTrackLogResult">
+        <result property="id"    column="id"    />
+        <result property="eventType"    column="event_type"    />
+        <result property="eventName"    column="event_name"    />
+        <result property="pageFrom"    column="page_from"    />
+        <result property="uid"    column="uid"    />
+        <result property="appId"    column="app_id"    />
+        <result property="platType"    column="plat_type"    />
+        <result property="ch"    column="ch"    />
+        <result property="ver"    column="ver"    />
+        <result property="deviceType"    column="device_type"    />
+        <result property="deviceId"    column="device_id"    />
+        <result property="androidId"    column="android_id"    />
+        <result property="imei"    column="imei"    />
+        <result property="oaid"    column="oaid"    />
+        <result property="mac"    column="mac"    />
+        <result property="brand"    column="brand"    />
+        <result property="model"    column="model"    />
+        <result property="pkg"    column="pkg"    />
+        <result property="smid"    column="smid"    />
+        <result property="ip"    column="ip"    />
+        <result property="time"    column="time"    />
+    </resultMap>
+
+    <sql id="selectEventTrackLogVo">
+        select id, event_type, event_name, page_from, uid, app_id, plat_type, ch, ver, device_type, device_id, android_id, imei, oaid, mac, brand, model, pkg, smid, ip, time from w_event_track_log
+    </sql>
+
+    <select id="selectEventTrackLogList" parameterType="EventTrackLog" resultMap="EventTrackLogResult">
+        <include refid="selectEventTrackLogVo"/>
+        <where>  
+            <if test="eventType != null  and eventType != ''"> and event_type = #{eventType}</if>
+            <if test="eventName != null  and eventName != ''"> and event_name like concat('%', #{eventName}, '%')</if>
+            <if test="pageFrom != null  and pageFrom != ''"> and page_from = #{pageFrom}</if>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="appId != null  and appId != ''"> and app_id = #{appId}</if>
+            <if test="platType != null "> and plat_type = #{platType}</if>
+            <if test="ch != null  and ch != ''"> and ch = #{ch}</if>
+            <if test="ver != null  and ver != ''"> and ver = #{ver}</if>
+            <if test="deviceType != null "> and device_type = #{deviceType}</if>
+            <if test="deviceId != null  and deviceId != ''"> and device_id = #{deviceId}</if>
+            <if test="androidId != null  and androidId != ''"> and android_id = #{androidId}</if>
+            <if test="imei != null  and imei != ''"> and imei = #{imei}</if>
+            <if test="oaid != null  and oaid != ''"> and oaid = #{oaid}</if>
+            <if test="mac != null  and mac != ''"> and mac = #{mac}</if>
+            <if test="brand != null  and brand != ''"> and brand = #{brand}</if>
+            <if test="model != null  and model != ''"> and model = #{model}</if>
+            <if test="pkg != null  and pkg != ''"> and pkg = #{pkg}</if>
+            <if test="smid != null  and smid != ''"> and smid = #{smid}</if>
+            <if test="ip != null  and ip != ''"> and ip = #{ip}</if>
+            <if test="time != null "> and time = #{time}</if>
+        </where>
+    </select>
+    
+    <select id="selectEventTrackLogById" parameterType="Long" resultMap="EventTrackLogResult">
+        <include refid="selectEventTrackLogVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertEventTrackLog" parameterType="EventTrackLog">
+        insert into w_event_track_log
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="id != null">id,</if>
+            <if test="eventType != null">event_type,</if>
+            <if test="eventName != null">event_name,</if>
+            <if test="pageFrom != null">page_from,</if>
+            <if test="uid != null">uid,</if>
+            <if test="appId != null">app_id,</if>
+            <if test="platType != null">plat_type,</if>
+            <if test="ch != null">ch,</if>
+            <if test="ver != null">ver,</if>
+            <if test="deviceType != null">device_type,</if>
+            <if test="deviceId != null">device_id,</if>
+            <if test="androidId != null">android_id,</if>
+            <if test="imei != null">imei,</if>
+            <if test="oaid != null">oaid,</if>
+            <if test="mac != null">mac,</if>
+            <if test="brand != null">brand,</if>
+            <if test="model != null">model,</if>
+            <if test="pkg != null">pkg,</if>
+            <if test="smid != null">smid,</if>
+            <if test="ip != null">ip,</if>
+            <if test="time != null">time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="id != null">#{id},</if>
+            <if test="eventType != null">#{eventType},</if>
+            <if test="eventName != null">#{eventName},</if>
+            <if test="pageFrom != null">#{pageFrom},</if>
+            <if test="uid != null">#{uid},</if>
+            <if test="appId != null">#{appId},</if>
+            <if test="platType != null">#{platType},</if>
+            <if test="ch != null">#{ch},</if>
+            <if test="ver != null">#{ver},</if>
+            <if test="deviceType != null">#{deviceType},</if>
+            <if test="deviceId != null">#{deviceId},</if>
+            <if test="androidId != null">#{androidId},</if>
+            <if test="imei != null">#{imei},</if>
+            <if test="oaid != null">#{oaid},</if>
+            <if test="mac != null">#{mac},</if>
+            <if test="brand != null">#{brand},</if>
+            <if test="model != null">#{model},</if>
+            <if test="pkg != null">#{pkg},</if>
+            <if test="smid != null">#{smid},</if>
+            <if test="ip != null">#{ip},</if>
+            <if test="time != null">#{time},</if>
+         </trim>
+    </insert>
+
+    <update id="updateEventTrackLog" parameterType="EventTrackLog">
+        update w_event_track_log
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="eventType != null">event_type = #{eventType},</if>
+            <if test="eventName != null">event_name = #{eventName},</if>
+            <if test="pageFrom != null">page_from = #{pageFrom},</if>
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="appId != null">app_id = #{appId},</if>
+            <if test="platType != null">plat_type = #{platType},</if>
+            <if test="ch != null">ch = #{ch},</if>
+            <if test="ver != null">ver = #{ver},</if>
+            <if test="deviceType != null">device_type = #{deviceType},</if>
+            <if test="deviceId != null">device_id = #{deviceId},</if>
+            <if test="androidId != null">android_id = #{androidId},</if>
+            <if test="imei != null">imei = #{imei},</if>
+            <if test="oaid != null">oaid = #{oaid},</if>
+            <if test="mac != null">mac = #{mac},</if>
+            <if test="brand != null">brand = #{brand},</if>
+            <if test="model != null">model = #{model},</if>
+            <if test="pkg != null">pkg = #{pkg},</if>
+            <if test="smid != null">smid = #{smid},</if>
+            <if test="ip != null">ip = #{ip},</if>
+            <if test="time != null">time = #{time},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteEventTrackLogById" parameterType="Long">
+        delete from w_event_track_log where id = #{id}
+    </delete>
+
+    <delete id="deleteEventTrackLogByIds" parameterType="String">
+        delete from w_event_track_log where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

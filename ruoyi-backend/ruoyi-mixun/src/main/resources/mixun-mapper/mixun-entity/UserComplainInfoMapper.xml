@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserComplainInfoMapper">
+
+    <resultMap type="UserComplainInfo" id="UserComplainInfoResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="reportedUid"    column="reported_uid"    />
+        <result property="reasonIds"    column="reason_ids"    />
+        <result property="reason"    column="reason"    />
+        <result property="detail"    column="detail"    />
+        <result property="status"    column="status"    />
+        <result property="punish"    column="punish"    />
+        <result property="remark"    column="remark"    />
+        <result property="img"    column="img"    />
+        <result property="chatMsg"    column="chat_msg"    />
+        <result property="complainType"    column="complain_type"    />
+        <result property="auditResult"    column="audit_result"    />
+        <result property="adminUid"    column="admin_uid"    />
+        <result property="verifyTime"    column="verify_time"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="rewardStatus"    column="reward_status"    />
+        <result property="verifyName"    column="verify_name"    />
+    </resultMap>
+
+<!--    <sql id="selectUserComplainInfoVo">-->
+<!--        select id, uid, reported_uid, reason_ids, reason, detail, status, punish, remark, audit_result, admin_uid, verify_time, create_time, reward_status, verify_name from w_user_complain_info-->
+<!--    </sql>-->
+
+    <sql id="selectUserComplainInfoVo">
+        select id, uid, reported_uid, reason_ids, img,chat_msg ,complain_type,reason, detail, status, punish, remark, audit_result, admin_uid, verify_time, create_time, reward_status, verify_name from w_user_complain_info
+    </sql>
+
+    <select id="selectUserComplainInfoList" parameterType="UserComplainInfo" resultMap="UserComplainInfoResult">
+        <include refid="selectUserComplainInfoVo"/>
+        <where>
+            <if test="uid != null "> and uid = #{uid}</if>
+            <if test="reportedUid != null "> and reported_uid = #{reportedUid}</if>
+            <if test="reason != null  and reason != ''"> and reason like concat('%', #{reason}, '%')</if>
+            <if test="detail != null  and detail != ''"> and detail like concat('%', #{detail}, '%')</if>
+            <if test="status != null  and status != ''"> and status = #{status}</if>
+            <if test="punish != null "> and punish = #{punish}</if>
+            <if test="auditResult != null  and auditResult != ''"> and audit_result = #{auditResult}</if>
+            <if test="params.beginVerifyTime != null and params.beginVerifyTime != '' and params.endVerifyTime != null and params.endVerifyTime != ''"> and verify_time between #{params.beginVerifyTime} and #{params.endVerifyTime}</if>
+            <if test="rewardStatus != null "> and reward_status = #{rewardStatus}</if>
+            <if test="verifyName != null  and verifyName != ''"> and verify_name like concat('%', #{verifyName}, '%')</if>
+        </where>
+    </select>
+
+    <select id="selectUserComplainInfoById" parameterType="Long" resultMap="UserComplainInfoResult">
+        <include refid="selectUserComplainInfoVo"/>
+        where id = #{id}
+    </select>
+
+
+
+
+
+    <insert id="insertUserComplainInfo" parameterType="UserComplainInfo" useGeneratedKeys="true" keyProperty="id">
+        insert into w_user_complain_info
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="uid != null">uid,</if>
+            <if test="reportedUid != null">reported_uid,</if>
+            <if test="reasonIds != null">reason_ids,</if>
+            <if test="reason != null and reason != ''">reason,</if>
+            <if test="detail != null and detail != ''">detail,</if>
+            <if test="status != null">status,</if>
+            <if test="punish != null">punish,</if>
+            <if test="remark != null">remark,</if>
+            <if test="auditResult != null">audit_result,</if>
+            <if test="adminUid != null">admin_uid,</if>
+            <if test="verifyTime != null">verify_time,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="rewardStatus != null">reward_status,</if>
+            <if test="verifyName != null">verify_name,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="uid != null">#{uid},</if>
+            <if test="reportedUid != null">#{reportedUid},</if>
+            <if test="reasonIds != null">#{reasonIds},</if>
+            <if test="reason != null and reason != ''">#{reason},</if>
+            <if test="detail != null and detail != ''">#{detail},</if>
+            <if test="status != null">#{status},</if>
+            <if test="punish != null">#{punish},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="auditResult != null">#{auditResult},</if>
+            <if test="adminUid != null">#{adminUid},</if>
+            <if test="verifyTime != null">#{verifyTime},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="rewardStatus != null">#{rewardStatus},</if>
+            <if test="verifyName != null">#{verifyName},</if>
+         </trim>
+    </insert>
+
+    <update id="updateUserComplainInfo" parameterType="UserComplainInfo">
+        update w_user_complain_info
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="reportedUid != null">reported_uid = #{reportedUid},</if>
+            <if test="reasonIds != null">reason_ids = #{reasonIds},</if>
+            <if test="reason != null and reason != ''">reason = #{reason},</if>
+            <if test="detail != null and detail != ''">detail = #{detail},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="punish != null">punish = #{punish},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="auditResult != null">audit_result = #{auditResult},</if>
+            <if test="adminUid != null">admin_uid = #{adminUid},</if>
+            <if test="verifyTime != null">verify_time = #{verifyTime},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="rewardStatus != null">reward_status = #{rewardStatus},</if>
+            <if test="verifyName != null">verify_name = #{verifyName},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteUserComplainInfoById" parameterType="Long">
+        delete from w_user_complain_info where id = #{id}
+    </delete>
+
+    <delete id="deleteUserComplainInfoByIds" parameterType="String">
+        delete from w_user_complain_info where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

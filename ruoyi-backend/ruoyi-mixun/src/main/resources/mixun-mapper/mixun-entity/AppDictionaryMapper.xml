@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.AppDictionaryMapper">
+
+    <resultMap type="AppDictionary" id="AppDictionaryResult">
+        <result property="id"    column="id"    />
+        <result property="itemGroup"    column="item_group"    />
+        <result property="itemKey"    column="item_key"    />
+        <result property="itemValue"    column="item_value"    />
+        <result property="itemDesc"    column="item_desc"    />
+        <result property="type"    column="type"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="updateBy"    column="update_by"    />
+    </resultMap>
+
+    <sql id="selectAppDictionaryVo">
+        select id, item_group, item_key, item_value, item_desc, type, create_time, update_time, update_by from w_app_dictionary
+    </sql>
+
+    <select id="selectAppDictionaryList" parameterType="AppDictionary" resultMap="AppDictionaryResult">
+        <include refid="selectAppDictionaryVo"/>
+        <where>
+            <if test="itemGroup != null  and itemGroup != ''"> and item_group = #{itemGroup}</if>
+            <if test="itemKey != null  and itemKey != ''"> and item_key = #{itemKey}</if>
+            <if test="type != null "> and type = #{type}</if>
+        </where>
+
+    </select>
+
+    <select id="selectAppDictionaryById" parameterType="Long" resultMap="AppDictionaryResult">
+        <include refid="selectAppDictionaryVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertAppDictionary" parameterType="AppDictionary" useGeneratedKeys="true" keyProperty="id">
+        insert into w_app_dictionary
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="itemGroup != null and itemGroup != ''">item_group,</if>
+            <if test="itemKey != null and itemKey != ''">item_key,</if>
+            <if test="itemValue != null and itemValue != ''">item_value,</if>
+            <if test="itemDesc != null">item_desc,</if>
+            <if test="type != null">type,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="updateBy != null">update_by,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="itemGroup != null and itemGroup != ''">#{itemGroup},</if>
+            <if test="itemKey != null and itemKey != ''">#{itemKey},</if>
+            <if test="itemValue != null and itemValue != ''">#{itemValue},</if>
+            <if test="itemDesc != null">#{itemDesc},</if>
+            <if test="type != null">#{type},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+        </trim>
+    </insert>
+
+    <update id="updateAppDictionary" parameterType="AppDictionary">
+        update w_app_dictionary
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="itemGroup != null and itemGroup != ''">item_group = #{itemGroup},</if>
+            <if test="itemKey != null and itemKey != ''">item_key = #{itemKey},</if>
+            <if test="itemValue != null and itemValue != ''">item_value = #{itemValue},</if>
+            <if test="itemDesc != null">item_desc = #{itemDesc},</if>
+            <if test="type != null">type = #{type},</if>
+            create_time = #{createTime},
+            update_time = #{updateTime},
+            update_by = #{updateBy},
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteAppDictionaryById" parameterType="Long">
+        delete from w_app_dictionary where id = #{id}
+    </delete>
+
+    <delete id="deleteAppDictionaryByIds" parameterType="String">
+        delete from w_app_dictionary where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

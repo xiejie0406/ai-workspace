@@ -1,0 +1,42 @@
+package com.ruoyi.mixun.chat.netty.client;
+
+import io.netty.bootstrap.Bootstrap;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.socket.nio.NioSocketChannel;
+
+import java.util.Scanner;
+
+
+public class MyTcpClient {
+
+    public static void main(String[] args) {
+        EventLoopGroup group = new NioEventLoopGroup();
+
+        try {
+            Bootstrap bootstrap = new Bootstrap();
+            bootstrap.group(group).channel(NioSocketChannel.class)
+                    .handler(new MyClientInitializer(null));
+
+//            ChannelFuture channelFuture = bootstrap.connect("127.0.0.1", 9876).sync();
+            ChannelFuture channelFuture = bootstrap.connect("127.0.0.1", 6789).sync();
+            Channel channel = channelFuture.channel();
+            System.out.println("======="+channel.localAddress()+"===========");
+            //客户端需要输入信息，创建一个扫描器
+            Scanner scanner = new Scanner(System.in);
+            while (scanner.hasNextLine()){
+                String s = scanner.nextLine();
+                //通过channel发送到服务器
+                channel.writeAndFlush(s);
+            }
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }finally {
+            group.shutdownGracefully();
+        }
+
+
+    }
+}

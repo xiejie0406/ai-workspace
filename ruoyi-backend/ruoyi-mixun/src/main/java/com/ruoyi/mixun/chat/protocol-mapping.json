@@ -1,0 +1,86 @@
+{
+  "scope": "原小程序真实发送/消费协议与同容器SpringWebSocket逐类型映射；功能验收尚未执行",
+  "endpoint": "/mixun/ws",
+  "identity": "UserTokenOperator会话验证+数据库账号状态；拒绝客户端uid冒充；Header或H5编码query token",
+  "messages": [
+    {
+      "type": "heartbeat",
+      "old": "netty/handler/JsonWebSocketFrameHandler 心跳及在线缓存",
+      "new": "websocket/MixunSocketHandler.handleTextMessage；token重新核验、在线时间、90秒心跳失联关闭",
+      "consumer": "miniapp/mixun-mobile/utils/socket-channel.js heart/onMessage"
+    },
+    {
+      "type": "privateChat",
+      "old": "同handler私聊分支：黑名单、未回应阶梯扣费、消息/会话/好友记录",
+      "new": "websocket/ChatMessageService.accept；原IMessageSyncService/统一钱包/会话；同事务可靠投递",
+      "consumer": "miniapp/mixun-mobile/components/chats/chatmsg.vue sendTextMsg/sendImageMsg；pages/tabber/chat/privateChat.vue"
+    },
+    {
+      "type": "groupChat",
+      "old": "同handler群聊分支：消息、成员、会话、群未读、推送",
+      "new": "ChatMessageService群分支：原IChatGroupMessageService，成员/禁言/退群核验，群未读/会话，同事务投递",
+      "consumer": "components/chats/chatmsg.vue；pages/tabber/chat/groupChat.vue"
+    },
+    {
+      "type": "circleChat",
+      "old": "同handler圈子分支经Kafka发送，listener用Redis房间成员投递",
+      "new": "ChatMessageService房间分支：原消息表，真实进出圈Redis成员/黑名单，待投递表替代Kafka",
+      "consumer": "components/chats/chatmsg.vue；pages/tabber/chat/circleChat.vue"
+    },
+    {
+      "type": "broadcastChat",
+      "old": "同handler附近广播分支，islocaluser=0扣1积分；房间编号来源为独立resources/verse服务",
+      "new": "保留协议及成员校验，NearbyRoomLocator接口要求与verse同源算法；缺原服务实现时明确失败，不入账不保存消息",
+      "consumer": "components/chats/chatmsg.vue；pages/tabber/chat/index.vue",
+      "gap": "原Java仓库无verse实现，不能猜测房间编号/本地远方判定；当前受此依赖阻塞"
+    },
+    {
+      "type": "ack",
+      "old": "原小程序socket发送API成功即显示成功，无法证明业务提交",
+      "new": "server ack {msgId,id}仅事务提交后返回；client ack {deliveryId}只确认当前会员收妥；不冒充已读",
+      "consumer": "utils/socket-channel.js pending业务确认与缓存后收妥确认"
+    },
+    {
+      "type": "sync/reconnect",
+      "old": "连接与Kafka/内存通道组装",
+      "new": "MySQL待投递，在线最多8次重试；重连或sync重新有界补发，按deliveryId去重",
+      "consumer": "utils/socket-channel.js bounded reconnect + Vuex cache"
+    }
+  ],
+  "payload": {
+    "preserved": [
+      "type",
+      "uid/fromUid（服务端认证赋值）",
+      "toUid",
+      "groupId",
+      "msgId/clientMsgId",
+      "msgType",
+      "opType/optype",
+      "chatType",
+      "msgContent",
+      "quoteMsgId",
+      "longitude",
+      "latitude",
+      "id",
+      "msgTime",
+      "userinfo.uid/nickname/icon"
+    ],
+    "added": [
+      "deliveryId",
+      "serverTime"
+    ],
+    "ignoredUntrusted": [
+      "reclist",
+      "isuid",
+      "isGroupChatType",
+      "islocaluser收费标志",
+      "客户端userinfo"
+    ]
+  },
+  "limits": [
+    "小程序实际msgType=1文字、2图片；原实体把2注释成语音与真实调用不一致，迁移以实际客户端为准。3/4及opType仅保留元数据透传，不代表已实现实时音视频媒体链路。",
+    "微信小程序没有原生JPush接收环境；原JPush源码以显式配置保留，新的离线恢复依靠数据库补投，尚未集成微信订阅通知或原生系统离线推送。",
+    "红包、任务、群管理、点赞、已读和历史REST业务沿用已迁主业务API；本映射不把其文件存在当成联机通过。",
+    "新增schema.sql未执行到真实数据库；完整业务验证须应用该表结构并准备真实会员/群/圈子样本。"
+  ]
+}

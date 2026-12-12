@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.ProductMapper">
+
+    <resultMap type="Product" id="ProductResult">
+        <result property="id"    column="id"    />
+        <result property="productId"    column="product_id"    />
+        <result property="productName"    column="product_name"    />
+        <result property="haveCashback"    column="have_cashback"    />
+        <result property="cashbackCoinAmount"    column="cashback_coin_amount"    />
+        <result property="coinAmount"    column="coin_amount"    />
+        <result property="productPrice"    column="product_price"    />
+        <result property="status"    column="status"    />
+        <result property="discount"    column="discount"    />
+        <result property="productType"    column="product_type"    />
+        <result property="vipDays"    column="vip_days"    />
+        <result property="creatorId"    column="creator_id"    />
+        <result property="updaterId"    column="updater_id"    />
+        <result property="updateAt"    column="update_at"    />
+        <result property="createAt"    column="create_at"    />
+        <result property="weight"    column="weight"    />
+        <result property="originalProductPrice"    column="original_product_price"    />
+        <result property="isDefault"    column="is_default"    />
+        <result property="description" column="description" />
+        <result property="cornerDesc" column="corner_desc" />
+    </resultMap>
+
+    <sql id="selectProductVo">
+        select id, product_id, product_name, have_cashback, cashback_coin_amount, coin_amount, product_price, status, discount, product_type, vip_days, creator_id, updater_id, update_at, create_at, weight, original_product_price, is_default, description, corner_desc from w_product
+    </sql>
+
+    <select id="selectProductList" parameterType="Product" resultMap="ProductResult">
+        <include refid="selectProductVo"/>
+        <where>
+            <if test="productId != null  and productId != ''"> and product_id = #{productId}</if>
+            <if test="productName != null  and productName != ''"> and product_name like concat('%', #{productName}, '%')</if>
+            <if test="haveCashback != null "> and have_cashback = #{haveCashback}</if>
+            <if test="status != null "> and status = #{status}</if>
+            <if test="productType != null "> and product_type = #{productType}</if>
+            <if test="isDefault != null "> and is_default = #{isDefault}</if>
+            <if test="params.beginUpdateTime != null and params.beginUpdateTime != '' and params.endUpdateTime != null and params.endUpdateTime != ''"> and update_at between #{params.beginUpdateTime} and #{params.endUpdateTime}</if>
+            <if test="originalProductPrice != null "> and original_product_price = #{originalProductPrice}</if>
+        </where>
+    </select>
+
+    <select id="selectProductById" parameterType="Integer" resultMap="ProductResult">
+        <include refid="selectProductVo"/>
+        where id = #{id}
+    </select>
+
+
+    <select id="selectJoinList" parameterType="Integer" resultType="com.ruoyi.mixun.dto.ProductListDTO">
+        select
+        a.id id,
+        a.product_id productId,
+        a.product_name productName,
+        a.have_cashback haveCashback,
+        a.cashback_coin_amount cashbackCoinAmount,
+        a.coin_amount coinAmount,
+        a.product_price productPrice,
+        a.status status,
+        a.discount discount,
+        a.product_type productType,
+        a.vip_days vipDays,
+        a.creator_id creatorId,
+        a.updater_id updaterId,
+        a.update_at updateAt,
+        a.create_at createAt,
+        a.weight weight,
+        a.original_product_price originalProductPrice,
+        a.is_default isDefault,
+        a.description description,
+        a.corner_desc cornerDesc
+        from w_product a
+    <where>
+            <if test="productId != null  and productId != ''"> and product_id = #{productId}</if>
+                <if test="productName != null  and productName != ''"> and product_name like concat('%', #{productName}, '%')</if>
+                <if test="haveCashback != null "> and have_cashback = #{haveCashback}</if>
+                <if test="status != null "> and status = #{status}</if>
+                <if test="productType != null "> and product_type = #{productType}</if>
+                <if test="isDefault != null "> and is_default = #{isDefault}</if>
+                <if test="params.beginUpdateTime != null and params.beginUpdateTime != '' and params.endUpdateTime != null and params.endUpdateTime != ''"> and update_at between #{params.beginUpdateTime} and #{params.endUpdateTime}</if>
+                <if test="originalProductPrice != null "> and original_product_price = #{originalProductPrice}</if>
+        </where>
+    </select>
+
+
+
+    <insert id="insertProduct" parameterType="Product" useGeneratedKeys="true" keyProperty="id">
+        insert into w_product
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="productId != null">product_id,</if>
+            <if test="productName != null">product_name,</if>
+            <if test="haveCashback != null">have_cashback,</if>
+            <if test="cashbackCoinAmount != null">cashback_coin_amount,</if>
+            <if test="coinAmount != null">coin_amount,</if>
+            <if test="productPrice != null">product_price,</if>
+            <if test="status != null">status,</if>
+            <if test="discount != null">discount,</if>
+            <if test="productType != null">product_type,</if>
+            <if test="vipDays != null">vip_days,</if>
+            <if test="creatorId != null">creator_id,</if>
+            <if test="updaterId != null">updater_id,</if>
+            <if test="updateAt != null">update_at,</if>
+            <if test="createAt != null">create_at,</if>
+            <if test="weight != null">weight,</if>
+            <if test="originalProductPrice != null">original_product_price,</if>
+            <if test="isDefault != null">is_default,</if>
+            <if test="description != null">description,</if>
+            <if test="cornerDesc != null">corner_desc,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="productId != null">#{productId},</if>
+            <if test="productName != null">#{productName},</if>
+            <if test="haveCashback != null">#{haveCashback},</if>
+            <if test="cashbackCoinAmount != null">#{cashbackCoinAmount},</if>
+            <if test="coinAmount != null">#{coinAmount},</if>
+            <if test="productPrice != null">#{productPrice},</if>
+            <if test="status != null">#{status},</if>
+            <if test="discount != null">#{discount},</if>
+            <if test="productType != null">#{productType},</if>
+            <if test="vipDays != null">#{vipDays},</if>
+            <if test="creatorId != null">#{creatorId},</if>
+            <if test="updaterId != null">#{updaterId},</if>
+            <if test="updateAt != null">#{updateAt},</if>
+            <if test="createAt != null">#{createAt},</if>
+            <if test="weight != null">#{weight},</if>
+            <if test="originalProductPrice != null">#{originalProductPrice},</if>
+            <if test="isDefault != null">#{isDefault},</if>
+            <if test="description != null">#{description},</if>
+            <if test="cornerDesc != null">#{cornerDesc},</if>
+         </trim>
+    </insert>
+
+    <update id="updateProduct" parameterType="Product">
+        update w_product
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="productId != null">product_id = #{productId},</if>
+            <if test="productName != null">product_name = #{productName},</if>
+            <if test="haveCashback != null">have_cashback = #{haveCashback},</if>
+            <if test="cashbackCoinAmount != null">cashback_coin_amount = #{cashbackCoinAmount},</if>
+            <if test="coinAmount != null">coin_amount = #{coinAmount},</if>
+            <if test="productPrice != null">product_price = #{productPrice},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="discount != null">discount = #{discount},</if>
+            <if test="productType != null">product_type = #{productType},</if>
+            <if test="vipDays != null">vip_days = #{vipDays},</if>
+            <if test="creatorId != null">creator_id = #{creatorId},</if>
+            <if test="updaterId != null">updater_id = #{updaterId},</if>
+            <if test="updateAt != null">update_at = #{updateAt},</if>
+            <if test="createAt != null">create_at = #{createAt},</if>
+            <if test="weight != null">weight = #{weight},</if>
+            <if test="originalProductPrice != null">original_product_price = #{originalProductPrice},</if>
+            <if test="isDefault != null">is_default = #{isDefault},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="cornerDesc != null">corner_desc = #{cornerDesc},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+</mapper>

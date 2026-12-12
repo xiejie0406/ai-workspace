@@ -1,0 +1,101 @@
+package com.ruoyi.mixun.chat.netty.handler;
+
+import com.ruoyi.mixun.chat.constant.RedisKeys;
+import com.ruoyi.mixun.chat.netty.heartbeat.ChannelMapObject;
+import com.ruoyi.mixun.chat.netty.heartbeat.NettyChannelMap;
+import com.ruoyi.mixun.chat.service.impl.UserOnlineServiceImpl;
+import com.ruoyi.mixun.chat.utils.RedisUtils;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandler;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.socket.SocketChannel;
+import io.netty.handler.timeout.IdleState;
+import io.netty.handler.timeout.IdleStateEvent;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+/**
+ * 连接处理
+ */
+@Slf4j
+@com.ruoyi.mixun.integration.MixunEnabled
+@Component("com.ruoyi.mixun.chat.netty.handler.ConnectServerHandler")
+@ChannelHandler.Sharable
+public class ConnectServerHandler extends ChannelInboundHandlerAdapter {
+
+    //多少次没收到心跳才真正回收连接，第四次才会真正回收连接
+    private static final int MAX_UN_REC_HEARTBEAT_TIME = 3;
+
+    @Autowired
+    private RedisUtils redisUtils;
+    @Autowired
+    private UserOnlineServiceImpl userOnlineService;
+
+    @Override
+    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+        log.info("ServerHeartBeatHandler.userEventTriggered 已经挺久未收到客户端的消息了！");
+        if (evt instanceof IdleStateEvent) {
+            IdleState state = ((IdleStateEvent) evt).state();
+            if (state == IdleState.READER_IDLE) {
+                handleReaderIdle(ctx);
+            }
+        } else {
+            super.userEventTriggered(ctx, evt);
+        }
+    }
+
+    @Override
+    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+//        logger.info("read heartBeat from client {}", msg.toString());
+        //交给下一个处理器
+        ctx.fireChannelRead(msg);
+    }
+
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) throws Exception {
+        //客户端连上以后把会话存起来
+        SocketChannel channel = (SocketChannel) ctx.channel();
+        String id = channel.id().asLongText();
+        ChannelMapObject object = new ChannelMapObject(channel);
+        NettyChannelMap.add(id, object);
+        super.channelActive(ctx);
+    }
+
+    private void handleReaderIdle(ChannelHandlerContext ctx) {
+        ChannelMapObject object = NettyChannelMap.getMapObject((SocketChannel) ctx.channel());
+        if (null != object) {
+            if (object.getLostHeartBeatCount() >= MAX_UN_REC_HEARTBEAT_TIME) {
+                //删除保存的会话
+                Channel channel = ctx.channel();
+                NettyChannelMap.remove((SocketChannel) channel);
+                log.info("ServerHeartBeatHandler.handleReaderIdle 通过心跳关闭通道，删除会话 IP:{}", ctx.channel().remoteAddress());
+
+                Long uid = Long.valueOf(redisUtils.getHashKey(RedisKeys.USER_CHANNEL_USER_MAP, channel.id().asLongText()).toString());
+                userOnlineService.userOffline(uid);
+                redisUtils.delete(RedisKeys.USER_CHANNEL_USER_MAP, channel.id().asLongText());
+            } else {
+                object.plusLostCount();
+                log.info("ServerHeartBeatHandler.handleReaderIdle 未接收心跳请求, count:{}", object.getLostHeartBeatCount());
+            }
+        }
+
+    }
+
+    @Override
+    public void channelUnregistered(ChannelHandlerContext ctx) throws Exception {
+        super.channelUnregistered(ctx);
+    }
+
+    @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        Channel channel = ctx.channel();
+        log.info("ConnectServerHandler.exceptionCaught 异常处理，关闭通道 {}", ctx.channel().id());
+        ctx.close();
+        NettyChannelMap.remove((SocketChannel) channel);
+        log.info("ConnectServerHandler.exceptionCaught 当前连接数 {}", NettyChannelMap.getMap().size());
+        cause.printStackTrace();
+
+    }
+}

@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mixun.mapper.UserinfoRecordMapper">
+
+    <resultMap type="UserinfoRecord" id="UserinfoResult">
+        <result property="id"    column="id"    />
+        <result property="uid"    column="uid"    />
+        <result property="nickname"    column="nickname"    />
+        <result property="city"    column="city"    />
+        <result property="sex"    column="sex"    />
+        <result property="age"    column="age"    />
+        <result property="constellation"    column="constellation"    />
+        <result property="height"    column="height"    />
+        <result property="zodiac"    column="zodiac"    />
+        <result property="faceScore"    column="face_score"    />
+        <result property="userStatus"    column="user_status"    />
+        <result property="phone"    column="phone"    />
+        <result property="uid"    column="uid"    />
+        <result property="memberLevel"    column="member_level"    />
+        <result property="qrcode"    column="qrcode"    />
+        <result property="contactQrcode"    column="contact_qrcode"    />
+        <result property="ip"    column="ip"    />
+        <result property="ipCity"    column="ip_city"    />
+        <result property="aboutMe"    column="about_me"    />
+    </resultMap>
+
+    <sql id="selectUserinfoVo">
+        select id, uid, nickname, city, sex, age, constellation, height, zodiac, face_score, user_status, phone, uid, member_level, qrcode, contact_qrcode, ip, ip_city, about_me from w_user_info_record
+    </sql>
+
+    <select id="selectUserinfoList" parameterType="UserinfoRecord" resultMap="UserinfoResult">
+        <include refid="selectUserinfoVo"/>
+        <where>
+            <if test="city != null  and city != ''"> and city = #{city}</if>
+            <if test="sex != null  and sex != ''"> and sex = #{sex}</if>
+            <if test="age != null  and age != ''"> and age = #{age}</if>
+            <if test="constellation != null  and constellation != ''"> and constellation = #{constellation}</if>
+            <if test="height != null  and height != ''"> and height = #{height}</if>
+            <if test="zodiac != null  and zodiac != ''"> and zodiac = #{zodiac}</if>
+            <if test="faceScore != null  and faceScore != ''"> and face_score = #{faceScore}</if>
+            <if test="userStatus != null  and userStatus != ''"> and user_status = #{userStatus}</if>
+            <if test="phone != null  and phone != ''"> and phone = #{phone}</if>
+            <if test="uid != null  and uid != ''"> and uid = #{uid}</if>
+            <if test="memberLevel != null  and memberLevel != ''"> and member_level = #{memberLevel}</if>
+            <if test="qrcode != null  and qrcode != ''"> and qrcode = #{qrcode}</if>
+            <if test="contactQrcode != null  and contactQrcode != ''"> and contact_qrcode = #{contactQrcode}</if>
+            <if test="ip != null  and ip != ''"> and ip = #{ip}</if>
+            <if test="ipCity != null  and ipCity != ''"> and ip_city = #{ipCity}</if>
+        </where>
+    </select>
+
+    <select id="selectUserinfoById" parameterType="Long" resultMap="UserinfoResult">
+        <include refid="selectUserinfoVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertUserinfo" parameterType="UserinfoRecord" useGeneratedKeys="true" keyProperty="uid">
+        insert into w_user_info_record
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="nickname != null">nickname,</if>
+            <if test="icon != null">icon,</if>
+            <if test="city != null">city,</if>
+            <if test="sex != null">sex,</if>
+            <if test="age != null">age,</if>
+            <if test="constellation != null">constellation,</if>
+            <if test="height != null">height,</if>
+            <if test="zodiac != null">zodiac,</if>
+            <if test="faceScore != null">face_score,</if>
+            <if test="userStatus != null">user_status,</if>
+            <if test="phone != null">phone,</if>
+            <if test="uid != null">uid,</if>
+            <if test="memberLevel != null">member_level,</if>
+            <if test="qrcode != null">qrcode,</if>
+            <if test="contactQrcode != null">contact_qrcode,</if>
+            <if test="ip != null">ip,</if>
+            <if test="ipCity != null">ip_city,</if>
+            <if test="aboutMe != null">about_me,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="nickname != null">#{nickname},</if>
+            <if test="icon != null">#{icon},</if>
+            <if test="city != null">#{city},</if>
+            <if test="sex != null">#{sex},</if>
+            <if test="age != null">#{age},</if>
+            <if test="constellation != null">#{constellation},</if>
+            <if test="height != null">#{height},</if>
+            <if test="zodiac != null">#{zodiac},</if>
+            <if test="faceScore != null">#{faceScore},</if>
+            <if test="userStatus != null">#{userStatus},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="uid != null">#{uid},</if>
+            <if test="memberLevel != null">#{memberLevel},</if>
+            <if test="qrcode != null">#{qrcode},</if>
+            <if test="contactQrcode != null">#{contactQrcode},</if>
+            <if test="ip != null">#{ip},</if>
+            <if test="ipCity != null">#{ipCity},</if>
+            <if test="aboutMe != null">#{aboutMe},</if>
+        </trim>
+    </insert>
+
+    <update id="updateUserinfo" parameterType="UserinfoRecord">
+        update w_user_info_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="icon != null">icon = #{icon},</if>
+            <if test="city != null">city = #{city},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="constellation != null">constellation = #{constellation},</if>
+            <if test="height != null">height = #{height},</if>
+            <if test="zodiac != null">zodiac = #{zodiac},</if>
+            <if test="faceScore != null">face_score = #{faceScore},</if>
+            <if test="userStatus != null">user_status = #{userStatus},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="uid != null">uid = #{uid},</if>
+            <if test="memberLevel != null">member_level = #{memberLevel},</if>
+            <if test="qrcode != null">qrcode = #{qrcode},</if>
+            <if test="contactQrcode != null">contact_qrcode = #{contactQrcode},</if>
+            <if test="ip != null">ip = #{ip},</if>
+            <if test="ipCity != null">ip_city = #{ipCity},</if>
+            <if test="aboutMe != null">about_me = #{aboutMe},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+
+    <!--查询数据,注意，在这里还要去除自己的数据-->
+    <!--问题：我们还需要加上我们的昵称和头像;-->
+    <select id="selectAppId"  parameterType="map" resultType="map">
+        SELECT city,zodiac,age,face_score,height,constellation,uid,sex,phone FROM w_user_info_record
+             <where>
+                 <if test="minage != null and maxage != null and minage != '' and  maxage != '' ">(age BETWEEN #{minage} and #{maxage})</if>
+                 <if test="constellation != null and constellation != '' ">and constellation=#{constellation}</if>
+                 <if test="minheight != null and maxheight != null and minheight != '' and  maxheight != ''">and (height BETWEEN #{minheight} and #{maxheight})</if>
+                 <if test="city != null and city != '' ">and city=#{city}</if>
+                 <if test="zodiac != null and zodiac != ''">AND zodiac=#{zodiac} </if>
+                 <if test="sex != null and sex != ''">AND sex=#{sex} </if>
+                 and uid &lt;&gt; #{uid} and user_status=1 ORDER BY RAND() LIMIT 1;
+             </where>
+    </select>
+
+    <!--只能查询已经发布的状态-->
+    <!--  and uid &lt;&gt; #{uid} and user_status!=0 ORDER BY RAND() LIMIT 1;
+-->
+
+    <!--查询开始的时候，是否是有这个对象的-->
+    <select id="selectUserinfo" resultType="map">
+        select * from  w_user_info_record where uid=#{uid}
+    </select>
+
+    <!--查询我们的用户等级状态-->
+    <select id="selectV" resultType="string">
+        select member_level from w_user_info_record where uid=#{uid}
+    </select>
+
+
+    <!--查询我们的个人信息-->
+    <select id="selectSelf" resultType="map">
+        SELECT * FROM (SELECT city,sex,age,constellation,height,zodiac,face_score,member_level,user_status,phone
+        FROM w_user_info_record WHERE uid=#{uid}) as a INNER JOIN
+            (SELECT* from (SELECT icon from login WHERE uid=#{uid}) as c INNER JOIN
+        (SELECT membership_points+sign_points from w_recharge WHERE uid=#{uid}) as b) as d
+    </select>
+
+
+    <!--查询我们购买的信息-->
+    <select id="selectBuy" resultType="map">
+        select * from (SELECT * from w_user_info_record WHERE uid in
+        <foreach collection="list" index="index" item="item" open="("
+                 separator="," close=")">
+            #{item.uid}
+        </foreach>) as a inner join
+        (SELECT icon,nickname,uid  from login WHERE uid in
+        <foreach collection="list" index="index" item="item" open="("
+                 separator="," close=")">
+            #{item.uid}
+        </foreach>
+        ) as b on a.uid=b.uid
+    </select>
+
+
+
+    <!--查询我们的随机数据-->
+    <!--注意：其中不等于的符合;&lt;&gt;-->
+    <select id="selectrandom" resultType="map">
+        SELECT city,zodiac,age,face_score,height,constellation,uid,sex,phone FROM w_user_info_record u WHERE
+         user_status=1 and uid &lt;&gt; #{uid} ORDER BY RAND() LIMIT 1
+    </select>
+
+
+    <!--查询我们的个人信息-->
+    <select id="selectSelf1" resultType="map">
+        SELECT city,sex,age,constellation,height,zodiac,face_score,member_level,user_status,phone
+        FROM w_user_info_record WHERE uid=#{uid}
+    </select>
+
+    <!--二维码对象的查询-->
+    <select id="selectQrcode" resultType="com.ruoyi.mixun.model.UserinfoRecord">
+        SELECT * from w_user_info_record where uid=#{uid}
+    </select>
+
+    <!--查询我们的当前的状态-->
+    <select id="selectStatus" resultType="java.lang.Integer">
+        select user_status from  w_user_info_record where uid=#{uid}
+    </select>
+
+    <!--查询购买信息-->
+    <select id="selectBuy1" resultType="java.util.Map">
+        select * from (SELECT * from w_user_info_record WHERE uid=#{uid}) as a inner join
+        (SELECT icon,nickname,uid  from m_user WHERE uid=#{uid}) as b on a.uid=b.uid
+    </select>
+
+    <!--查询uid-->
+    <select id="selectuid" resultType="java.lang.String">
+        select uid from login where phone=#{phone}
+    </select>
+
+
+    <!--添加个人信息,otheruid就是查看方-->
+    <!--默认开始查询的人数是0，没有uid-->
+    <insert id="insertinfo" parameterType="map">
+        insert into w_user_info_record values (#{uid},#{city},#{sex},#{age},
+            #{constellation},#{height},#{zodiac},#{faceScore},1,#{phone},#{uid},#{memberLevel},null)
+    </insert>
+
+    <!--修改个人信息-->
+    <update id="updateinfo" parameterType="map">
+        update w_user_info_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="city != null">city = #{city},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="constellation != null">constellation = #{constellation},</if>
+            <if test="height != null">height = #{height},</if>
+            <if test="zodiac != null">zodiac = #{zodiac},</if>
+            <if test="faceScore != null">face_score = #{faceScore},</if>
+            <if test="userStatus != null">user_status = #{userStatus},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="memberLevel != null">member_level = #{memberLevel},</if>
+        </trim>
+        where uid = #{uid}
+    </update>
+
+    <!--撤回我们的发布信息-->
+    <update id="updateSelf" parameterType="map">
+        update w_user_info_record set user_status=0 where uid=#{uid}
+    </update>
+
+    <!--重新发布-->
+    <update id="aginSelf" parameterType="map">
+        update w_user_info_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="city != null">city = #{city},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="constellation != null">constellation = #{constellation},</if>
+            <if test="height != null">height = #{height},</if>
+            <if test="zodiac != null">zodiac = #{zodiac},</if>
+            <if test="faceScore != null">face_score = #{faceScore},</if>
+            <if test="userStatus != null">user_status = #{userStatus},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="memberLevel != null">member_level = #{memberLevel},</if>
+        </trim>
+        where uid = #{uid}
+    </update>
+
+    <!--修改我们的会员等级-->
+    <update id="updateV" parameterType="map">
+        update w_user_info_record set member_level=#{memberLevel} where uid=#{uid}
+    </update>
+
+    <!--修改用户信息，因为二维码可以随时的变化-->
+    <update id="updateMember" parameterType="map">
+        update w_user_info_record set qrcode = #{qrcode} where uid = #{uid}
+    </update>
+
+
+    <!--update userinfo
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="city != null">city = #{city},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="constellation != null">constellation = #{constellation},</if>
+            <if test="height != null">height = #{height},</if>
+            <if test="zodiac != null">zodiac = #{zodiac},</if>
+            <if test="faceScore != null">face_score = #{faceScore},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="memberLevel != null">member_level = #{memberLevel},</if>
+            <if test="qrcode != null">qrcode = #{qrcode},</if>
+        </trim>
+        where uid = #{uid}-->
+
+
+    <delete id="deleteUserinfoByUserid" parameterType="Long">
+        delete from w_user_info_record where uid = #{uid}
+    </delete>
+
+    <delete id="deleteUserinfoByUserids" parameterType="String">
+        delete from w_user_info_record where uid in
+        <foreach item="uid" collection="array" open="(" separator="," close=")">
+            #{uid}
+        </foreach>
+    </delete>
+</mapper>

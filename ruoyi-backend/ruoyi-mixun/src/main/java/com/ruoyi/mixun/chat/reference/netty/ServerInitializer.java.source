@@ -1,0 +1,76 @@
+package com.ruoyi.mixun.chat.netty;
+
+import com.ruoyi.mixun.chat.netty.handler.ConnectServerHandler;
+import com.ruoyi.mixun.chat.netty.handler.JsonWebSocketFrameHandler;
+import com.ruoyi.mixun.chat.netty.handler.ProtocolRoutingServerHandler;
+import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelPipeline;
+import io.netty.channel.group.ChannelGroup;
+import io.netty.channel.group.DefaultChannelGroup;
+import io.netty.channel.socket.SocketChannel;
+import io.netty.handler.codec.http.HttpObjectAggregator;
+import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslContextBuilder;
+import io.netty.handler.ssl.util.SelfSignedCertificate;
+import io.netty.handler.timeout.IdleStateHandler;
+import io.netty.util.concurrent.ImmediateEventExecutor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.util.concurrent.TimeUnit;
+
+@com.ruoyi.mixun.integration.MixunEnabled
+
+@Component("com.ruoyi.mixun.chat.netty.ServerInitializer")
+public class ServerInitializer extends ChannelInitializer<SocketChannel> {
+
+    /*是否使用https协议*/
+    static final boolean SSL = System.getProperty("ssl") != null;
+    //使用DefaultChannelGroup保存所有WebSocket客户端
+    private static final ChannelGroup channelGroup = new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE);
+
+    @Autowired
+    ProtocolRoutingServerHandler protocolRoutingServerHandler;
+    @Autowired
+    JsonWebSocketFrameHandler textWebSocketFrameHandler;
+    @Autowired
+    ConnectServerHandler connectServerHandler;
+
+
+    /**
+     * //当新连接accept的时候，这个方法会调用
+     * initChannel方法中配置这个处理器链
+     * @param ch
+     * @throws Exception
+     */
+    @Override
+    public void initChannel(SocketChannel ch) throws Exception {
+        // Configure SSL.
+        final SslContext sslCtx;
+        if (SSL) {
+            SelfSignedCertificate ssc = new SelfSignedCertificate();
+            sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
+        } else {
+            sslCtx = null;
+        }
+
+        ChannelPipeline p = ch.pipeline();
+        if (sslCtx != null) {
+            //https处理
+            p.addLast(sslCtx.newHandler(ch.alloc()));//addLast在ChannelPipeline的末尾添加ChannelHandler
+        }
+        p.addLast(new HttpServerCodec());/*HTTP 服务的解码器*/
+        p.addLast(new HttpObjectAggregator(2048));/*HTTP 消息的合并处理*/
+        //第一个参数：设定IdleStateHandler心跳检测每多少秒进行一次读检测，如果多少秒内ChannelRead()方法未被调用则触发一次userEventTrigger()方法
+        //第二个参数：writerIdleTime写空闲超时时间设定，如果write()方法超过writerIdleTime时间未被调用则会触发超时事件调用userEventTrigger()方法；
+        //第三个参数：allIdleTime所有类型的空闲超时时间设定，包括读空闲和写空闲；
+        p.addLast(new IdleStateHandler(10000, 0, 0, TimeUnit.SECONDS));//心跳配置
+        p.addLast(connectServerHandler);//连接处理，把连接都存起来，http连接也会存起来
+        p.addLast(protocolRoutingServerHandler);//路由转发处理
+        p.addLast(new WebSocketServerProtocolHandler("/ws",null,false, 1048576*2));//以ws开头的websocket协议的请求处理
+        p.addLast(new WebSocketServerProtocolHandler("/wss",null,false, 1048576*2));//以wss开头的websocket协议的请求处理
+        p.addLast(textWebSocketFrameHandler);//websocket业务数据请求处理
+    }
+}
