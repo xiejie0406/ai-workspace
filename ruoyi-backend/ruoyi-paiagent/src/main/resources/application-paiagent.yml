@@ -1,0 +1,17 @@
+# 仅在已核实业务库/表、模型用途、对象存储后显式开启；不自动执行 SQL。
+paiagent:
+  enabled: false
+  skills:
+    path: paiagent/skills
+  execution:
+    threads: 4
+    queue-capacity: 32
+  mcp:
+    enabled: false
+    allowed-commands: []
+  minio:
+    endpoint: ${PAIAGENT_MINIO_ENDPOINT:http://127.0.0.1:9000}
+    access-key: ${PAIAGENT_MINIO_ACCESS_KEY:}
+    secret-key: ${PAIAGENT_MINIO_SECRET_KEY:}
+    bucket-name: ${PAIAGENT_MINIO_BUCKET:paiagent}
+    public-url: ${PAIAGENT_MINIO_PUBLIC_URL:http://127.0.0.1:9000}

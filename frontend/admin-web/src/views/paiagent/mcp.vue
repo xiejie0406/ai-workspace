@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import { onMounted, ref, reactive } from 'vue'
+import { ElMessageBox } from 'element-plus'
+import { getMcpTools, createAgentPlanWebSearchMcp, deleteMcpTool, testMcpTool, type McpToolConfig } from '@/api/paiagent/mcpTools'
+const tools=ref<McpToolConfig[]>([]), loading=ref(false), error=ref(''), open=ref(false), testOpen=ref(false), testId=ref(0), query=ref(''), result=ref<unknown>(), busy=ref(false)
+const form=reactive({name:'联网搜索',description:'',secretRef:''})
+async function load(){loading.value=true;error.value='';try{tools.value=(await getMcpTools()).data}catch(e){error.value=String(e)}finally{loading.value=false}}
+async function save(){busy.value=true;try{await createAgentPlanWebSearchMcp({...form});open.value=false;await load()}finally{busy.value=false}}
+async function remove(tool:McpToolConfig){await ElMessageBox.confirm(`删除 MCP 配置“${tool.name}”？`,'删除工具',{type:'warning'});await deleteMcpTool(tool.id);await load()}
+async function test(){busy.value=true;try{result.value=(await testMcpTool(testId.value,{query:query.value})).data}catch(e){result.value=String(e)}finally{busy.value=false}}
+onMounted(load)
+</script>
+<template><section class="app-container"><div class="toolbar"><h2>MCP 工具</h2><el-button v-hasPermi="['paiagent:mcp:edit']" type="primary" @click="open=true">添加搜索预设</el-button><el-button @click="load">刷新</el-button></div><el-alert v-if="error" :title="error" type="error" :closable="false" /><el-table v-loading="loading" :data="tools"><el-table-column prop="name" label="名称" /><el-table-column prop="description" label="说明" /><el-table-column prop="toolName" label="工具" /><el-table-column prop="transport" label="传输" /><el-table-column prop="command" label="受控命令" /><el-table-column label="状态"><template #default="{row}">{{ row.enabled ? '启用':'停用' }}</template></el-table-column><el-table-column label="操作"><template #default="{row}"><el-button v-hasPermi="['paiagent:mcp:test']" link @click="testId=row.id;result=undefined;testOpen=true">测试</el-button><el-button v-hasPermi="['paiagent:mcp:edit']" link type="danger" @click="remove(row)">删除</el-button></template></el-table-column></el-table><el-alert title="当前迁入的是原有 MCP 搜索预设与协议链路；不表示通用插件市场已经实现。" type="info" :closable="false" />
+<el-dialog v-model="open" title="添加 MCP 搜索预设" width="580px"><el-form label-position="top"><el-form-item label="名称"><el-input v-model="form.name" /></el-form-item><el-form-item label="说明"><el-input v-model="form.description" /></el-form-item><el-form-item label="托管凭据引用" required><el-input v-model="form.secretRef" placeholder="ai.paiagent.*" /></el-form-item></el-form><template #footer><el-button @click="open=false">取消</el-button><el-button :disabled="!form.secretRef" :loading="busy" type="primary" @click="save">保存</el-button></template></el-dialog>
+<el-dialog v-model="testOpen" title="测试 MCP 工具" width="720px"><el-form-item label="搜索问题"><el-input v-model="query" /></el-form-item><el-button :loading="busy" @click="test">执行测试</el-button><pre v-if="result">{{ JSON.stringify(result,null,2) }}</pre></el-dialog></section></template>
+<style scoped>.toolbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}.toolbar h2{margin-right:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto}.el-alert{margin:12px 0}</style>
