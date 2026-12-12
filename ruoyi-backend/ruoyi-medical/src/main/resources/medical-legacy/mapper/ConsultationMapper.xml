@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.medical.legacy.medical.mapper.ConsultationMapper">
+
+    <sql id="columns">
+        record_id,user_id,doctor_id,consultation_date,consultation_Img,consultation_content,response_content
+    </sql>
+
+    <select id="selectPage" resultType="com.ruoyi.medical.legacy.medical.entity.Consultation">
+        select <include refid="columns" />
+        from consultation
+        <where>
+            <if test="vo.userId != null and vo.userId != ''">
+                and `user_id` = #{vo.userId}
+            </if>
+            <if test="vo.doctorId != null and vo.doctorId != ''">
+                and `doctor_id` = #{vo.doctorId}
+            </if>
+            <if test="vo.consultationDate != null">
+                and `consultation_date` = #{vo.consultationDate}
+            </if>
+
+            and is_deleted = 0
+        </where>
+        order by record_id desc
+    </select>
+</mapper>

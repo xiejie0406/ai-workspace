@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.medical.legacy.medical.mapper.PatientMapper">
+
+
+    <sql id="columns">
+        opatient_id,opatient_name,ogender,odate_of_birth,ocontact_number,id,id_card
+    </sql>
+
+    <select id="selectPage" resultType="com.ruoyi.medical.legacy.medical.entity.Patient">
+        select <include refid="columns" />
+        from patient
+        <where>
+            <if test="vo.opatientName != null and vo.opatientName != ''">
+                and `opatient_name` = #{vo.opatientName}
+            </if>
+            and is_deleted = 0
+        </where>
+        order by opatient_id desc
+    </select>
+
+    <select id="getInfoByUserId" resultType="com.ruoyi.medical.legacy.medical.entity.Patient">
+        select <include refid="columns" />
+        from patient
+        <where>
+            <if test="userId != null and userId != ''">
+                and `id` = #{userId}
+            </if>
+            and is_deleted = 0
+        </where>
+        order by opatient_id desc
+    </select>
+</mapper>

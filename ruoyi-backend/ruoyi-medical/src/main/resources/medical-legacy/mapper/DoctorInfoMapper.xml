@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.medical.legacy.medical.mapper.DoctorInfoMapper">
+
+    <resultMap id="DoctorInfoMap" type="com.ruoyi.medical.legacy.medical.entity.DoctorInfo" autoMapping="true">
+    </resultMap>
+
+    <!-- 用于select查询公用抽取的列 -->
+    <sql id="columns">
+        id,`name`,image,dept_id,dept_name,detail,introduction,create_time,update_time,is_deleted
+    </sql>
+
+    <select id="selectAll" resultMap="DoctorInfoMap">
+        SELECT doc.id, doc.name, doc.image, doc.dept_id, doc.dept_name, doc.detail, doc.introduction, doc.create_time, doc.update_time, doc.is_deleted, docs.schedule_start
+        FROM doctor_info doc
+         left join doctor_schedule docs on doc.id = docs.doctor_id
+        <where>
+            and doc.is_deleted = 0
+        </where>
+        order by doc.id desc
+    </select>
+
+<!--    查询医生信息和排班信息-->
+    <select id="selectPage" resultMap="DoctorInfoMap">
+        SELECT doc.*,docs.schedule_start,docs.schedule_end
+        FROM doctor_info doc
+        left join doctor_schedule docs on doc.id = docs.doctor_id
+        <where>
+            <if test="vo.name != null and vo.name != ''">
+                and doc.`name` like CONCAT('%',#{vo.name},'%')
+            </if>
+            <if test="vo.dept_id != null and vo.dept_id != ''">
+                and doc.`dept_id` = #{vo.dept_id}
+            </if>
+            <if test="vo.work != null">
+                and docs.schedule_start >= #{vo.work}
+            </if>
+
+            and doc.is_deleted = 0
+        </where>
+        order by doc.id desc
+    </select>
+
+
+    <resultMap id="doctorCountResultMap" type="com.ruoyi.medical.legacy.medical.entity.vo.DoctorCount">
+        <result property="name" column="name"/>
+        <result property="count" column="个数"/>
+    </resultMap>
+
+    <select id="getDoctorCount" resultMap="doctorCountResultMap">
+        SELECT d.name, COUNT(1) as 个数
+        FROM doctor_info doc
+        LEFT JOIN dept d on d.id = doc.dept_id
+        GROUP BY dept_id
+        ORDER BY 个数 DESC limit 6;
+    </select>
+
+    <select id="getDoctorSchedule" resultMap="DoctorInfoMap">
+        SELECT d.* FROM `doctor_info` d JOIN doctor_schedule ds on d.id = ds.doctor_id WHERE ds.schedule_start  &gt; #{startOfDay} AND ds.schedule_end  &lt; #{endOfDay} AND d.dept_id =#{deptId};
+    </select>
+</mapper>

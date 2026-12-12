@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.medical.legacy.medical.mapper.DoctorScheduleMapper">
+
+    <resultMap id="DoctorScheduleMap" type="com.ruoyi.medical.legacy.medical.entity.DoctorSchedule" autoMapping="true">
+    </resultMap>
+    <!-- 用于select查询公用抽取的列 -->
+    <sql id="columns">
+        id,doctor_id,department_id,schedule_start,schedule_end
+    </sql>
+    <select id="selectPage" resultMap="DoctorScheduleMap">
+        select doctor_schedule.* ,dept.name as dept_name
+        from doctor_schedule left join dept on doctor_schedule.department_id = dept.id
+        <where>
+            <if test="vo.doctorId != null and vo.doctorId != ''">
+                and doctor_schedule.doctor_id like CONCAT('%',#{vo.doctorId},'%')
+            </if>
+            <if test="vo.departmentId != null and vo.departmentId != ''">
+                and doctor_schedule.department_id = #{vo.departmentId}
+            </if>
+            <if test="vo.scheduleStart != null">
+                and doctor_schedule.schedule_start = #{vo.scheduleStart}
+            </if>
+            <if test="vo.scheduleEnd != null">
+                and doctor_schedule.schedule_end = #{vo.scheduleEnd}
+            </if>
+            and doctor_schedule.is_deleted = 0
+        </where>
+        order by doctor_schedule.id desc
+    </select>
+</mapper>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.medical.legacy.medical.mapper.AppointmentInfoMapper">
+    <resultMap id="AppointmentInfoMap" type="com.ruoyi.medical.legacy.medical.entity.AppointmentInfo" autoMapping="true">
+    </resultMap>
+
+    <resultMap id="DocDeptAppointmentInfoMap" type="com.ruoyi.medical.legacy.medical.entity.vo.AppointmentInfoVo" autoMapping="true">
+    </resultMap>
+
+    <!-- 用于select查询公用抽取的列 -->
+    <sql id="columns">
+        id,`p_id`,d_id,status,type,money,number,name,time,create_time,update_time,is_deleted
+    </sql>
+
+<!--    分页查询 医生表、预约表-->
+    <select id="selectPage" resultMap="AppointmentInfoMap">
+        select a.*, d.`name` as doctor,COALESCE(dt.name,d.dept_name) as dept, d.introduction FROM `appointment_info` a
+        left JOIN doctor_info d on a.d_id = d.id
+        left JOIN dept dt on d.dept_id = dt.id and dt.is_deleted = 0
+        <where>
+            <if test="vo.status != null and vo.status != ''">
+                and a.`status` = #{vo.status}
+            </if>
+            <if test="vo.type != null and vo.type != ''">
+                and a.`type` = #{vo.type}
+            </if>
+            <if test="vo.p_id != null and vo.p_id != ''">
+                and a.`p_id` = #{vo.p_id}
+            </if>
+            <if test="vo.d_id != null and vo.d_id != ''">
+                and a.`d_id` = #{vo.d_id}
+            </if>
+            and a.is_deleted = 0
+        </where>
+        order by a.id desc
+    </select>
+
+    <select id="getbyDocDeptAppointmentInfo" resultType="com.ruoyi.medical.legacy.medical.entity.vo.AppointmentInfoVo">
+        SELECT a.*, d.`name` as doctor,COALESCE(dt.name,d.dept_name) as dept,d.detail, d.introduction,d.image FROM `appointment_info` a
+        left JOIN doctor_info  d on a.d_id = d.id
+        left JOIN dept dt on d.dept_id = dt.id and dt.is_deleted = 0
+        <where>
+            <if test="userId != null and userId != ''">
+                and a.user_id = #{userId}
+            </if>
+            <if test="time != null and time != ''">
+                and a.`time` =  #{time}
+            </if>
+            and a.h_id IS NULL and a.is_deleted = 0
+        </where>
+        order by a.id desc
+    </select>
+
+<!--    根据UserId查询预约信息-->
+    <select id="getAppointmentsByUserId" resultType="com.ruoyi.medical.legacy.medical.entity.vo.AppointmentHpvVo"
+            parameterType="java.lang.Long">
+            SELECT
+                a.*,
+                h.`name` AS hpvname,
+                p.opatient_name AS pname,
+                p.ocontact_number AS phone
+            FROM
+                `appointment_info` a
+            JOIN
+                patient p ON a.p_id = p.opatient_id
+            JOIN
+                hpv h ON h.id = a.h_id
+            WHERE
+                user_id = #{userId}
+            order by a.id desc
+
+
+    </select>
+
+    <select id="getAppointmentInfoCounts" resultType="com.ruoyi.medical.legacy.medical.entity.vo.AppointmentEchartVo">
+
+
+
+                SELECT time as weeks, COUNT(*) as counts
+        FROM `appointment_info`
+        GROUP BY time
+        ORDER BY time DESC LIMIT 7;
+
+
+
+
+    </select>
+
+    <select id="getByStatusAndAppointmentInfo" resultMap="AppointmentInfoMap">
+
+
+          SELECT * FROM `appointment_info` WHERE `status` = #{status} AND `time` &lt; #{time}
+
+
+    </select>
+</mapper>

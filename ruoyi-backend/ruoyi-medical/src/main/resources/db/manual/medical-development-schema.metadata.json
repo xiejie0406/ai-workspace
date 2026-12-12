@@ -1,0 +1,4317 @@
+{
+  "artifactKind": "source-derived-development-schema",
+  "originalDatabaseSchemaVerified": false,
+  "historicalDataRestored": false,
+  "databaseExecutionPerformed": false,
+  "intendedExistingDatabaseName": "medical-test-v1",
+  "guard": {
+    "confirmationSessionVariable": "medical_development_schema_confirm",
+    "confirmationValue": "SOURCE_DERIVED_SYNTHETIC_ONLY",
+    "requiresSelectedOriginalDatabaseName": true
+  },
+  "typeDecisions": [
+    "字段/主键/列名以@TableName/@TableId/@TableField和BaseEntity继承优先；未标注id按MyBatis-Plus约定识别，未擅加AUTO_INCREMENT。",
+    "Long/Integer/Double等映射为对应MySQL基础类型；这不是原库类型核验。",
+    "除已批准xinguan.phone VARCHAR(32)/id_card VARCHAR(64)标识修复外，String无长度信息，开发结构统一LONGTEXT以免伪造原VARCHAR长度；原长度、索引、唯一约束仍未知。",
+    "BigDecimal开发结构选DECIMAL(38,18)，原精度未知；Double金额仍按源码DOUBLE，不借迁移暗改金额模型。",
+    "java.util.Date在JsonFormat为yyyy-MM-dd时开发结构选DATE，否则DATETIME；格式并不能证明原库列类型。",
+    "除主键和@TableLogic列外开发结构允许NULL；原NOT NULL/默认值未核实，不能视作恢复原约束。",
+    "@TableLogic默认0/1沿当前MP机制，仅推导is_deleted DEFAULT 0；不新增外键、业务唯一键、索引或真实样本。"
+  ],
+  "additionalManualBindingScript": "medical-user-link.sql（新增平台身份映射，不属于原21业务表）",
+  "tables": [
+    {
+      "table": "appointment",
+      "entity": "Appointment",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Appointment",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+        "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "status",
+          "column": "status",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 30
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 33
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "pid",
+          "column": "pid",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 35
+          },
+          "annotations": [
+            "@ApiModelProperty(\"就诊人id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "imageUrl",
+          "column": "image_url",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 36
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "price",
+          "column": "price",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 37
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "applicablePeople",
+          "column": "applicable_people",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 40
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "time",
+          "column": "time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 44
+          },
+          "annotations": [
+            "@ApiModelProperty(\"时间\")",
+            "@JsonFormat(pattern = \"yyyy-MM-dd\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "examinationId",
+          "column": "examination_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 47
+          },
+          "annotations": [
+            "@ApiModelProperty(\"体检编号\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "paymentStatus",
+          "column": "payment_status",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 50
+          },
+          "annotations": [
+            "@ApiModelProperty(\"支付状态\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "userId",
+          "column": "user_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Appointment.java",
+            "sha256": "24e2860044389377b450bb095c98d7c90e8fc31ab3827901a4f77b23101acc4f",
+            "line": 53
+          },
+          "annotations": [
+            "@ApiModelProperty(\"用户id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/AppointmentMapper.xml",
+          "sha256": "baab0480862abf2b340fa6fa796d8c58d02938cbcbc9be1ae66c176509c74f1a"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "appointment_info",
+      "entity": "AppointmentInfo",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.AppointmentInfo",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+        "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "pId",
+          "column": "p_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 34
+          },
+          "annotations": [
+            "@ApiModelProperty(\"患者id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "dId",
+          "column": "d_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 37
+          },
+          "annotations": [
+            "@ApiModelProperty(\"医生id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "hId",
+          "column": "h_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 42
+          },
+          "annotations": [
+            "@ApiModelProperty(\"hpv_id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "userId",
+          "column": "user_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 45
+          },
+          "annotations": [
+            "@ApiModelProperty(\"id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "status",
+          "column": "status",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 49
+          },
+          "annotations": [
+            "@ApiModelProperty(\"状态\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "type",
+          "column": "type",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 52
+          },
+          "annotations": [
+            "@ApiModelProperty(\"预约类型（普通门诊、专家门诊、急诊）\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "money",
+          "column": "money",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 58
+          },
+          "annotations": [
+            "@ApiModelProperty(\"挂号费\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 60
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "number",
+          "column": "number",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 61
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "time",
+          "column": "time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/AppointmentInfo.java",
+            "sha256": "d099e3c6a2e7fc2831d988ee9ce79a6e5aa97b8e8d8c4e3f3bddd820edfc26b2",
+            "line": 63
+          },
+          "annotations": [
+            "@JsonFormat(pattern = \"yyyy-MM-dd\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/AppointmentInfoMapper.xml",
+          "sha256": "bed95761c4490ef637a2c46e0854dcc563c4119e438df5304798d8bf435ae797"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "article",
+      "entity": "Article",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Article",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Article.java",
+        "sha256": "871fe30cc187ea3a4a9904437efc9cf60d70d18db439f025edd7e90ba1328b3c"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Article.java",
+            "sha256": "871fe30cc187ea3a4a9904437efc9cf60d70d18db439f025edd7e90ba1328b3c",
+            "line": 39
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "title",
+          "column": "title",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Article.java",
+            "sha256": "871fe30cc187ea3a4a9904437efc9cf60d70d18db439f025edd7e90ba1328b3c",
+            "line": 28
+          },
+          "annotations": [
+            "@ApiModelProperty(\"文章标题\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "introduce",
+          "column": "introduce",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Article.java",
+            "sha256": "871fe30cc187ea3a4a9904437efc9cf60d70d18db439f025edd7e90ba1328b3c",
+            "line": 31
+          },
+          "annotations": [
+            "@ApiModelProperty(\"介绍\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "tag",
+          "column": "tag",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Article.java",
+            "sha256": "871fe30cc187ea3a4a9904437efc9cf60d70d18db439f025edd7e90ba1328b3c",
+            "line": 34
+          },
+          "annotations": [
+            "@ApiModelProperty(\"标签\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "image",
+          "column": "image",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Article.java",
+            "sha256": "871fe30cc187ea3a4a9904437efc9cf60d70d18db439f025edd7e90ba1328b3c",
+            "line": 37
+          },
+          "annotations": [
+            "@ApiModelProperty(\"图片\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/ArticleMapper.xml",
+          "sha256": "1f99b0086269d4d25b09aa227037290fcd4d1cf44d30e4b795e61d3d04be1874"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "article_detail",
+      "entity": "ArticleDetail",
+      "entityClass": "com.ruoyi.medical.legacy.uniapp.entity.ArticleDetail",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/ArticleDetail.java",
+        "sha256": "b3b1e659f51e94095bd873c296078faa7936d926217c3bf9c2d9a60e6604558e"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/ArticleDetail.java",
+            "sha256": "b3b1e659f51e94095bd873c296078faa7936d926217c3bf9c2d9a60e6604558e",
+            "line": 25
+          },
+          "annotations": [],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "title",
+          "column": "title",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/ArticleDetail.java",
+            "sha256": "b3b1e659f51e94095bd873c296078faa7936d926217c3bf9c2d9a60e6604558e",
+            "line": 27
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "author",
+          "column": "author",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/ArticleDetail.java",
+            "sha256": "b3b1e659f51e94095bd873c296078faa7936d926217c3bf9c2d9a60e6604558e",
+            "line": 29
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "posttime",
+          "column": "posttime",
+          "javaType": "LocalDateTime",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/ArticleDetail.java",
+            "sha256": "b3b1e659f51e94095bd873c296078faa7936d926217c3bf9c2d9a60e6604558e",
+            "line": 31
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "content",
+          "column": "content",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/ArticleDetail.java",
+            "sha256": "b3b1e659f51e94095bd873c296078faa7936d926217c3bf9c2d9a60e6604558e",
+            "line": 33
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/ArticleDetailMapper.xml",
+          "sha256": "5cbea206a959d553aa0c128a47b2ad489eda687c56d25edff817ed728eedb385"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "consultation",
+      "entity": "Consultation",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Consultation",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+        "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47"
+      },
+      "columns": [
+        {
+          "property": "recordId",
+          "column": "record_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 32
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "userId",
+          "column": "user_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 37
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "doctorId",
+          "column": "doctor_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 42
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "consultationDate",
+          "column": "consultation_date",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 48
+          },
+          "annotations": [
+            "@JsonFormat(pattern = \"yyyy-MM-dd\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "consultationImg",
+          "column": "consultation_img",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 53
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "consultationContent",
+          "column": "consultation_content",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 58
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "responseContent",
+          "column": "response_content",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 63
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Consultation.java",
+            "sha256": "574c31cecf70c40d9000cadfc90ca3d1126b0e52ee2ac7203d5b23f76e4dbd47",
+            "line": 68
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/ConsultationMapper.xml",
+          "sha256": "760ed415dc92f8e773b20dee495a91e354f2a5776bea9dcdbf760bf60e51118a"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "dept",
+      "entity": "Dept",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Dept",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Dept.java",
+        "sha256": "08a65428915aa1ec33464ceb6e0b2f0d390b14ed3cd5ba1d7908def491506b2f"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Dept.java",
+            "sha256": "08a65428915aa1ec33464ceb6e0b2f0d390b14ed3cd5ba1d7908def491506b2f",
+            "line": 27
+          },
+          "annotations": [
+            "@ApiModelProperty(\"科目名称\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "description",
+          "column": "description",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Dept.java",
+            "sha256": "08a65428915aa1ec33464ceb6e0b2f0d390b14ed3cd5ba1d7908def491506b2f",
+            "line": 30
+          },
+          "annotations": [
+            "@ApiModelProperty(\"科目描述\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/DeptMapper.xml",
+          "sha256": "dcbe3a4f047328b35cabaf1c244b45a65cbc4b5c1446708b8868a5e480f8273c"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "dept_details",
+      "entity": "DeptDetails",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.DeptDetails",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DeptDetails.java",
+        "sha256": "a8bbf93dbe8972ad4d5f3dfe6bf5efd7a252f2f860e366d35f054fefa551a21b"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DeptDetails.java",
+            "sha256": "a8bbf93dbe8972ad4d5f3dfe6bf5efd7a252f2f860e366d35f054fefa551a21b",
+            "line": 40
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DeptDetails.java",
+            "sha256": "a8bbf93dbe8972ad4d5f3dfe6bf5efd7a252f2f860e366d35f054fefa551a21b",
+            "line": 32
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "deptId",
+          "column": "dept_id",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DeptDetails.java",
+            "sha256": "a8bbf93dbe8972ad4d5f3dfe6bf5efd7a252f2f860e366d35f054fefa551a21b",
+            "line": 34
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "icon",
+          "column": "icon",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DeptDetails.java",
+            "sha256": "a8bbf93dbe8972ad4d5f3dfe6bf5efd7a252f2f860e366d35f054fefa551a21b",
+            "line": 42
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/DeptDetailsMapper.xml",
+          "sha256": "e6201e3e0e066dafe6d1038cd98697caeb4ffa9258d552534e65686838e690bd"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "doctor_info",
+      "entity": "DoctorInfo",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.DoctorInfo",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorInfo.java",
+        "sha256": "5759e7d33a30f3468a158c3b5f9c036834bfab94233db01c49df94a44b1511cc"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorInfo.java",
+            "sha256": "5759e7d33a30f3468a158c3b5f9c036834bfab94233db01c49df94a44b1511cc",
+            "line": 34
+          },
+          "annotations": [
+            "@ApiModelProperty(\"医生名称\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "deptId",
+          "column": "dept_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorInfo.java",
+            "sha256": "5759e7d33a30f3468a158c3b5f9c036834bfab94233db01c49df94a44b1511cc",
+            "line": 37
+          },
+          "annotations": [
+            "@ApiModelProperty(\"科目\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "introduction",
+          "column": "introduction",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorInfo.java",
+            "sha256": "5759e7d33a30f3468a158c3b5f9c036834bfab94233db01c49df94a44b1511cc",
+            "line": 40
+          },
+          "annotations": [
+            "@ApiModelProperty(\"医生简介\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "deptName",
+          "column": "dept_name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorInfo.java",
+            "sha256": "5759e7d33a30f3468a158c3b5f9c036834bfab94233db01c49df94a44b1511cc",
+            "line": 42
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "detail",
+          "column": "detail",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorInfo.java",
+            "sha256": "5759e7d33a30f3468a158c3b5f9c036834bfab94233db01c49df94a44b1511cc",
+            "line": 44
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "image",
+          "column": "image",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorInfo.java",
+            "sha256": "5759e7d33a30f3468a158c3b5f9c036834bfab94233db01c49df94a44b1511cc",
+            "line": 46
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/DoctorInfoMapper.xml",
+          "sha256": "5ca01afd70a0ae7fd0a0b8508b886e217c23f2b838a5ead1a73a824ad3f65883"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "doctor_schedule",
+      "entity": "DoctorSchedule",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.DoctorSchedule",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorSchedule.java",
+        "sha256": "ec069c8bb4918d13c0f63f4cd230e33f103254866e46d4df6f14798a0ad2aacc"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "doctorId",
+          "column": "doctor_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorSchedule.java",
+            "sha256": "ec069c8bb4918d13c0f63f4cd230e33f103254866e46d4df6f14798a0ad2aacc",
+            "line": 29
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "departmentId",
+          "column": "department_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorSchedule.java",
+            "sha256": "ec069c8bb4918d13c0f63f4cd230e33f103254866e46d4df6f14798a0ad2aacc",
+            "line": 31
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "scheduleStart",
+          "column": "schedule_start",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd HH:mm:ss",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorSchedule.java",
+            "sha256": "ec069c8bb4918d13c0f63f4cd230e33f103254866e46d4df6f14798a0ad2aacc",
+            "line": 34
+          },
+          "annotations": [
+            "@JsonFormat(pattern = \"yyyy-MM-dd HH:mm:ss\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "scheduleEnd",
+          "column": "schedule_end",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd HH:mm:ss",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/DoctorSchedule.java",
+            "sha256": "ec069c8bb4918d13c0f63f4cd230e33f103254866e46d4df6f14798a0ad2aacc",
+            "line": 37
+          },
+          "annotations": [
+            "@JsonFormat(pattern = \"yyyy-MM-dd HH:mm:ss\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/DoctorScheduleMapper.xml",
+          "sha256": "89bce067e30276a037286c67476e33d055ba336db6ee9e0efd98821f18aa6238"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "hospitalization",
+      "entity": "Hospitalization",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Hospitalization",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+        "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291"
+      },
+      "columns": [
+        {
+          "property": "ohospitalizationId",
+          "column": "ohospitalization_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 34
+          },
+          "annotations": [
+            "@TableId(value = \"ohospitalization_id\", type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "opatientId",
+          "column": "opatient_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 39
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "oadmissionDate",
+          "column": "oadmission_date",
+          "javaType": "LocalDate",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 44
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "odischargeDate",
+          "column": "odischarge_date",
+          "javaType": "LocalDate",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 49
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "obedNumber",
+          "column": "obed_number",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 54
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "odepartmentId",
+          "column": "odepartment_id",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 59
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "odoctorId",
+          "column": "odoctor_id",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 64
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Hospitalization.java",
+            "sha256": "525ffb170ca472faa0df43c5540d606dbdadf75b6d004e92d962bce9e9248291",
+            "line": 68
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/HospitalizationMapper.xml",
+          "sha256": "1b5f0587c86e7a66319457cbde66fdb7bde61f2c11888d6a7263a1bafefe7507"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "hpv",
+      "entity": "Hpv",
+      "entityClass": "com.ruoyi.medical.legacy.uniapp.entity.Hpv",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+        "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+            "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5",
+            "line": 26
+          },
+          "annotations": [
+            "@TableId(value = \"id\", type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "description1",
+          "column": "description1",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+            "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5",
+            "line": 29
+          },
+          "annotations": [
+            "@ApiModelProperty(\"hpv描述\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "description2",
+          "column": "description2",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+            "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5",
+            "line": 31
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+            "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5",
+            "line": 34
+          },
+          "annotations": [
+            "@ApiModelProperty(\"名称\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "price",
+          "column": "price",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+            "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5",
+            "line": 37
+          },
+          "annotations": [
+            "@ApiModelProperty(\"价格（最小，最大）\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "cid",
+          "column": "cid",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Hpv.java",
+            "sha256": "c84ae774174501c92649f35d7e16c6d3c8caf54709d93e1ff461d6356cde4cd5",
+            "line": 40
+          },
+          "annotations": [
+            "@ApiModelProperty(\"分类id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/HpvMapper.xml",
+          "sha256": "8b5f9aa6436fefe81f70709e3ed9903dfe8bd7572ebe7c77c46710693120685b"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "hpv_category",
+      "entity": "HpvCategory",
+      "entityClass": "com.ruoyi.medical.legacy.uniapp.entity.HpvCategory",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/HpvCategory.java",
+        "sha256": "77fd0db6a6bf379b32cd074ab142f2c7b70463cc727502101fc13418abe7ba9d"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/HpvCategory.java",
+            "sha256": "77fd0db6a6bf379b32cd074ab142f2c7b70463cc727502101fc13418abe7ba9d",
+            "line": 28
+          },
+          "annotations": [
+            "@TableId(value = \"id\", type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/HpvCategory.java",
+            "sha256": "77fd0db6a6bf379b32cd074ab142f2c7b70463cc727502101fc13418abe7ba9d",
+            "line": 30
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/HpvCategoryMapper.xml",
+          "sha256": "92f2eaa8714e045bfcb544f6b41d3a6a98ff052d6c3d5c0165442375cefe9007"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "medical_expense",
+      "entity": "MedicalExpense",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.MedicalExpense",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalExpense.java",
+        "sha256": "617840348a01afaf96b89be62bf1316d45930556fa13e37be7d9f437a8f04f58"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "type",
+          "column": "type",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalExpense.java",
+            "sha256": "617840348a01afaf96b89be62bf1316d45930556fa13e37be7d9f437a8f04f58",
+            "line": 21
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "amount",
+          "column": "amount",
+          "javaType": "Double",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalExpense.java",
+            "sha256": "617840348a01afaf96b89be62bf1316d45930556fa13e37be7d9f437a8f04f58",
+            "line": 23
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "DOUBLE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "opatientId",
+          "column": "opatient_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalExpense.java",
+            "sha256": "617840348a01afaf96b89be62bf1316d45930556fa13e37be7d9f437a8f04f58",
+            "line": 25
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "paymentStatus",
+          "column": "payment_status",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalExpense.java",
+            "sha256": "617840348a01afaf96b89be62bf1316d45930556fa13e37be7d9f437a8f04f58",
+            "line": 26
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/MedicalExpenseMapper.xml",
+          "sha256": "46706035a241ecb7f85640c933b0a9913975327f9bfe262865fe63f68846b0ce"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "medical_record",
+      "entity": "MedicalRecord",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.MedicalRecord",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalRecord.java",
+        "sha256": "dc810556d6c85204be776dcaff8402e1a94a31fdfa5697057e592e90441828da"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "opatientId",
+          "column": "opatient_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalRecord.java",
+            "sha256": "dc810556d6c85204be776dcaff8402e1a94a31fdfa5697057e592e90441828da",
+            "line": 25
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "docId",
+          "column": "doc_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalRecord.java",
+            "sha256": "dc810556d6c85204be776dcaff8402e1a94a31fdfa5697057e592e90441828da",
+            "line": 27
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "oconsultationDate",
+          "column": "oconsultation_date",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd HH:mm:ss",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalRecord.java",
+            "sha256": "dc810556d6c85204be776dcaff8402e1a94a31fdfa5697057e592e90441828da",
+            "line": 30
+          },
+          "annotations": [
+            "@JsonFormat(pattern = \"yyyy-MM-dd HH:mm:ss\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "result",
+          "column": "result",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalRecord.java",
+            "sha256": "dc810556d6c85204be776dcaff8402e1a94a31fdfa5697057e592e90441828da",
+            "line": 32
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "oprescription",
+          "column": "oprescription",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/MedicalRecord.java",
+            "sha256": "dc810556d6c85204be776dcaff8402e1a94a31fdfa5697057e592e90441828da",
+            "line": 34
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/MedicalRecordMapper.xml",
+          "sha256": "319d45f2a7662c4776c7a92125ebc5b10b2bc1d03324bff9879ff610007a0720"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "movie",
+      "entity": "Movie",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Movie",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+        "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 32
+          },
+          "annotations": [
+            "@ApiModelProperty(\"主键\")",
+            "@TableId(value = \"id\", type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 35
+          },
+          "annotations": [
+            "@ApiModelProperty(\"名称\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "keyword",
+          "column": "keyword",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 37
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "description",
+          "column": "description",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 39
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "actor",
+          "column": "actor",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 41
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "image",
+          "column": "image",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 44
+          },
+          "annotations": [
+            "@ApiModelProperty(\"头像\t\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "url",
+          "column": "url",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 47
+          },
+          "annotations": [
+            "@ApiModelProperty(\"视屏地址\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "title",
+          "column": "title",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 50
+          },
+          "annotations": [
+            "@ApiModelProperty(\"视频标题\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "playId",
+          "column": "play_id",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 53
+          },
+          "annotations": [
+            "@ApiModelProperty(\"播放id,阿里云提供\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "controls",
+          "column": "controls",
+          "javaType": "Boolean",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 56
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "TINYINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "playbut",
+          "column": "playbut",
+          "javaType": "Boolean",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Movie.java",
+            "sha256": "e07c4f1ac9076169da2bdd1a72dea45a9f762d82df1f556a777553b91bf2ba4d",
+            "line": 58
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "TINYINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/MovieMapper.xml",
+          "sha256": "64b262a1cd1f6f78f5221fdb8511d3b93ab456dfa1f284b0569359d471b37445"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "nucleic",
+      "entity": "Nucleic",
+      "entityClass": "com.ruoyi.medical.legacy.uniapp.entity.Nucleic",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+        "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 33
+          },
+          "annotations": [
+            "@TableId(value = \"id\", type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 36
+          },
+          "annotations": [
+            "@ApiModelProperty(\"就诊人名称\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "idCard",
+          "column": "id_card",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 39
+          },
+          "annotations": [
+            "@ApiModelProperty(\"身份证\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "phone",
+          "column": "phone",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 42
+          },
+          "annotations": [
+            "@ApiModelProperty(\"手机号\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "time",
+          "column": "time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 46
+          },
+          "annotations": [
+            "@ApiModelProperty(\"预约时间\")",
+            "@JsonFormat(pattern = \"yyyy-MM-dd\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "week",
+          "column": "week",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 49
+          },
+          "annotations": [
+            "@ApiModelProperty(\"星期几\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "hospital",
+          "column": "hospital",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 52
+          },
+          "annotations": [
+            "@ApiModelProperty(\"医院\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "address",
+          "column": "address",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 55
+          },
+          "annotations": [
+            "@ApiModelProperty(\"地址\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "price",
+          "column": "price",
+          "javaType": "BigDecimal",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 58
+          },
+          "annotations": [
+            "@ApiModelProperty(\"价格\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DECIMAL(38,18)",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "type",
+          "column": "type",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 61
+          },
+          "annotations": [
+            "@ApiModelProperty(\"类型（大规模、常规）\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "cancel",
+          "column": "cancel",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 64
+          },
+          "annotations": [
+            "@ApiModelProperty(\"是否取消\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "status",
+          "column": "status",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 67
+          },
+          "annotations": [
+            "@ApiModelProperty(\"状态\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "userId",
+          "column": "user_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Nucleic.java",
+            "sha256": "c7ad65d8f4e5cd5b745a6e378457584326b4b2deb54f3629317af4e8ddfb8601",
+            "line": 69
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/NucleicMapper.xml",
+          "sha256": "670d9b404b26100717600ca654d8f3a1c27a7000619383d6f46fd0387d729c9f"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "patient",
+      "entity": "Patient",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Patient",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+        "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d"
+      },
+      "columns": [
+        {
+          "property": "opatientId",
+          "column": "opatient_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 35
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "opatientName",
+          "column": "opatient_name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 40
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "ogender",
+          "column": "ogender",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 45
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "odateOfBirth",
+          "column": "odate_of_birth",
+          "javaType": "LocalDate",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 50
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "ocontactNumber",
+          "column": "ocontact_number",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 55
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 60
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "idCard",
+          "column": "id_card",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 63
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Patient.java",
+            "sha256": "4b239975d84bf604787444e18b8cb548afa867a752f77118ca434ca61ba4cd1d",
+            "line": 67
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/PatientMapper.xml",
+          "sha256": "dcf651c2cafb3431f05b9597a77487381a38a62fbf5d19cb7b04f74491e3c594"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "physicalexamination",
+      "entity": "Physicalexamination",
+      "entityClass": "com.ruoyi.medical.legacy.medical.entity.Physicalexamination",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+        "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 15
+          },
+          "annotations": [
+            "@TableId(type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 21
+          },
+          "annotations": [
+            "@TableField(value = \"create_time\", fill = FieldFill.INSERT)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 24
+          },
+          "annotations": [
+            "@TableField(value = \"update_time\", fill = FieldFill.INSERT_UPDATE)"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "isDeleted",
+          "column": "is_deleted",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": true,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/model/base/BaseEntity.java",
+            "sha256": "003ea481b2e30def4e605d634fe848e38da56e0aaccc7bd0dc17e60884a34022",
+            "line": 28
+          },
+          "annotations": [
+            "@TableLogic",
+            "@TableField(\"is_deleted\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "detail",
+          "column": "detail",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 27
+          },
+          "annotations": [
+            "@ApiModelProperty(\"详情\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "type",
+          "column": "type",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 30
+          },
+          "annotations": [
+            "@ApiModelProperty(\"类型\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "price",
+          "column": "price",
+          "javaType": "Double",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 33
+          },
+          "annotations": [
+            "@ApiModelProperty(\"价格\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DOUBLE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "reservedQuantity",
+          "column": "reserved_quantity",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 36
+          },
+          "annotations": [
+            "@ApiModelProperty(\"已约数量\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "imageUrl",
+          "column": "image_url",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 39
+          },
+          "annotations": [
+            "@ApiModelProperty(\"图片地址\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "description",
+          "column": "description",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 42
+          },
+          "annotations": [
+            "@ApiModelProperty(\"描述\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "title",
+          "column": "title",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 45
+          },
+          "annotations": [
+            "@ApiModelProperty(\"标题\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "applicablePeople",
+          "column": "applicable_people",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/medical/entity/Physicalexamination.java",
+            "sha256": "3d15c7c4efa5a52da7ae01c34895154f61c77ec411c99bc3ecda4161b4920cb5",
+            "line": 48
+          },
+          "annotations": [
+            "@ApiModelProperty(\"适用人群\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/PhysicalexaminationMapper.xml",
+          "sha256": "804821251dfbca27587a8349e93bddee3bbb3b338cbec01e6a2077d84b820101"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "tb_voucher",
+      "entity": "Voucher",
+      "entityClass": "com.ruoyi.medical.legacy.uniapp.entity.Voucher",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Voucher.java",
+        "sha256": "1fbc78a12bad9dc6d9a21c0b43da86fb666a28249a4748f9c07d43cd90bd46b8"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Voucher.java",
+            "sha256": "1fbc78a12bad9dc6d9a21c0b43da86fb666a28249a4748f9c07d43cd90bd46b8",
+            "line": 31
+          },
+          "annotations": [
+            "@ApiModelProperty(\"主键\")",
+            "@TableId(value = \"id\", type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "subTitle",
+          "column": "sub_title",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Voucher.java",
+            "sha256": "1fbc78a12bad9dc6d9a21c0b43da86fb666a28249a4748f9c07d43cd90bd46b8",
+            "line": 34
+          },
+          "annotations": [
+            "@ApiModelProperty(\"代金券副标题\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "title",
+          "column": "title",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Voucher.java",
+            "sha256": "1fbc78a12bad9dc6d9a21c0b43da86fb666a28249a4748f9c07d43cd90bd46b8",
+            "line": 37
+          },
+          "annotations": [
+            "@ApiModelProperty(\"代金券标题\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "price",
+          "column": "price",
+          "javaType": "BigDecimal",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Voucher.java",
+            "sha256": "1fbc78a12bad9dc6d9a21c0b43da86fb666a28249a4748f9c07d43cd90bd46b8",
+            "line": 40
+          },
+          "annotations": [
+            "@ApiModelProperty(\"价格\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DECIMAL(38,18)",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "number",
+          "column": "number",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Voucher.java",
+            "sha256": "1fbc78a12bad9dc6d9a21c0b43da86fb666a28249a4748f9c07d43cd90bd46b8",
+            "line": 43
+          },
+          "annotations": [
+            "@ApiModelProperty(\"size\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "userId",
+          "column": "user_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Voucher.java",
+            "sha256": "1fbc78a12bad9dc6d9a21c0b43da86fb666a28249a4748f9c07d43cd90bd46b8",
+            "line": 45
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/VoucherMapper.xml",
+          "sha256": "c04ff65688b497e50074941cabd1eb34d32bb9b5782c859a143151ec14de5d43"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "tb_voucher_order",
+      "entity": "VoucherOrder",
+      "entityClass": "com.ruoyi.medical.legacy.uniapp.entity.VoucherOrder",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+        "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 28
+          },
+          "annotations": [
+            "@ApiModelProperty(\"主键\")"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "userId",
+          "column": "user_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 31
+          },
+          "annotations": [
+            "@ApiModelProperty(\"下单的用户id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "voucherId",
+          "column": "voucher_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 34
+          },
+          "annotations": [
+            "@ApiModelProperty(\"购买的代金券id\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "payType",
+          "column": "pay_type",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 37
+          },
+          "annotations": [
+            "@ApiModelProperty(\"支付方式 1：余额支付；2：支付宝；3：微信\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "status",
+          "column": "status",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 40
+          },
+          "annotations": [
+            "@ApiModelProperty(\"订单状态，1：未支付；2：已支付；3：已核销；4：已取消；5：退款中；6：已退款\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "createTime",
+          "column": "create_time",
+          "javaType": "LocalDateTime",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 43
+          },
+          "annotations": [
+            "@ApiModelProperty(\"下单时间\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "payTime",
+          "column": "pay_time",
+          "javaType": "LocalDateTime",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 46
+          },
+          "annotations": [
+            "@ApiModelProperty(\"支付时间\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "useTime",
+          "column": "use_time",
+          "javaType": "LocalDateTime",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 49
+          },
+          "annotations": [
+            "@ApiModelProperty(\"核销时间\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "refundTime",
+          "column": "refund_time",
+          "javaType": "LocalDateTime",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 52
+          },
+          "annotations": [
+            "@ApiModelProperty(\"退款时间\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "updateTime",
+          "column": "update_time",
+          "javaType": "LocalDateTime",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/VoucherOrder.java",
+            "sha256": "f377faa3ed9a0c9f7d48f40f180f985d7def5e87946a49c004fc4c9a244a7b21",
+            "line": 55
+          },
+          "annotations": [
+            "@ApiModelProperty(\"更新时间\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATETIME",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/VoucherOrderMapper.xml",
+          "sha256": "39843031f77f321c7717524f58f9ccfc9849d09a10053f3a9889f543bef6715b"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    },
+    {
+      "table": "xinguan",
+      "entity": "Xinguan",
+      "entityClass": "com.ruoyi.medical.legacy.uniapp.entity.Xinguan",
+      "source": {
+        "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+        "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0"
+      },
+      "columns": [
+        {
+          "property": "id",
+          "column": "id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": true,
+          "autoIncrement": true,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 31
+          },
+          "annotations": [
+            "@TableId(value = \"id\", type = IdType.AUTO)"
+          ],
+          "primaryKey": true,
+          "sqlType": "BIGINT",
+          "nullable": false,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "name",
+          "column": "name",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 34
+          },
+          "annotations": [
+            "@ApiModelProperty(\"姓名\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "phone",
+          "column": "phone",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 38
+          },
+          "annotations": [
+            "@ApiModelProperty(\"手机号\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "VARCHAR(32)",
+          "compatibilityDecision": "本轮批准修复：标识文本保存；原Long/BIGINT会丢失前导零；长度是开发兼容约束，不是原schema恢复。",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "time",
+          "column": "time",
+          "javaType": "Date",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": "yyyy-MM-dd",
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 42
+          },
+          "annotations": [
+            "@ApiModelProperty(\"预约时间\")",
+            "@JsonFormat(pattern = \"yyyy-MM-dd\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "DATE",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "address",
+          "column": "address",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 45
+          },
+          "annotations": [
+            "@ApiModelProperty(\"地址\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "crowdCategory",
+          "column": "crowd_category",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 48
+          },
+          "annotations": [
+            "@ApiModelProperty(\"预约人群类型\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "idCard",
+          "column": "id_card",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 51
+          },
+          "annotations": [
+            "@ApiModelProperty(\"身份证\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "VARCHAR(64)",
+          "compatibilityDecision": "本轮批准修复：标识文本保存；原Long/BIGINT会丢失前导零；长度是开发兼容约束，不是原schema恢复。",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "timePeriod",
+          "column": "time_period",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 54
+          },
+          "annotations": [
+            "@ApiModelProperty(\"具体时间段\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "deAddress",
+          "column": "de_address",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 57
+          },
+          "annotations": [
+            "@ApiModelProperty(\"详细地址\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "hospital",
+          "column": "hospital",
+          "javaType": "String",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 60
+          },
+          "annotations": [
+            "@ApiModelProperty(\"医院\")"
+          ],
+          "primaryKey": false,
+          "sqlType": "LONGTEXT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "userId",
+          "column": "user_id",
+          "javaType": "Long",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 62
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "BIGINT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        },
+        {
+          "property": "cancel",
+          "column": "cancel",
+          "javaType": "Integer",
+          "primaryKeyAnnotated": false,
+          "autoIncrement": false,
+          "logicalDelete": false,
+          "jsonDatePattern": null,
+          "source": {
+            "file": "ruoyi-backend/ruoyi-medical/src/main/java/com/ruoyi/medical/legacy/uniapp/entity/Xinguan.java",
+            "sha256": "c612da95d504359c9f77ccbe7fbe5aa57210aa0c518a95dc4a165b8eb5945ad0",
+            "line": 64
+          },
+          "annotations": [],
+          "primaryKey": false,
+          "sqlType": "INT",
+          "nullable": true,
+          "nullabilityVerifiedFromOriginalDatabase": false
+        }
+      ],
+      "xmlSources": [
+        {
+          "file": "ruoyi-backend/ruoyi-medical/src/main/resources/medical-legacy/mapper/XinguanMapper.xml",
+          "sha256": "f3a24ef905608de4d00f332c34b92c20b1cced52b5b24fe7fe9920e95b91f1ca"
+        }
+      ],
+      "xmlUnresolvedColumns": []
+    }
+  ]
+}

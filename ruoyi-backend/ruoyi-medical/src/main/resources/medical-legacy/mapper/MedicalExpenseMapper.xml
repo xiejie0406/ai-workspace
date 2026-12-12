@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.medical.legacy.medical.mapper.MedicalExpenseMapper">
+
+    <resultMap id="MedicalExpenseMap" type="com.ruoyi.medical.legacy.medical.entity.MedicalExpense" autoMapping="true">
+    </resultMap>
+    <!-- 用于select查询公用抽取的列 -->
+    <sql id="columns">
+        id,`type`,amount,opatient_id,payment_status
+    </sql>
+    <select id="selectPage" resultMap="MedicalExpenseMap">
+        select <include refid="columns" />
+        from medical_expense
+        <where>
+
+            <if test="vo.id != null and vo.id != ''">
+                and id = #{vo.id}
+            </if>
+            <if test="vo.type != null and vo.type != ''">
+                and `type` = #{vo.type}
+            </if>
+            <if test="vo.opatientId != null and vo.opatientId != ''">
+                and opatient_id = #{vo.opatientId}
+            </if>
+            and is_deleted = 0
+        </where>
+        order by id desc
+
+    </select>
+</mapper>
