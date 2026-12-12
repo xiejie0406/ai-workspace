@@ -6,6 +6,8 @@
  * @Description: http请求工具
  */
 import axios from 'axios';
+import { OwnedFileTransport } from './owned-files';
+import { nodeDebugProtocolRoute, nodeDebugCancelRoute } from './node-debug-run';
 import type { PlatformRequestConfig } from '@/services/platform-auth';
 import qs from 'qs';
 import { message } from 'antd';
@@ -23,14 +25,108 @@ import type {
 } from 'axios';
 import type { ResponseResult } from '@/types/global';
 import { handleLoginRedirect } from './auth';
-import { WorkflowRevisionTransport, type WorkflowRevisionTicket } from './workflow-revision';
+import {
+  WorkflowRevisionTransport,
+  type WorkflowRevisionTicket,
+} from './workflow-revision';
+
+export interface NodeDebugCancelContext {
+  token: string;
+  spaceId: string;
+  spaceType: string;
+  enterpriseId: string;
+}
+export type NodeDebugHttpConfig = AxiosRequestConfig & {
+  paiflowNodeDebug: true;
+  paiflowCancelContext?: NodeDebugCancelContext;
+};
+function nodeDebugConfig(
+  config: AxiosRequestConfig
+): NodeDebugHttpConfig | null {
+  const explicit = config as Partial<NodeDebugHttpConfig>;
+  if (!explicit.paiflowNodeDebug && !explicit.paiflowCancelContext) return null;
+  if (
+    explicit.paiflowNodeDebug !== true ||
+    !nodeDebugProtocolRoute(config.method, config.url) ||
+    (config.baseURL || baseURL).replace(/\/+$/, '') !==
+      baseURL.replace(/\/+$/, '') ||
+    (config as PlatformRequestConfig).platformResponse
+  )
+    throw new Error('异步节点调试协议仅用于精确中心路由');
+  if (
+    explicit.paiflowCancelContext &&
+    (!nodeDebugCancelRoute(config.method, config.url) ||
+      !explicit.paiflowCancelContext.token ||
+      localStorage.getItem('accessToken') !==
+        explicit.paiflowCancelContext.token)
+  )
+    throw new Error('平台登录已变化，旧调试取消须由中心核对');
+  return explicit as NodeDebugHttpConfig;
+}
+
+const ownedFiles = new OwnedFileTransport(
+  () => {
+    const state = useSpaceStore.getState();
+    const token = localStorage.getItem('accessToken') || '';
+    return {
+      key: `${token}\u0000${state.spaceType}\u0000${state.enterpriseId}\u0000${state.spaceId}`,
+      authorization: `Bearer ${token}`,
+      spaceId: state.spaceId,
+      center: baseURL,
+    };
+  },
+  async (id, scope) => {
+    const url = new URL(
+      `${scope.center.replace(/\/$/, '')}/files/${id}/content`,
+      window.location.origin
+    );
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password
+    )
+      throw new Error('中心文件读取地址无效');
+    const response = await fetch(url, {
+      headers: {
+        Authorization: scope.authorization,
+        ...(scope.spaceId ? { 'space-id': scope.spaceId } : {}),
+      },
+      redirect: 'error',
+    });
+    if (
+      !response.ok ||
+      response.headers.get('content-disposition') !== 'attachment'
+    )
+      throw new Error('文件读取未获授权或对象尚未就绪');
+    const blob = await response.blob();
+    if (blob.size > 20 * 1024 * 1024) throw new Error('文件显示超过20MiB');
+    return blob;
+  },
+  blob => URL.createObjectURL(blob),
+  url => URL.revokeObjectURL(url)
+);
+const ownedFileTickets = new WeakMap<
+  object,
+  ReturnType<OwnedFileTransport['ticket']>
+>();
+export function normalizeOwnedFileRequest<T>(value: T): T {
+  return ownedFiles.normalize(value) as T;
+}
+export async function hydrateOwnedFiles<T>(value: T): Promise<T> {
+  return (await ownedFiles.hydrate(value)) as T;
+}
 
 const workflowRevisions = new WorkflowRevisionTransport();
 const workflowTickets = new WeakMap<object, WorkflowRevisionTicket>();
 const synchronizeWorkflowScope = (): void => {
   const space = useSpaceStore.getState();
   const token = localStorage.getItem('accessToken');
-  workflowRevisions.setScope(token ? `${token}\u0000${space.spaceType}\u0000${space.enterpriseId || ''}` : null, space.spaceId || '');
+  workflowRevisions.setScope(
+    token
+      ? `${token}\u0000${space.spaceType}\u0000${space.enterpriseId || ''}`
+      : null,
+    space.spaceId || ''
+  );
 };
 
 /**
@@ -198,7 +294,11 @@ export const initBusinessError = (
   result: ResponseResult
 ) => {
   if (result?.code !== 0) {
-    message.error(result?.message || (result as ResponseResult & { msg?: string })?.msg || result?.desc);
+    message.error(
+      result?.message ||
+        (result as ResponseResult & { msg?: string })?.msg ||
+        result?.desc
+    );
   }
   // 添加套餐用量耗尽处理
   if ([11120].includes(result.code)) {
@@ -341,12 +441,22 @@ const pendingRequest = new Map(); // 请求对象
 // 空间和跨标签会话切换立即失效；同标签令牌变化在每次请求/响应前核对。
 if (typeof useSpaceStore.subscribe === 'function') {
   useSpaceStore.subscribe((current, previous) => {
-    if (current.spaceId !== previous.spaceId || current.spaceType !== previous.spaceType || current.enterpriseId !== previous.enterpriseId) workflowRevisions.clear();
+    if (
+      current.spaceId !== previous.spaceId ||
+      current.spaceType !== previous.spaceType ||
+      current.enterpriseId !== previous.enterpriseId
+    ) {
+      workflowRevisions.clear();
+      ownedFiles.invalidate();
+    }
   });
 }
 if (typeof window !== 'undefined') {
   window.addEventListener?.('storage', event => {
-    if (event.key === 'accessToken' || event.key === null) workflowRevisions.clear();
+    if (event.key === 'accessToken' || event.key === null) {
+      workflowRevisions.clear();
+      ownedFiles.invalidate();
+    }
   });
 }
 const specialRouter = ['/home'];
@@ -363,13 +473,19 @@ axios.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     removePendingRequest(config); // 检查是否存在重复请求，若存在则取消已发的请求
     addPendingRequest(config); // 把当前请求信息添加到pendingRequest对象中
+    const nodeProtocol = nodeDebugConfig(config);
+    const fixedCancel = nodeProtocol?.paiflowCancelContext;
     config.headers = config.headers || {};
     config.headers.clientType = '11'; //手动设置clientType getCookie("clientType")拿到的和星火一样
     config.headers.Channel = getCookie('channel');
-    if (useSpaceStore.getState().spaceType === 'team') {
-      config.headers['enterprise-id'] = useSpaceStore.getState().enterpriseId;
-    }
-    config.headers['space-id'] = useSpaceStore.getState().spaceId;
+    if (
+      (fixedCancel?.spaceType || useSpaceStore.getState().spaceType) === 'team'
+    ) {
+      config.headers['enterprise-id'] =
+        fixedCancel?.enterpriseId ?? useSpaceStore.getState().enterpriseId;
+    } else if (fixedCancel) delete config.headers['enterprise-id'];
+    config.headers['space-id'] =
+      fixedCancel?.spaceId ?? useSpaceStore.getState().spaceId;
     config.headers.clientType = '11'; //手动设置clientType
     config.headers.Channel = getCookie('channel');
     // 若依通过Redis会话续期；原Casdoor refreshToken不再参与认证。
@@ -380,8 +496,14 @@ axios.interceptors.request.use(
     // 确保每个请求都使用最新的语言设置
     config.headers['Accept-Language'] = getLanguageCode();
 
+    config.data = ownedFiles.normalize(config.data);
+    ownedFileTickets.set(config, ownedFiles.ticket());
     synchronizeWorkflowScope();
-    const revisionTicket = workflowRevisions.prepare(config, baseURL, window.location.origin);
+    const revisionTicket = workflowRevisions.prepare(
+      config,
+      baseURL,
+      window.location.origin
+    );
     if (revisionTicket) workflowTickets.set(config, revisionTicket);
 
     return config;
@@ -393,6 +515,8 @@ axios.interceptors.request.use(
 axios.interceptors.response.use(
   (response: AxiosResponse) => {
     removePendingRequest(response.config); // 从pendingRequest对象中移除请求
+    const scopeTicket = ownedFileTickets.get(response.config);
+    ownedFileTickets.delete(response.config);
     const result: ResponseResult<typeof response.data.data> = response.data;
     if (response.config && response.config.responseType === 'blob') {
       return response;
@@ -402,17 +526,50 @@ axios.interceptors.response.use(
       if (response.config.url === '/logout') workflowRevisions.clear();
       return result;
     }
+    const nodeProtocol = nodeDebugConfig(response.config);
+    if (
+      scopeTicket &&
+      !ownedFiles.accepts(scopeTicket) &&
+      !nodeProtocol?.paiflowCancelContext
+    )
+      return Promise.reject({
+        code: 409,
+        message: '登录或空间已变化，请重新打开资源',
+      });
+    // 202只保留排队协议，25000保留真实失败；普通接口仍按原0成功规则处理。
+    if (
+      nodeProtocol &&
+      typeof result?.code === 'number' &&
+      [0, 202, 25000].includes(result.code)
+    ) {
+      workflowTickets.delete(response.config);
+      return result;
+    }
     if (result?.code !== 0) {
       return initBusinessError(response, result); //处理各种业务错误
     }
     synchronizeWorkflowScope();
-    const deliver = workflowRevisions.accept(workflowTickets.get(response.config), result, response.headers);
+    const deliver = workflowRevisions.accept(
+      workflowTickets.get(response.config),
+      result,
+      response.headers
+    );
     workflowTickets.delete(response.config);
-    if (!deliver) return Promise.reject({ code: 409, message: '编辑对象或版本已变化，请重新打开详情', desc: '编辑对象或版本已变化，请重新打开详情' });
-    return result.data;
+    if (!deliver)
+      return Promise.reject({
+        code: 409,
+        message: '编辑对象或版本已变化，请重新打开详情',
+        desc: '编辑对象或版本已变化，请重新打开详情',
+      });
+    return ownedFiles.needsHydration(result.data)
+      ? ownedFiles.hydrate(result.data)
+      : result.data;
   },
   (err: AxiosError) => {
-    if (err.config) workflowTickets.delete(err.config);
+    if (err.config) {
+      workflowTickets.delete(err.config);
+      ownedFileTickets.delete(err.config);
+    }
     removePendingRequest(err.config || {}); // 从pendingRequest对象中移除请求
     if (axios.isCancel(err)) {
       // eslint-disable-next-line no-console
@@ -424,8 +581,12 @@ axios.interceptors.response.use(
 
 // 保留原BASE_URL配置入口，默认指向中心兼容层，禁止回退到原私网服务。
 const getBaseURL = (): string => {
-  return getRuntimeBaseURL() || import.meta.env.CONSOLE_API_URL ||
-    import.meta.env.VITE_BASE_URL || '/paiflow/legacy';
+  return (
+    getRuntimeBaseURL() ||
+    import.meta.env.CONSOLE_API_URL ||
+    import.meta.env.VITE_BASE_URL ||
+    '/paiflow/legacy'
+  );
 };
 
 export const baseURL = getBaseURL();

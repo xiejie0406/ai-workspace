@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.WorkflowNodeDebugMapper">
+ <resultMap id="request" type="java.util.LinkedHashMap"><id column="owner_user_id" property="ownerUserId"/><result column="space_id" property="spaceId"/><result column="stop_requested" property="stopRequested"/><result column="run_id" property="runId"/></resultMap>
+ <insert id="ensureActor">INSERT IGNORE INTO paiflow_node_debug_actor(owner_user_id) VALUES(#{owner})</insert>
+ <select id="lockActor" resultType="Long">SELECT owner_user_id FROM paiflow_node_debug_actor WHERE owner_user_id=#{owner} FOR UPDATE</select>
+ <select id="find" resultMap="request" useCache="false" flushCache="true">SELECT owner_user_id,space_id,stop_requested,run_id FROM paiflow_node_debug_request WHERE owner_user_id=#{owner} AND request_key_hash=#{key}</select>
+ <insert id="insert">INSERT INTO paiflow_node_debug_request(owner_user_id,request_key_hash,space_id,stop_requested) VALUES(#{owner},#{key},#{space},#{stop})</insert>
+ <update id="link">UPDATE paiflow_node_debug_request SET run_id=#{run} WHERE owner_user_id=#{owner} AND request_key_hash=#{key} AND stop_requested=0 AND run_id IS NULL</update>
+ <update id="stop">UPDATE paiflow_node_debug_request SET stop_requested=1 WHERE owner_user_id=#{owner} AND request_key_hash=#{key}</update>
+</mapper>

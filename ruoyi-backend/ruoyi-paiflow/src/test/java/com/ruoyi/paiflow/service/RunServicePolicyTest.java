@@ -35,6 +35,15 @@ class RunServicePolicyTest {
         var task=JSON.parseObject(run.getAssignmentJson());assertEquals(graph,task.getJSONObject("dsl"));assertEquals(input,task.getJSONObject("input"));
         assertEquals("read_only",task.getJSONObject("effectPolicy").getString("mode"));assertTrue(task.getJSONObject("resourceSnapshots").isEmpty());
     }
+    @Test void comparisonRetiredWhileWaitingForWorkflowLockNeverCreatesNewRun() {
+        var lifecycle=mock(WorkflowComparisonService.class);
+        @SuppressWarnings("unchecked") var provider=(org.springframework.beans.factory.ObjectProvider<WorkflowComparisonService>)mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(lifecycle);service.useComparisons(provider);
+        // 锁前可用，取得固定快照锁后已由另一事务删除；必须在任何Run写入前拒绝。
+        doNothing().doThrow(new ServiceException("此比较构建已删除",410)).when(lifecycle).requireActiveDebug(2);
+        assertEquals(410,assertThrows(ServiceException.class,()->service.createDebug(2,"python",new JSONObject(),"retired-comparison",600)).getCode());
+        verify(mapper,never()).insert(any());
+    }
     @Test void sameIdempotencyKeyAndBodyReturnsOriginalRunAndDifferentBodyIsRejected() {
         var input=JSONObject.of("question","first");service.create(2,"python",input,"fixture-key-0002",600);
         var captor=org.mockito.ArgumentCaptor.forClass(RunRecord.class);verify(mapper).insert(captor.capture());var stored=captor.getValue();

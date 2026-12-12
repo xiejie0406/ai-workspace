@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import PulseLoader from 'react-spinners/PulseLoader';
@@ -29,6 +29,14 @@ const UploadDisplay: React.FC<UploadDisplayProps> = ({
   const { t } = useTranslation();
   const [reUploadImg, setReUploadImg] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const avatarRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setLoading(false);
+    return () => {
+      avatarRequest.current?.abort();
+      avatarRequest.current = null;
+    };
+  }, [name, botDesc]);
 
   // 触发上传
   const triggerFileSelectPopup = () => {
@@ -89,18 +97,33 @@ const UploadDisplay: React.FC<UploadDisplayProps> = ({
   // ai生成图片
   const aiGenerateCoverFn = async () => {
     if (!botDesc || !name) {
-      message.error(t('configBase.aiGenerateDesc'));
+      message.error('请填写智能体名称、功能描述后生成');
       return;
     }
+    if (avatarRequest.current) return;
+    const controller = new AbortController();
+    avatarRequest.current = controller;
+    setLoading(true);
     try {
-      setLoading(true);
-      const avatarRes = await aiGenerateCover({ botDesc, name });
-      if (setCoverUrl) {
-        setCoverUrl(avatarRes);
-      }
-      setLoading(false);
+      const avatarRes = await aiGenerateCover(
+        { botDesc, name },
+        controller.signal
+      );
+      if (avatarRequest.current !== controller || controller.signal.aborted)
+        return;
+      if (setCoverUrl) setCoverUrl(avatarRes);
     } catch (error) {
-      setLoading(false);
+      if (avatarRequest.current === controller && !controller.signal.aborted)
+        message.error(
+          error instanceof Error
+            ? error.message
+            : '头像生成未确认完成，请核对原运行'
+        );
+    } finally {
+      if (avatarRequest.current === controller) {
+        avatarRequest.current = null;
+        setLoading(false);
+      }
     }
   };
 

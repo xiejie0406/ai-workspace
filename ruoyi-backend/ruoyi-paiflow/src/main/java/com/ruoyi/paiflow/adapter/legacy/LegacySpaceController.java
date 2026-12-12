@@ -12,9 +12,27 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(prefix = "paiflow", name = "enabled", havingValue = "true")
 public class LegacySpaceController {
     private final SpaceService spaces;
+    private com.ruoyi.paiflow.service.UserProfileService profiles;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void useProfiles(com.ruoyi.paiflow.service.UserProfileService profiles) { this.profiles=profiles; }
     public LegacySpaceController(SpaceService spaces) { this.spaces = spaces; }
     public record Create(String name, String description, String avatarUrl) {}
     public record Update(long id, String name, String description, String avatarUrl, Long revision) {}
+    @PostMapping("/oss-version-user-upgrade")
+    @Log(title="PaiFlow版本偏好",businessType=BusinessType.UPDATE)
+    public LegacyResult<Boolean> chooseEdition() { return LegacyResult.success(profiles.chooseEnterpriseEdition()); }
+    @PostMapping("/create-corporate-space")
+    @Log(title="PaiFlow团队空间",businessType=BusinessType.INSERT)
+    public LegacyResult<Long> createCorporate(@RequestHeader("enterprise-id") long teamId,@RequestBody Create body) { return LegacyResult.success(spaces.createCorporate(teamId,body.name(),body.description(),body.avatarUrl())); }
+    @PostMapping("/update-corporate-space")
+    @Log(title="PaiFlow团队空间",businessType=BusinessType.UPDATE)
+    public LegacyResult<String> updateCorporate(@RequestHeader("enterprise-id") long teamId,@RequestBody Update body) { spaces.updateCorporate(teamId,body.id(),body.name(),body.description(),body.avatarUrl(),body.revision());return LegacyResult.success("更新成功"); }
+    @GetMapping("/corporate-list")
+    public LegacyResult<List<SpaceService.Summary>> corporate(@RequestHeader("enterprise-id") long teamId,@RequestParam(required=false) String name) { return LegacyResult.success(spaces.listCorporate(teamId,name,false)); }
+    @GetMapping("/corporate-join-list")
+    public LegacyResult<List<SpaceService.Summary>> joinedCorporate(@RequestHeader("enterprise-id") long teamId,@RequestParam(required=false) String name) { return LegacyResult.success(spaces.listCorporate(teamId,name,true)); }
+    @GetMapping("/corporate-count")
+    public LegacyResult<SpaceService.CorporateCount> corporateCount(@RequestHeader("enterprise-id") long teamId) { return LegacyResult.success(spaces.corporateCount(teamId)); }
     @PostMapping("/create-personal-space")
     @Log(title = "PaiFlow个人空间", businessType = BusinessType.INSERT)
     public LegacyResult<Long> create(@RequestBody Create body) {

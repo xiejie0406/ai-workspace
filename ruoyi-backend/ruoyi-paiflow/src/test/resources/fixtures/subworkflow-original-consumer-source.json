@@ -1,0 +1,526 @@
+{
+  "parents": [
+    {
+      "schemaVersion": "paiflow.worker.v1",
+      "runId": "run-1",
+      "workflowVersionId": "version-1",
+      "dslHash": "96f42d9a4b04a500a6266215eac6f250875c1f149752bf5b7a60e202454c6fe3",
+      "dslCanonicalBase64": "eyJlZGdlcyI6W3sic291cmNlSGFuZGxlIjoiIiwic291cmNlTm9kZUlkIjoibm9kZS1zdGFydDo6cyIsInRhcmdldE5vZGVJZCI6ImZsb3c6OmNoaWxkIn0seyJzb3VyY2VIYW5kbGUiOiIiLCJzb3VyY2VOb2RlSWQiOiJmbG93OjpjaGlsZCIsInRhcmdldE5vZGVJZCI6Im5vZGUtZW5kOjplIn1dLCJub2RlcyI6W3siZGF0YSI6eyJpbnB1dHMiOltdLCJub2RlTWV0YSI6eyJhbGlhc05hbWUiOiJub2RlLXN0YXJ0OjpzIiwibm9kZVR5cGUiOiJub2RlLXN0YXJ0In0sIm5vZGVQYXJhbSI6e30sIm91dHB1dHMiOlt7Im5hbWUiOiJxdWVzdGlvbiIsInJlcXVpcmVkIjp0cnVlLCJzY2hlbWEiOnsidHlwZSI6InN0cmluZyJ9fV19LCJpZCI6Im5vZGUtc3RhcnQ6OnMifSx7ImRhdGEiOnsiaW5wdXRzIjpbeyJpZCI6IiIsIm5hbWUiOiJxdWVzdGlvbiIsInNjaGVtYSI6eyJ0eXBlIjoic3RyaW5nIiwidmFsdWUiOnsiY29udGVudCI6eyJuYW1lIjoicXVlc3Rpb24iLCJub2RlSWQiOiJub2RlLXN0YXJ0OjpzIn0sInR5cGUiOiJyZWYifX19XSwibm9kZU1ldGEiOnsiYWxpYXNOYW1lIjoiZmxvdzo6Y2hpbGQiLCJub2RlVHlwZSI6ImZsb3cifSwibm9kZVBhcmFtIjp7ImFwcElkIjoibGVnYWN5LWFwcC1sYWJlbCIsImZsb3dJZCI6ImxlZ2FjeS1mbG93IiwiZmxvd1Jlc291cmNlSWQiOiJjaGlsZC1yZXNvdXJjZSIsInVpZCI6ImxlZ2FjeS11c2VyLWxhYmVsIn0sIm91dHB1dHMiOlt7Im5hbWUiOiJhbnN3ZXIiLCJyZXF1aXJlZCI6dHJ1ZSwic2NoZW1hIjp7InR5cGUiOiJzdHJpbmcifX1dfSwiaWQiOiJmbG93OjpjaGlsZCJ9LHsiZGF0YSI6eyJpbnB1dHMiOlt7ImlkIjoiIiwibmFtZSI6ImFuc3dlciIsInNjaGVtYSI6eyJ0eXBlIjoic3RyaW5nIiwidmFsdWUiOnsiY29udGVudCI6eyJuYW1lIjoiYW5zd2VyIiwibm9kZUlkIjoiZmxvdzo6Y2hpbGQifSwidHlwZSI6InJlZiJ9fX1dLCJub2RlTWV0YSI6eyJhbGlhc05hbWUiOiJub2RlLWVuZDo6ZSIsIm5vZGVUeXBlIjoibm9kZS1lbmQifSwibm9kZVBhcmFtIjp7Im91dHB1dE1vZGUiOjB9LCJvdXRwdXRzIjpbXX0sImlkIjoibm9kZS1lbmQ6OmUifV19",
+      "engineProfile": "python",
+      "input": {
+        "question": "原子流程输入"
+      },
+      "resourceSnapshots": {
+        "child-resource": {
+          "kind": "workflow",
+          "provider": "python",
+          "version": "resource-v1",
+          "workflowVersionId": "fixed-child-version",
+          "dslHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "flowId": "legacy-flow",
+          "outputMode": 0,
+          "enabled": true,
+          "legacyVersion": "original-v1"
+        }
+      },
+      "attempt": 1,
+      "leaseId": "lease-1",
+      "deadline": "2026-12-06T02:05:01.439269+00:00",
+      "effectPolicy": {
+        "mode": "approved_write",
+        "allowedOperations": [
+          "workflow.invoke"
+        ],
+        "approvalRef": "center-approved-fixture"
+      },
+      "lastEventSeq": 3,
+      "dsl": {
+        "nodes": [
+          {
+            "id": "node-start::s",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "node-start",
+                "aliasName": "node-start::s"
+              },
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "question",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "required": true
+                }
+              ],
+              "nodeParam": {}
+            }
+          },
+          {
+            "id": "flow::child",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "flow",
+                "aliasName": "flow::child"
+              },
+              "inputs": [
+                {
+                  "id": "",
+                  "name": "question",
+                  "schema": {
+                    "type": "string",
+                    "value": {
+                      "type": "ref",
+                      "content": {
+                        "nodeId": "node-start::s",
+                        "name": "question"
+                      }
+                    }
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "answer",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "required": true
+                }
+              ],
+              "nodeParam": {
+                "flowResourceId": "child-resource",
+                "flowId": "legacy-flow",
+                "appId": "legacy-app-label",
+                "uid": "legacy-user-label"
+              }
+            }
+          },
+          {
+            "id": "node-end::e",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "node-end",
+                "aliasName": "node-end::e"
+              },
+              "inputs": [
+                {
+                  "id": "",
+                  "name": "answer",
+                  "schema": {
+                    "type": "string",
+                    "value": {
+                      "type": "ref",
+                      "content": {
+                        "nodeId": "flow::child",
+                        "name": "answer"
+                      }
+                    }
+                  }
+                }
+              ],
+              "outputs": [],
+              "nodeParam": {
+                "outputMode": 0
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "sourceNodeId": "node-start::s",
+            "targetNodeId": "flow::child",
+            "sourceHandle": ""
+          },
+          {
+            "sourceNodeId": "flow::child",
+            "targetNodeId": "node-end::e",
+            "sourceHandle": ""
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": "paiflow.worker.v1",
+      "runId": "run-1",
+      "workflowVersionId": "version-1",
+      "dslHash": "ec44220c868653f4a5a7f0b9a50aafb43be95f6facb47b2ec0150383868e050d",
+      "dslCanonicalBase64": "eyJlZGdlcyI6W3sic291cmNlSGFuZGxlIjoiIiwic291cmNlTm9kZUlkIjoibm9kZS1zdGFydDo6cyIsInRhcmdldE5vZGVJZCI6ImZsb3c6OmNoaWxkIn0seyJzb3VyY2VIYW5kbGUiOiIiLCJzb3VyY2VOb2RlSWQiOiJmbG93OjpjaGlsZCIsInRhcmdldE5vZGVJZCI6Im5vZGUtZW5kOjplIn1dLCJub2RlcyI6W3siZGF0YSI6eyJpbnB1dHMiOltdLCJub2RlTWV0YSI6eyJhbGlhc05hbWUiOiJub2RlLXN0YXJ0OjpzIiwibm9kZVR5cGUiOiJub2RlLXN0YXJ0In0sIm5vZGVQYXJhbSI6e30sIm91dHB1dHMiOlt7Im5hbWUiOiJxdWVzdGlvbiIsInJlcXVpcmVkIjp0cnVlLCJzY2hlbWEiOnsidHlwZSI6InN0cmluZyJ9fV19LCJpZCI6Im5vZGUtc3RhcnQ6OnMifSx7ImRhdGEiOnsiaW5wdXRzIjpbeyJpZCI6IiIsIm5hbWUiOiJxdWVzdGlvbiIsInNjaGVtYSI6eyJ0eXBlIjoic3RyaW5nIiwidmFsdWUiOnsiY29udGVudCI6eyJuYW1lIjoicXVlc3Rpb24iLCJub2RlSWQiOiJub2RlLXN0YXJ0OjpzIn0sInR5cGUiOiJyZWYifX19XSwibm9kZU1ldGEiOnsiYWxpYXNOYW1lIjoiZmxvdzo6Y2hpbGQiLCJub2RlVHlwZSI6ImZsb3cifSwibm9kZVBhcmFtIjp7ImFwcElkIjoibGVnYWN5LWFwcC1sYWJlbCIsImZsb3dJZCI6ImxlZ2FjeS1mbG93IiwiZmxvd1Jlc291cmNlSWQiOiJjaGlsZC1yZXNvdXJjZSIsInVpZCI6ImxlZ2FjeS11c2VyLWxhYmVsIn0sIm91dHB1dHMiOlt7Im5hbWUiOiJjb250ZW50IiwicmVxdWlyZWQiOnRydWUsInNjaGVtYSI6eyJ0eXBlIjoic3RyaW5nIn19LHsibmFtZSI6InJlYXNvbmluZ19jb250ZW50IiwicmVxdWlyZWQiOnRydWUsInNjaGVtYSI6eyJ0eXBlIjoic3RyaW5nIn19XX0sImlkIjoiZmxvdzo6Y2hpbGQifSx7ImRhdGEiOnsiaW5wdXRzIjpbeyJpZCI6IiIsIm5hbWUiOiJhbnN3ZXIiLCJzY2hlbWEiOnsidHlwZSI6InN0cmluZyIsInZhbHVlIjp7ImNvbnRlbnQiOnsibmFtZSI6ImNvbnRlbnQiLCJub2RlSWQiOiJmbG93OjpjaGlsZCJ9LCJ0eXBlIjoicmVmIn19fV0sIm5vZGVNZXRhIjp7ImFsaWFzTmFtZSI6Im5vZGUtZW5kOjplIiwibm9kZVR5cGUiOiJub2RlLWVuZCJ9LCJub2RlUGFyYW0iOnsib3V0cHV0TW9kZSI6MH0sIm91dHB1dHMiOltdfSwiaWQiOiJub2RlLWVuZDo6ZSJ9XX0=",
+      "engineProfile": "python",
+      "input": {
+        "question": "原子流程输入"
+      },
+      "resourceSnapshots": {
+        "child-resource": {
+          "kind": "workflow",
+          "provider": "python",
+          "version": "resource-v1",
+          "workflowVersionId": "fixed-child-version",
+          "dslHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "flowId": "legacy-flow",
+          "outputMode": 1,
+          "enabled": true,
+          "legacyVersion": "original-v1"
+        }
+      },
+      "attempt": 1,
+      "leaseId": "lease-1",
+      "deadline": "2026-12-06T02:05:01.440282+00:00",
+      "effectPolicy": {
+        "mode": "approved_write",
+        "allowedOperations": [
+          "workflow.invoke"
+        ],
+        "approvalRef": "center-approved-fixture"
+      },
+      "lastEventSeq": 3,
+      "dsl": {
+        "nodes": [
+          {
+            "id": "node-start::s",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "node-start",
+                "aliasName": "node-start::s"
+              },
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "question",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "required": true
+                }
+              ],
+              "nodeParam": {}
+            }
+          },
+          {
+            "id": "flow::child",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "flow",
+                "aliasName": "flow::child"
+              },
+              "inputs": [
+                {
+                  "id": "",
+                  "name": "question",
+                  "schema": {
+                    "type": "string",
+                    "value": {
+                      "type": "ref",
+                      "content": {
+                        "nodeId": "node-start::s",
+                        "name": "question"
+                      }
+                    }
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "content",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "required": true
+                },
+                {
+                  "name": "reasoning_content",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "required": true
+                }
+              ],
+              "nodeParam": {
+                "flowResourceId": "child-resource",
+                "flowId": "legacy-flow",
+                "appId": "legacy-app-label",
+                "uid": "legacy-user-label"
+              }
+            }
+          },
+          {
+            "id": "node-end::e",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "node-end",
+                "aliasName": "node-end::e"
+              },
+              "inputs": [
+                {
+                  "id": "",
+                  "name": "answer",
+                  "schema": {
+                    "type": "string",
+                    "value": {
+                      "type": "ref",
+                      "content": {
+                        "nodeId": "flow::child",
+                        "name": "content"
+                      }
+                    }
+                  }
+                }
+              ],
+              "outputs": [],
+              "nodeParam": {
+                "outputMode": 0
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "sourceNodeId": "node-start::s",
+            "targetNodeId": "flow::child",
+            "sourceHandle": ""
+          },
+          {
+            "sourceNodeId": "flow::child",
+            "targetNodeId": "node-end::e",
+            "sourceHandle": ""
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": "paiflow.worker.v1",
+      "runId": "run-1",
+      "workflowVersionId": "version-1",
+      "dslHash": "96f42d9a4b04a500a6266215eac6f250875c1f149752bf5b7a60e202454c6fe3",
+      "dslCanonicalBase64": "eyJlZGdlcyI6W3sic291cmNlSGFuZGxlIjoiIiwic291cmNlTm9kZUlkIjoibm9kZS1zdGFydDo6cyIsInRhcmdldE5vZGVJZCI6ImZsb3c6OmNoaWxkIn0seyJzb3VyY2VIYW5kbGUiOiIiLCJzb3VyY2VOb2RlSWQiOiJmbG93OjpjaGlsZCIsInRhcmdldE5vZGVJZCI6Im5vZGUtZW5kOjplIn1dLCJub2RlcyI6W3siZGF0YSI6eyJpbnB1dHMiOltdLCJub2RlTWV0YSI6eyJhbGlhc05hbWUiOiJub2RlLXN0YXJ0OjpzIiwibm9kZVR5cGUiOiJub2RlLXN0YXJ0In0sIm5vZGVQYXJhbSI6e30sIm91dHB1dHMiOlt7Im5hbWUiOiJxdWVzdGlvbiIsInJlcXVpcmVkIjp0cnVlLCJzY2hlbWEiOnsidHlwZSI6InN0cmluZyJ9fV19LCJpZCI6Im5vZGUtc3RhcnQ6OnMifSx7ImRhdGEiOnsiaW5wdXRzIjpbeyJpZCI6IiIsIm5hbWUiOiJxdWVzdGlvbiIsInNjaGVtYSI6eyJ0eXBlIjoic3RyaW5nIiwidmFsdWUiOnsiY29udGVudCI6eyJuYW1lIjoicXVlc3Rpb24iLCJub2RlSWQiOiJub2RlLXN0YXJ0OjpzIn0sInR5cGUiOiJyZWYifX19XSwibm9kZU1ldGEiOnsiYWxpYXNOYW1lIjoiZmxvdzo6Y2hpbGQiLCJub2RlVHlwZSI6ImZsb3cifSwibm9kZVBhcmFtIjp7ImFwcElkIjoibGVnYWN5LWFwcC1sYWJlbCIsImZsb3dJZCI6ImxlZ2FjeS1mbG93IiwiZmxvd1Jlc291cmNlSWQiOiJjaGlsZC1yZXNvdXJjZSIsInVpZCI6ImxlZ2FjeS11c2VyLWxhYmVsIn0sIm91dHB1dHMiOlt7Im5hbWUiOiJhbnN3ZXIiLCJyZXF1aXJlZCI6dHJ1ZSwic2NoZW1hIjp7InR5cGUiOiJzdHJpbmcifX1dfSwiaWQiOiJmbG93OjpjaGlsZCJ9LHsiZGF0YSI6eyJpbnB1dHMiOlt7ImlkIjoiIiwibmFtZSI6ImFuc3dlciIsInNjaGVtYSI6eyJ0eXBlIjoic3RyaW5nIiwidmFsdWUiOnsiY29udGVudCI6eyJuYW1lIjoiYW5zd2VyIiwibm9kZUlkIjoiZmxvdzo6Y2hpbGQifSwidHlwZSI6InJlZiJ9fX1dLCJub2RlTWV0YSI6eyJhbGlhc05hbWUiOiJub2RlLWVuZDo6ZSIsIm5vZGVUeXBlIjoibm9kZS1lbmQifSwibm9kZVBhcmFtIjp7Im91dHB1dE1vZGUiOjB9LCJvdXRwdXRzIjpbXX0sImlkIjoibm9kZS1lbmQ6OmUifV19",
+      "engineProfile": "python",
+      "input": {
+        "question": "原子流程输入"
+      },
+      "resourceSnapshots": {
+        "child-resource": {
+          "kind": "workflow",
+          "provider": "python",
+          "version": "resource-v1",
+          "workflowVersionId": "fixed-child-version",
+          "dslHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "flowId": "legacy-flow",
+          "outputMode": 2,
+          "enabled": true,
+          "legacyVersion": "original-v1"
+        }
+      },
+      "attempt": 1,
+      "leaseId": "lease-1",
+      "deadline": "2026-12-06T02:05:01.440282+00:00",
+      "effectPolicy": {
+        "mode": "approved_write",
+        "allowedOperations": [
+          "workflow.invoke"
+        ],
+        "approvalRef": "center-approved-fixture"
+      },
+      "lastEventSeq": 3,
+      "dsl": {
+        "nodes": [
+          {
+            "id": "node-start::s",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "node-start",
+                "aliasName": "node-start::s"
+              },
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "question",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "required": true
+                }
+              ],
+              "nodeParam": {}
+            }
+          },
+          {
+            "id": "flow::child",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "flow",
+                "aliasName": "flow::child"
+              },
+              "inputs": [
+                {
+                  "id": "",
+                  "name": "question",
+                  "schema": {
+                    "type": "string",
+                    "value": {
+                      "type": "ref",
+                      "content": {
+                        "nodeId": "node-start::s",
+                        "name": "question"
+                      }
+                    }
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "answer",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "required": true
+                }
+              ],
+              "nodeParam": {
+                "flowResourceId": "child-resource",
+                "flowId": "legacy-flow",
+                "appId": "legacy-app-label",
+                "uid": "legacy-user-label"
+              }
+            }
+          },
+          {
+            "id": "node-end::e",
+            "data": {
+              "nodeMeta": {
+                "nodeType": "node-end",
+                "aliasName": "node-end::e"
+              },
+              "inputs": [
+                {
+                  "id": "",
+                  "name": "answer",
+                  "schema": {
+                    "type": "string",
+                    "value": {
+                      "type": "ref",
+                      "content": {
+                        "nodeId": "flow::child",
+                        "name": "answer"
+                      }
+                    }
+                  }
+                }
+              ],
+              "outputs": [],
+              "nodeParam": {
+                "outputMode": 0
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "sourceNodeId": "node-start::s",
+            "targetNodeId": "flow::child",
+            "sourceHandle": ""
+          },
+          {
+            "sourceNodeId": "flow::child",
+            "targetNodeId": "node-end::e",
+            "sourceHandle": ""
+          }
+        ]
+      }
+    }
+  ],
+  "child": {
+    "schemaVersion": "paiflow.worker.v1",
+    "runId": "run-1",
+    "workflowVersionId": "version-1",
+    "dslHash": "2d3e302d899356d0cd5896061465ac97c9813d6d855ef9ced419c8e4c7f7d778",
+    "dslCanonicalBase64": "eyJlZGdlcyI6W3sic291cmNlSGFuZGxlIjoiIiwic291cmNlTm9kZUlkIjoibm9kZS1zdGFydDo6cyIsInRhcmdldE5vZGVJZCI6Im5vZGUtZW5kOjplIn1dLCJub2RlcyI6W3siZGF0YSI6eyJpbnB1dHMiOltdLCJub2RlTWV0YSI6eyJhbGlhc05hbWUiOiJub2RlLXN0YXJ0OjpzIiwibm9kZVR5cGUiOiJub2RlLXN0YXJ0In0sIm5vZGVQYXJhbSI6e30sIm91dHB1dHMiOlt7Im5hbWUiOiJxdWVzdGlvbiIsInJlcXVpcmVkIjp0cnVlLCJzY2hlbWEiOnsidHlwZSI6InN0cmluZyJ9fV19LCJpZCI6Im5vZGUtc3RhcnQ6OnMifSx7ImRhdGEiOnsiaW5wdXRzIjpbeyJpZCI6IiIsIm5hbWUiOiJhbnN3ZXIiLCJzY2hlbWEiOnsidHlwZSI6InN0cmluZyIsInZhbHVlIjp7ImNvbnRlbnQiOnsibmFtZSI6InF1ZXN0aW9uIiwibm9kZUlkIjoibm9kZS1zdGFydDo6cyJ9LCJ0eXBlIjoicmVmIn19fV0sIm5vZGVNZXRhIjp7ImFsaWFzTmFtZSI6Im5vZGUtZW5kOjplIiwibm9kZVR5cGUiOiJub2RlLWVuZCJ9LCJub2RlUGFyYW0iOnsib3V0cHV0TW9kZSI6MH0sIm91dHB1dHMiOlt7Im5hbWUiOiJhbnN3ZXIiLCJyZXF1aXJlZCI6dHJ1ZSwic2NoZW1hIjp7InR5cGUiOiJzdHJpbmcifX1dfSwiaWQiOiJub2RlLWVuZDo6ZSJ9XX0=",
+    "engineProfile": "python",
+    "input": {
+      "question": "真实原引擎"
+    },
+    "resourceSnapshots": {
+      "knowledge-1": {
+        "version": "v1"
+      }
+    },
+    "attempt": 1,
+    "leaseId": "lease-1",
+    "deadline": "2026-12-06T02:05:01.441289+00:00",
+    "effectPolicy": {
+      "mode": "read_only",
+      "allowedOperations": [
+        "knowledge.retrieve",
+        "sandbox.execute"
+      ]
+    },
+    "lastEventSeq": 3,
+    "dsl": {
+      "nodes": [
+        {
+          "id": "node-start::s",
+          "data": {
+            "nodeMeta": {
+              "nodeType": "node-start",
+              "aliasName": "node-start::s"
+            },
+            "inputs": [],
+            "outputs": [
+              {
+                "name": "question",
+                "schema": {
+                  "type": "string"
+                },
+                "required": true
+              }
+            ],
+            "nodeParam": {}
+          }
+        },
+        {
+          "id": "node-end::e",
+          "data": {
+            "nodeMeta": {
+              "nodeType": "node-end",
+              "aliasName": "node-end::e"
+            },
+            "inputs": [
+              {
+                "id": "",
+                "name": "answer",
+                "schema": {
+                  "type": "string",
+                  "value": {
+                    "type": "ref",
+                    "content": {
+                      "nodeId": "node-start::s",
+                      "name": "question"
+                    }
+                  }
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "answer",
+                "schema": {
+                  "type": "string"
+                },
+                "required": true
+              }
+            ],
+            "nodeParam": {
+              "outputMode": 0
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "sourceNodeId": "node-start::s",
+          "targetNodeId": "node-end::e",
+          "sourceHandle": ""
+        }
+      ]
+    }
+  }
+}

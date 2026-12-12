@@ -3,7 +3,8 @@ import { InputParamsData, ToolItem } from '@/types/resource';
 import { isJSON } from '@/utils/utils';
 import { message } from 'antd';
 import { cloneDeep } from 'lodash';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { v4 as uuid } from 'uuid';
 import { useTranslation } from 'react-i18next';
 interface BaseFormData {
   name?: string;
@@ -44,8 +45,7 @@ export const useToolDebugger = ({
   >([]);
   const [debuggerJsonData, setDebuggerJsonData] = useState('');
   const [debugLoading, setDebugLoading] = useState(false);
-
-  const currentToolId = currentToolInfo?.id;
+  const debugInFlight = useRef(false);
 
   const handleResetFormData = (data: ToolItem): void => {
     let baseFormParams: BaseFormData = {
@@ -141,14 +141,17 @@ export const useToolDebugger = ({
   }, [debuggerParamsData, setDebuggerParamsData]);
 
   const handleDebuggerTool = useCallback(() => {
+    if (debugInFlight.current) return;
     const flag = checkDebuggerParmasTable();
     if (!flag) {
       message.warning(t('plugin.requiredParameterNotFilled'));
       return;
     }
     setDebugLoading(true);
+    debugInFlight.current = true;
+    const readVersion = selectedCard?.id ? selectedCard : currentToolInfo;
     const params = {
-      id: currentToolId,
+      id: readVersion?.id,
       name: baseFormData?.name || '',
       description: baseFormData?.description || '',
       endPoint: baseFormData?.endPoint || '',
@@ -168,7 +171,7 @@ export const useToolDebugger = ({
         secretRef: baseFormData.secretRef,
       });
     }
-    debugTool(params)
+    debugTool(params, uuid(), readVersion)
       .then(result => {
         setDebuggerJsonData(JSON.stringify(result, null, 2));
         const resultMessage =
@@ -194,8 +197,17 @@ export const useToolDebugger = ({
         );
         message.error(error?.message);
       })
-      .finally(() => setDebugLoading(false));
-  }, [debuggerParamsData, outputParamsData, baseFormData]);
+      .finally(() => {
+        debugInFlight.current = false;
+        setDebugLoading(false);
+      });
+  }, [
+    debuggerParamsData,
+    outputParamsData,
+    baseFormData,
+    selectedCard,
+    currentToolInfo,
+  ]);
 
   return {
     handleDebuggerTool,

@@ -3,6 +3,7 @@ package com.ruoyi.paiflow.service;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.paiflow.mapper.SpaceMapper;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -203,7 +204,7 @@ public class MembershipService {
             if(spaces.insertInvitation(record)!=1 || record.getId()==null)throw new ServiceException("邀请记录保存失败",500);
             notifications.recordPersonal(record.getInviteeUserId(),type==1?"空间邀请":"团队邀请",
                 actor.getUser().getNickName()+"邀请你加入"+(type==1?"空间":"团队")+"，请在邀请列表处理。","paiflow.membership.invite",
-                com.alibaba.fastjson2.JSONObject.of("inviteId",record.getId(),"type",type,"spaceId",record.getSpaceId(),"teamId",record.getTeamId()),record.getExpireTime());
+                com.alibaba.fastjson2.JSONObject.of("inviteId",record.getId(),"param","ruoyi-invite:"+record.getId(),"type",type,"spaceId",record.getSpaceId(),"teamId",record.getTeamId()),record.getExpireTime());
             ids.add(record.getId());
         } }
         catch(org.springframework.dao.DuplicateKeyException ex) {throw new ServiceException("存在并发重复邀请，请刷新",409);}
@@ -248,6 +249,33 @@ public class MembershipService {
         if((type==1 && (!Objects.equals(record.getSpaceId(),scope.id()) || record.getType()!=1)) || (type==2 && !Objects.equals(record.getTeamId(),scope.id())))throw new ServiceException("邀请不属于当前空间或团队",404);
         if(expectedRevision!=null && !Objects.equals(expectedRevision,record.getRevision()))throw new ServiceException("邀请版本已变化",409);
         if(spaces.invitationTransition(id,record.getRevision(),4)!=1)throw new ServiceException("邀请已由其他请求处理",409);
+    }
+    private com.ruoyi.paiflow.mapper.LegacyInvitationReferenceMapper legacyReferences;
+    @org.springframework.beans.factory.annotation.Autowired public void useLegacyReferences(com.ruoyi.paiflow.mapper.LegacyInvitationReferenceMapper value){legacyReferences=value;}
+    public record LegacyInvitationReference(String sourceInstance,long legacyId,long invitationId,String sourceHash){}
+    /** 仅受控迁移器调用；无HTTP批量导入、没有按旧ID直接读正式邀请的后门。 */
+    @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void importInvitationReference(LegacyInvitationReference source){
+        long importer=access.requirePermission("paiflow:invitation:import");
+        if(legacyReferences==null)throw new ServiceException("旧邀请来源映射未装配",503);
+        if(source==null||source.sourceInstance()==null||!source.sourceInstance().matches("[A-Za-z0-9._:-]{1,128}")||source.legacyId()<1||source.invitationId()<1||source.sourceHash()==null||!source.sourceHash().matches("[a-f0-9]{64}"))throw new ServiceException("旧邀请来源对应字段无效",400);
+        var record=spaces.invitation(source.invitationId());if(record==null)throw new ServiceException("中心目标邀请不存在",404);
+        var scope=scope(record.getType(),record.getType()==1?record.getSpaceId():record.getTeamId(),1,true);
+        if(scope.ownerUserId()!=record.getOwnerUserId())throw new ServiceException("中心邀请所有权已变化",409);
+        var row=new java.util.LinkedHashMap<String,Object>();row.put("sourceInstance",source.sourceInstance());row.put("legacyId",source.legacyId());row.put("invitationId",record.getId());row.put("ownerUserId",record.getOwnerUserId());row.put("inviteeUserId",record.getInviteeUserId());row.put("spaceId",record.getSpaceId());row.put("teamId",record.getTeamId());row.put("sourceHash",source.sourceHash());
+        var old=legacyReferences.find(source.sourceInstance(),source.legacyId());if(old!=null){if(row.keySet().stream().anyMatch(key->!Objects.equals(old.get(key),row.get(key))))throw new ServiceException("旧邀请来源对应已存在不同内容",409);return;}
+        row.put("importedBy",importer);if(legacyReferences.insert(row)!=1)throw new ServiceException("旧邀请来源对应保存失败",500);
+    }
+    long requireInvitationReader(){return access.requirePermission("paiflow:space:query");}
+    /** 链接仅定位真实邀请；只允许当前受邀平台用户读取，不能靠AES或链接自授成员。 */
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public com.alibaba.fastjson2.JSONObject invitationLinkView(long id,Map<String,Object> reference){
+        long actor=requireInvitationReader();var record=spaces.invitation(id);
+        if(record==null||!Objects.equals(record.getInviteeUserId(),actor))throw new ServiceException("邀请不存在或当前用户不是被邀请人",404);
+        if(reference!=null&&(!Objects.equals(record.getOwnerUserId(),reference.get("ownerUserId"))||!Objects.equals(record.getInviteeUserId(),reference.get("inviteeUserId"))||!Objects.equals(record.getSpaceId(),reference.get("spaceId"))||!Objects.equals(record.getTeamId(),reference.get("teamId"))))throw new ServiceException("旧邀请对应与当前中心记录不一致",409);
+        invitationScope(record);var value=invitationView(record);var current=spaces.invitation(id);
+        if(current==null||!Objects.equals(current.getRevision(),record.getRevision())||requireInvitationReader()!=actor)throw new ServiceException("读取期间邀请或主体已变化",409);
+        value.put("param","ruoyi-invite:"+id);return value;
     }
     private com.alibaba.fastjson2.JSONObject invitationView(com.ruoyi.paiflow.domain.MembershipInvitation r) {
         var out=new com.alibaba.fastjson2.JSONObject();out.put("id",r.getId());out.put("type",r.getType());out.put("spaceId",r.getSpaceId());out.put("enterpriseId",r.getTeamId());out.put("inviteeUid",uid(r.getInviteeUserId()));out.put("role",r.getRole());

@@ -11,13 +11,14 @@ import java.util.Set;
 
 /** 原画布→固定公开资源引用的纯转换；历史校验只消费已存描述，不读取当前模型或Provider。 */
 public final class WorkflowModelCompiler {
-    private static final Set<String> RESOURCE_TYPES=Set.of("spark-llm","plugin","knowledge-base","knowledge-pro-base","agent","flow","mcp","decision-making","extractor-parameter","database");
+    private static final Set<String> RESOURCE_TYPES=Set.of("spark-llm","plugin","knowledge-base","knowledge-pro-base","agent","flow","mcp","decision-making","extractor-parameter","database","ifly-code","rpa");
     private static final Set<String> DESCRIPTOR_KEYS=Set.of("kind","provider","version","modelName","enabled","capabilities");
     private static final Set<String> OVERRIDES=Set.of("extra_body","extra_headers","extra_query","timeout","model","messages","stream","base_url","api_key");
     public interface Resolver { ModelRuntimeCatalog.FixedModel bind(long modelId,String source,String domain); }
     public record Compiled(JSONObject execution,JSONObject resourceSnapshots) {}
+    public record ExecutorResolvers(SandboxNodeCompiler.Resolver sandbox,RpaNodeCompiler.Resolver rpa,AgentNodeCompiler.Resolver agent,KnowledgeProNodeCompiler.Resolver professional){public ExecutorResolvers(SandboxNodeCompiler.Resolver sandbox,RpaNodeCompiler.Resolver rpa){this(sandbox,rpa,null,null);}}
     private WorkflowModelCompiler() {}
-    public static String executionCodecFor(JSONObject canvas){var graph=new DslCodec().normalizeV1(canvas).execution();boolean qa=containsStaticQuestionAnswer(graph);for(Object raw:graph.getJSONArray("nodes")){var n=(JSONObject)raw;String t=ModelNodeSemantics.type(n);if(Set.of("plugin","extractor-parameter","decision-making").contains(t) || "question-answer".equals(t) && ModelNodeSemantics.isModelNode(n))return DslCodec.V4;}return qa && containsResource(graph)?DslCodec.V4:qa?DslCodec.V3:DslCodec.V2;}
+    public static String executionCodecFor(JSONObject canvas){var graph=new DslCodec().normalizeV1(canvas).execution();if(ScopedIterationPolicy.contains(graph)&&(graph.getJSONArray("nodes").stream().filter(raw->"iteration".equals(ModelNodeSemantics.type((JSONObject)raw))).count()>1||graph.getJSONArray("nodes").stream().anyMatch(raw->isModelNode((JSONObject)raw))))return DslCodec.V4;boolean qa=containsStaticQuestionAnswer(graph);for(Object raw:graph.getJSONArray("nodes")){var n=(JSONObject)raw;String t=ModelNodeSemantics.type(n);if(Set.of("plugin","extractor-parameter","decision-making","knowledge-base","knowledge-pro-base","agent","flow","ifly-code","rpa").contains(t) || "question-answer".equals(t) && ModelNodeSemantics.isModelNode(n))return DslCodec.V4;}return qa && containsResource(graph)?DslCodec.V4:qa?DslCodec.V3:DslCodec.V2;}
     public static String executionCodecFor(JSONObject canvas,String engine){if("java".equals(engine)){var execution=new DslCodec().normalize(canvas,DslCodec.V2).execution();JavaToolGraphPolicy.validate(execution);return DslCodec.V2;}if(!"python".equals(engine))throw new ServiceException("固定执行引擎无效",409);return executionCodecFor(canvas);}
     public static boolean isModelNode(JSONObject node){return ModelNodeSemantics.isModelNode(node);}
     /** 原页流重核已固定工具身份；权限与运行准入仍由既有目录及Run负责。 */
@@ -25,6 +26,12 @@ public final class WorkflowModelCompiler {
         if(!Set.of("java","python").contains(engine==null?"":engine))throw new ServiceException("固定执行引擎无效",409);
         return ToolNodeCompiler.transform(execution,new JSONObject(),null,stored,"java".equals(engine));
     }
+    public static Set<String> reconstructSandboxBindings(JSONObject execution,JSONObject stored,String engine){return SandboxNodeCompiler.transform(execution,new JSONObject(),null,stored,"java".equals(engine));}
+    public static Set<String> reconstructAgentBindings(JSONObject execution,JSONObject stored,String engine){return AgentNodeCompiler.transform(execution,new JSONObject(),null,stored,"java".equals(engine));}
+    public static Set<String> reconstructProfessionalBindings(JSONObject execution,JSONObject stored,String engine){return KnowledgeProNodeCompiler.transform(execution,new JSONObject(),null,stored,"java".equals(engine));}
+    public static Set<String> reconstructRpaBindings(JSONObject execution,JSONObject stored,String engine){return RpaNodeCompiler.transform(execution,new JSONObject(),null,stored,"java".equals(engine));}
+    public static Set<String> reconstructSubworkflowBindings(JSONObject execution,JSONObject stored,String engine){if(!Set.of("java","python").contains(engine))throw new ServiceException("固定执行引擎无效",409);return SubworkflowNodeCompiler.transform(execution,new JSONObject(),null,stored,"java".equals(engine));}
+    public static Set<String> reconstructKnowledgeBindings(JSONObject execution,JSONObject stored,String engine){if(!Set.of("java","python").contains(engine))throw new ServiceException("固定执行引擎无效",409);return KnowledgeNodeCompiler.transform(execution,new JSONObject(),null,stored,"java".equals(engine));}
     public static boolean containsStaticQuestionAnswer(JSONObject execution){return execution.getJSONArray("nodes").stream().anyMatch(raw->raw instanceof JSONObject node && node.get("id") instanceof String id && "question-answer".equals(NodeCatalog.typeOf(id)));}
     public static Compiled compile(JSONObject canvas,Resolver resolver){return compile(canvas,resolver,null);}
     public static Compiled compile(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver){return transform(canvas,resolver,dataResolver,null,executionCodecFor(canvas));}
@@ -50,6 +57,18 @@ public final class WorkflowModelCompiler {
         return transform(canvas,resolver,dataResolver,toolResolver,stored,codec,"python");
     }
     private static Compiled transform(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver,ToolNodeCompiler.Resolver toolResolver,JSONObject stored,String codec,String engine){
+        return transform(canvas,resolver,dataResolver,toolResolver,null,stored,codec,engine);
+    }
+    public static Compiled compile(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver,ToolNodeCompiler.Resolver toolResolver,KnowledgeNodeCompiler.Resolver knowledgeResolver,String engine){return transform(canvas,resolver,dataResolver,toolResolver,knowledgeResolver,null,executionCodecFor(canvas,engine),engine);}
+    private static Compiled transform(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver,ToolNodeCompiler.Resolver toolResolver,KnowledgeNodeCompiler.Resolver knowledgeResolver,JSONObject stored,String codec,String engine){
+        return transform(canvas,resolver,dataResolver,toolResolver,knowledgeResolver,null,stored,codec,engine);
+    }
+    public static Compiled compile(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver,ToolNodeCompiler.Resolver toolResolver,KnowledgeNodeCompiler.Resolver knowledgeResolver,SubworkflowNodeCompiler.Resolver subworkflowResolver,String engine){return transform(canvas,resolver,dataResolver,toolResolver,knowledgeResolver,subworkflowResolver,null,executionCodecFor(canvas,engine),engine);}
+    public static Compiled compile(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver,ToolNodeCompiler.Resolver toolResolver,KnowledgeNodeCompiler.Resolver knowledgeResolver,SubworkflowNodeCompiler.Resolver subworkflowResolver,ExecutorResolvers executors,String engine){return transform(canvas,resolver,dataResolver,toolResolver,knowledgeResolver,subworkflowResolver,executors,null,executionCodecFor(canvas,engine),engine);}
+    private static Compiled transform(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver,ToolNodeCompiler.Resolver toolResolver,KnowledgeNodeCompiler.Resolver knowledgeResolver,SubworkflowNodeCompiler.Resolver subworkflowResolver,JSONObject stored,String codec,String engine){
+        return transform(canvas,resolver,dataResolver,toolResolver,knowledgeResolver,subworkflowResolver,null,stored,codec,engine);
+    }
+    private static Compiled transform(JSONObject canvas,Resolver resolver,DataNodeCompiler.Resolver dataResolver,ToolNodeCompiler.Resolver toolResolver,KnowledgeNodeCompiler.Resolver knowledgeResolver,SubworkflowNodeCompiler.Resolver subworkflowResolver,ExecutorResolvers executors,JSONObject stored,String codec,String engine){
         JSONObject execution=new DslCodec().normalize(canvas,codec).execution(),resources=new JSONObject();Set<String> used=new HashSet<>();
         boolean javaEngine="java".equals(engine);if(!javaEngine&&!"python".equals(engine))throw new ServiceException("固定执行引擎无效",409);
         if(javaEngine){if(!DslCodec.V2.equals(codec))throw new ServiceException("Java工具资源须使用原V2固定版本",503);JavaToolGraphPolicy.validate(execution);}
@@ -57,7 +76,11 @@ public final class WorkflowModelCompiler {
         if(DslCodec.V3.equals(codec))StaticQuestionAnswerPolicy.validate(execution);
         for(Object item:execution.getJSONArray("nodes")){
             var node=(JSONObject)item;String type=NodeCatalog.typeOf(node.getString("id"));var data=node.getJSONObject("data");
+            if(Set.of("ifly-code","rpa").contains(type)){if(javaEngine||!DslCodec.V4.equals(codec))throw new ServiceException("代码/RPA节点须使用Python V4固定资源版本",503);continue;}
+            if("flow".equals(type)){if(javaEngine||!DslCodec.V4.equals(codec))throw new ServiceException("子流程须使用Python V4固定资源版本",503);continue;}
+            if("knowledge-base".equals(type)){if(javaEngine||!DslCodec.V4.equals(codec))throw new ServiceException("知识节点须使用Python V4固定资源版本",503);continue;}
             if("database".equals(type)){if(stored==null && dataResolver==null)throw new ServiceException("固定中心数据资源编译端口尚未接通",503);continue;}
+            if(Set.of("agent","knowledge-pro-base").contains(type))continue;
             if("plugin".equals(type)){if(!javaEngine&&!DslCodec.V4.equals(codec))throw new ServiceException("Python工具节点须建立V4固定版本",503);continue;}
             if("question-answer".equals(type) && (DslCodec.V3.equals(codec) || DslCodec.V4.equals(codec) && !isModelNode(node))) {
                 if(data==null || !(data.get("nodeParam") instanceof JSONObject params))throw new ServiceException("静态问答参数必须为对象",422);
@@ -94,6 +117,12 @@ public final class WorkflowModelCompiler {
             if("function_call".equals(ModelNodeSemantics.mode(node)) && !descriptor.getJSONArray("capabilities").contains("function_call"))throw new ServiceException("固定Spark模型版本未批准FunctionCall能力",503);
             resources.put(resourceId,JSON.parseObject(descriptor.toJSONString()));used.add(resourceId);
         }
+        used.addAll(AgentNodeCompiler.transform(execution,resources,executors==null?null:executors.agent(),stored,javaEngine));
+        used.addAll(KnowledgeProNodeCompiler.transform(execution,resources,executors==null?null:executors.professional(),stored,javaEngine));
+        used.addAll(SandboxNodeCompiler.transform(execution,resources,executors==null?null:executors.sandbox(),stored,javaEngine));
+        used.addAll(RpaNodeCompiler.transform(execution,resources,executors==null?null:executors.rpa(),stored,javaEngine));
+        used.addAll(SubworkflowNodeCompiler.transform(execution,resources,subworkflowResolver,stored,javaEngine));
+        used.addAll(KnowledgeNodeCompiler.transform(execution,resources,knowledgeResolver,stored,javaEngine));
         used.addAll(ToolNodeCompiler.transform(execution,resources,toolResolver,stored,javaEngine));
         if(stored!=null){used.addAll(DataNodeCompiler.reconstruct(execution,stored));if(!used.equals(stored.keySet()))throw new ServiceException("版本含未使用或缺失的固定资源绑定",409);}
         else if(dataResolver!=null)DataNodeCompiler.compile(execution,resources,dataResolver);
@@ -105,8 +134,8 @@ public final class WorkflowModelCompiler {
         if(d==null || !d.keySet().equals(DESCRIPTOR_KEYS) || !"model".equals(d.get("kind")) || !Set.of("openai","xinghuo").contains(d.get("provider")) || !String.valueOf(ids[1]).equals(d.get("version")) || !(d.get("modelName") instanceof String name) || name.isBlank() || !Boolean.TRUE.equals(d.get("enabled")) || !(d.get("capabilities") instanceof JSONArray capabilities) || !(capabilities.equals(new JSONArray(java.util.List.of("chat"))) || "xinghuo".equals(d.get("provider")) && capabilities.equals(new JSONArray(java.util.List.of("chat","function_call")))))throw new ServiceException("模型公开快照形状或绑定无效",409);
     }
     private static void preflight(JSONObject node,JSONObject p,JSONObject data){
-        var effective=ModelNodeOptions.effective(p);if(PythonModelHistorySemantics.legacy(node))PythonModelHistorySemantics.requireLegacy(node);String declaredDomain=p.getString("domain");if(effective.getJSONObject("enableChatHistoryV2").getBooleanValue("isEnabled") || Boolean.TRUE.equals(p.get("multiMode")) || declaredDomain!=null && Set.of("image","imagev3").contains(declaredDomain))throw unavailable();
-        if(data.get("inputs") instanceof JSONArray inputs)for(Object item:inputs)if(item instanceof JSONObject input && "SYSTEM_IMAGE".equals(input.get("name")))throw unavailable();
+        var effective=ModelNodeOptions.effective(p);if(PythonModelHistorySemantics.legacy(node))PythonModelHistorySemantics.requireLegacy(node);String declaredDomain=p.getString("domain");if(Boolean.TRUE.equals(p.get("multiMode"))&&!ModelImageSources.imageNode(node))throw unavailable();
+        if(data.get("inputs") instanceof JSONArray inputs)for(Object item:inputs)if(item instanceof JSONObject input && "SYSTEM_IMAGE".equals(input.get("name"))&&!ModelImageSources.imageNode(node))throw unavailable();
         for(String privateKey:Set.of("credentialRef","credentialVersion","endpoint"))if(p.get(privateKey)!=null)throw new ServiceException("客户端不能提交模型私有绑定",409);
         if(p.get("extraParams")!=null && !(p.get("extraParams") instanceof JSONObject))throw new ServiceException("extraParams必须为对象",422);
         if(p.get("extraParams") instanceof JSONObject extra){for(String k:extra.keySet())if(OVERRIDES.contains(k))throw new ServiceException("模型额外参数不能覆盖受控调用边界",422);if(extra.containsKey("n") && !Objects.equals(extra.get("n"),1))throw new ServiceException("本批模型只支持单回复",503);}

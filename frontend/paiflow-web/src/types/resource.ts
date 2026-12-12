@@ -34,6 +34,7 @@ export interface DbPageData<T> {
 // 工具项
 export interface ToolItem {
   id: number | string;
+  revision?: number;
   toolId: string;
   name: string;
   description: string;

@@ -1,5 +1,5 @@
-import React, { useState, useMemo, memo } from 'react';
-import { cloneDeep } from 'lodash';
+import React, { useState, useMemo, useRef, useEffect, memo } from 'react';
+import { cloneDeep, isEqual } from 'lodash';
 import { message, Dropdown, Space, Tooltip } from 'antd';
 import useFlowsManager from '@/components/workflow/store/use-flows-manager';
 import SingleNodeDebugging from '@/components/workflow/drawer/single-node-debugging';
@@ -9,7 +9,7 @@ import { useMemoizedFn } from 'ahooks';
 import { useNodeCommon } from '@/components/workflow/hooks/use-node-common';
 import { UseNodeDebuggerReturn } from '@/components/workflow/types/nodes';
 import { Icons } from '@/components/workflow/icons';
-import { getFixedUrl, getAuthorization } from '@/components/workflow/utils';
+import { runNodeDebug, nodeDebugSnapshot } from '@/services/node-debug';
 
 const useNodeDebugger = (id, data, labelInput): UseNodeDebuggerReturn => {
   const { currentNode } = useNodeCommon({ id, data });
@@ -29,54 +29,118 @@ const useNodeDebugger = (id, data, labelInput): UseNodeDebuggerReturn => {
   const [open, setOpen] = useState(false);
   const [refInputs, setRefInputs] = useState([]);
 
+  const activeDebug = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      const controller = activeDebug.current;
+      controller?.abort();
+      activeDebug.current = null;
+      if (
+        controller &&
+        useFlowsManager.getState().singleNodeDebuggingInfo?.controller ===
+          controller
+      ) {
+        setSingleNodeDebuggingInfo({ nodeId: '', controller: null });
+        setShowNodeList(true);
+      }
+    },
+    [id, currentFlow?.flowId]
+  );
   const nodeDebugExect = useMemoizedFn((currentNode, debuggerNode) => {
-    currentNode.data.status = 'running';
-    setShowNodeList(false);
-    setNode(id, cloneDeep(currentNode));
+    if (activeDebug.current && !activeDebug.current.signal.aborted) {
+      message.warning('当前节点调试仍在回读');
+      return;
+    }
+    if (currentFlow?.revision === undefined) {
+      message.warning('请先读取工作流的准确版本后调试');
+      return;
+    }
+    const controller = new AbortController();
+    activeDebug.current = controller;
+    const snapshot = nodeDebugSnapshot(debuggerNode);
+    const originalConfiguration = nodeDebugSnapshot(currentNode);
     const params = {
       flowId: currentFlow?.flowId,
+      revision: currentFlow.revision,
       name: currentFlow?.name,
       description: currentFlow?.description,
-      data: {
-        nodes: [debuggerNode],
-        edges: [],
-      },
+      data: { nodes: [snapshot], edges: [] },
     };
-    const controller = new AbortController();
-    const { signal } = controller;
+    setShowNodeList(false);
+    setNode(id, old => ({ ...old, data: { ...old.data, status: 'running' } }));
     setSingleNodeDebuggingInfo({ nodeId: id, controller });
-    //@ts-ignore
-    fetch(getFixedUrl(`/workflow/node/debug/${id}`), {
-      method: 'POST',
-      body: JSON.stringify(params),
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: getAuthorization(),
-      },
-      signal,
-    })
-      .then(async response => {
-        const res = await response.json();
-        if (res.code === 0) {
-          currentNode.data.debuggerResult = {
-            timeCost: res.data['node_exec_cost'],
-            tokenCost: res?.data?.['token_cost']?.['total_tokens'] || undefined,
-            input: res.data.input && JSON.parse(res.data.input),
-            rawOutput: res.data['raw_output'],
-            output: res.data.output && JSON.parse(res.data.output),
-          };
-          currentNode.data.status = 'success';
-        } else {
-          currentNode.data.debuggerResult = {
-            failedReason: res.message,
-          };
-          currentNode.data.status = 'failed';
+    const owns = (): boolean =>
+      activeDebug.current === controller && !controller.signal.aborted;
+    runNodeDebug(id, params, controller.signal)
+      .then(res => {
+        if (!owns()) return;
+        const live = currentStore.getState().nodes.find(node => node.id === id);
+        if (!live || !isEqual(nodeDebugSnapshot(live), originalConfiguration)) {
+          if (live)
+            setNode(id, old => ({
+              ...old,
+              data: {
+                ...old.data,
+                status: 'failed',
+                debuggerResult: {
+                  failedReason: '节点配置已变化，本次结果保留在中心运行记录',
+                },
+              },
+            }));
+          message.info('节点配置已变化，本次结果保留在中心运行记录');
+          return;
         }
-        setNode(id, cloneDeep(currentNode));
+        if (res.code === 0 && res.data) {
+          const result = res.data;
+          const debuggerResult = {
+            timeCost: result.node_exec_cost ?? undefined,
+            tokenCost: result.token_cost?.total_tokens ?? undefined,
+            input: JSON.parse(result.input),
+            output: JSON.parse(result.output),
+            rawOutput: result.raw_output,
+          };
+          setNode(id, old => ({
+            ...old,
+            data: { ...old.data, status: 'success', debuggerResult },
+          }));
+        } else
+          setNode(id, old => ({
+            ...old,
+            data: {
+              ...old.data,
+              status: 'failed',
+              debuggerResult: { failedReason: res.message || '中心调试未成功' },
+            },
+          }));
+      })
+      .catch((error: unknown) => {
+        if (activeDebug.current !== controller) return;
+        const reason =
+          error instanceof Error
+            ? error.message
+            : error && typeof error === 'object' && 'message' in error
+              ? String(error.message)
+              : '节点调试结果待核对';
+        setNode(id, old => ({
+          ...old,
+          data: {
+            ...old.data,
+            status: 'failed',
+            debuggerResult: { failedReason: reason },
+          },
+        }));
+        message.error(reason);
       })
       .finally(() => {
-        setShowNodeList(true);
-        setSingleNodeDebuggingInfo({ nodeId: '', controller: null });
+        if (activeDebug.current === controller) {
+          activeDebug.current = null;
+          setShowNodeList(true);
+          if (
+            useFlowsManager.getState().singleNodeDebuggingInfo?.controller ===
+            controller
+          )
+            setSingleNodeDebuggingInfo({ nodeId: '', controller: null });
+        }
       });
   });
 

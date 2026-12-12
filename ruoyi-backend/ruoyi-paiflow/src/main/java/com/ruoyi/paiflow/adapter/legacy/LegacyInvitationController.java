@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(prefix="paiflow",name="enabled",havingValue="true")
 public class LegacyInvitationController {
     private final MembershipService members;
+    private org.springframework.beans.factory.ObjectProvider<com.ruoyi.paiflow.service.LegacyInvitationLinkService> links;
+    @org.springframework.beans.factory.annotation.Autowired public void useLinks(org.springframework.beans.factory.ObjectProvider<com.ruoyi.paiflow.service.LegacyInvitationLinkService> value){links=value;}
+
     public LegacyInvitationController(MembershipService members) { this.members=members; }
     @PostMapping("/space-invite")
     @Log(title="PaiFlow空间邀请",businessType=BusinessType.INSERT,isSaveRequestData=false,isSaveResponseData=false)
@@ -46,5 +49,5 @@ public class LegacyInvitationController {
     @Log(title="PaiFlow撤销团队邀请",businessType=BusinessType.UPDATE,isSaveRequestData=false,isSaveResponseData=false)
     public LegacyResult<String> revokeTeam(@RequestHeader("enterprise-id") long id,@RequestParam long inviteId,@RequestParam(required=false) Long revision) { members.revokeInvitation(2,id,inviteId,revision);return LegacyResult.success("已撤销"); }
     @GetMapping("/get-invite-by-param")
-    public LegacyResult<JSONObject> oldLink(@RequestParam String param) { throw new ServiceException("原固定AES邀请链接未接通；需要经授权的新受控链接与通知",503); }
+    public LegacyResult<JSONObject> oldLink(@RequestParam String param) { var service=links==null?null:links.getIfAvailable();if(service==null)throw new ServiceException("中心邀请链接端口未装配",503);return LegacyResult.success(service.read(param)); }
 }

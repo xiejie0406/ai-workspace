@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.WorkflowComparisonMapper">
+ <resultMap id="prompt" type="java.util.LinkedHashMap"><id column="id" property="id"/><result column="prompt_key" property="promptKey"/></resultMap>
+ <select id="prompt" resultMap="prompt">SELECT id,prompt_key FROM paiflow_prompt WHERE deleted=0 AND kind=1 AND (space_id=#{space} OR official=1) AND (prompt_key=#{key}<if test="key.matches('[1-9][0-9]{0,18}')"> OR id=CAST(#{key} AS DECIMAL(20,0))</if>) LIMIT 2</select>
+ <delete id="clear">DELETE FROM paiflow_workflow_comparison WHERE workflow_id=#{workflow} AND owner_user_id=#{owner} AND space_id=#{space}</delete>
+ <insert id="insert" useGeneratedKeys="true" keyProperty="id">INSERT INTO paiflow_workflow_comparison(workflow_id,flow_id,space_id,owner_user_id,prompt_id,prompt_key,comparison_type,data_json,create_time,update_time) VALUES(#{workflowId},#{flowId},#{spaceId},#{ownerUserId},#{promptId},#{promptKey},#{type},#{data},UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <resultMap id="comparison" type="java.util.LinkedHashMap"><id column="id" property="id"/><result column="workflow_id" property="workflowId"/><result column="flow_id" property="flowId"/><result column="prompt_key" property="promptId"/><result column="comparison_type" property="type"/><result column="data_json" property="data"/><result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/></resultMap>
+ <select id="list" resultMap="comparison">SELECT * FROM paiflow_workflow_comparison WHERE prompt_id=#{prompt} AND owner_user_id=#{owner} AND space_id=#{space} ORDER BY id LIMIT 1001</select>
+ <select id="debugCount" resultType="long">SELECT COUNT(*) FROM paiflow_workflow_version WHERE workflow_id=#{workflow} AND debug_owner_user_id=#{owner} AND debug_mode='comparison' AND debug_comparison_id=#{comparison}</select>
+ <select id="retired" resultType="long" flushCache="true" useCache="false">SELECT COUNT(*) FROM paiflow_comparison_retirement WHERE workflow_id=#{workflow} AND owner_user_id=#{owner} AND comparison_id=#{comparison}</select>
+ <insert id="retire">INSERT INTO paiflow_comparison_retirement(workflow_id,owner_user_id,comparison_id,create_time) VALUES(#{workflow},#{owner},#{comparison},UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE comparison_id=comparison_id</insert>
+</mapper>

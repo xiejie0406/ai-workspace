@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.McpMapper">
+ <resultMap id="operation" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="space_id" property="spaceId"/>
+  <result column="owner_user_id" property="ownerUserId"/><result column="request_key" property="requestKey"/>
+  <result column="request_hash" property="requestHash"/><result column="profile_hash" property="profileHash"/>
+  <result column="server_id" property="serverId"/><result column="tool_name" property="toolName"/>
+  <result column="state" property="state"/><result column="result_json" property="resultJson"/>
+ </resultMap>
+ <select id="find" resultMap="operation">SELECT * FROM paiflow_mcp_debug_operation WHERE space_id=#{space} AND owner_user_id=#{actor} AND request_key=#{key}</select>
+ <insert id="insert">INSERT INTO paiflow_mcp_debug_operation(id,space_id,owner_user_id,request_key,request_hash,profile_hash,server_id,tool_name,state,create_time,update_time) VALUES(#{id},#{spaceId},#{ownerUserId},#{requestKey},#{requestHash},#{profileHash},#{serverId},#{toolName},'RUNNING',UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="finish">UPDATE paiflow_mcp_debug_operation SET state=#{state},result_json=#{resultJson},update_time=UTC_TIMESTAMP() WHERE id=#{id} AND state='RUNNING'</update>
+</mapper>

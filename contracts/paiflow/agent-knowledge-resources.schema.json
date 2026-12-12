@@ -1,0 +1,13 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"智能体固定知识来源（中心内部）",
+  "description":"DATASET_INFO为原个人文档，REPO为正式知识库。相同数值ID不构成映射；旧来源须显式经sourceInstance/legacyUid/sourceKind/legacyId映射。executionPort仅标明所需能力，不表示执行可用。",
+  "type":"object","required":["agentId","agentRevision","resources"],
+  "properties":{
+    "agentId":{"type":"integer","minimum":1},"agentRevision":{"type":"integer","minimum":0},
+    "resources":{"type":"array","maxItems":200,"items":{
+      "type":"object","required":["sourceKind","resourceId","resourceRevision","spaceId","ownerUserId","executionPort"],
+      "properties":{"sourceKind":{"enum":["DATASET_INFO","REPO"]},"resourceId":{"type":"integer","minimum":1},"resourceRevision":{"type":"integer","minimum":0},"spaceId":{"type":"integer","minimum":1},"ownerUserId":{"type":"integer","minimum":1},"executionPort":{"enum":["original-personal-dataset","managed-knowledge-repo"]},"sourceInstance":{"type":"string"},"legacyId":{"type":"integer","minimum":1},"legacyIndex":{"type":"string"},"datasetIndexSnapshot":{"type":"string"}}
+    }}
+  }
+}

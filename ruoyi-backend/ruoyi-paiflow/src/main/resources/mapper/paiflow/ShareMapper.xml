@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.ShareMapper">
+ <resultMap id="share" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="space_id" property="spaceId"/>
+  <result column="owner_user_id" property="ownerUserId"/><result column="agent_id" property="agentId"/>
+  <result column="agent_revision" property="agentRevision"/><result column="token_hash" property="tokenHash"/>
+  <result column="allowed_user_ids_json" property="allowedUserIdsJson"/>
+  <result column="encryption_key_id" property="encryptionKeyId"/>
+  <result column="token_nonce" property="tokenNonce" javaType="_byte[]"/>
+  <result column="token_ciphertext" property="tokenCiphertext" javaType="_byte[]"/>
+  <result column="state" property="state"/><result column="revision" property="revision"/>
+  <result column="expires_at" property="expiresAt" javaType="java.time.LocalDateTime"/>
+  <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
+ </resultMap>
+ <select id="find" resultMap="share">SELECT * FROM paiflow_share WHERE id=#{id}</select>
+ <select id="lock" resultMap="share">SELECT * FROM paiflow_share WHERE id=#{id} FOR UPDATE</select>
+ <select id="byHash" resultMap="share">SELECT * FROM paiflow_share WHERE token_hash=#{hash}</select>
+ <select id="active" resultMap="share">SELECT * FROM paiflow_share WHERE space_id=#{space} AND owner_user_id=#{owner} AND agent_id=#{agent} AND agent_revision=#{agentRevision} AND state='ACTIVE' AND expires_at&gt;UTC_TIMESTAMP() ORDER BY create_time DESC,id LIMIT 101</select>
+ <insert id="insert">INSERT INTO paiflow_share(id,space_id,owner_user_id,agent_id,agent_revision,token_hash,allowed_user_ids_json,encryption_key_id,token_nonce,token_ciphertext,state,expires_at,revision,create_time,update_time) VALUES(#{id},#{spaceId},#{ownerUserId},#{agentId},#{agentRevision},#{tokenHash},#{allowedUserIdsJson},#{encryptionKeyId},#{tokenNonce},#{tokenCiphertext},'ACTIVE',#{expiresAt},0,UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="revoke">UPDATE paiflow_share SET state='REVOKED',revision=revision+1,update_time=UTC_TIMESTAMP() WHERE id=#{id} AND revision=#{revision} AND state='ACTIVE'</update>
+</mapper>

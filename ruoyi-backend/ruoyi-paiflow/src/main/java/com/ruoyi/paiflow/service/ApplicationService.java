@@ -27,6 +27,10 @@ public class ApplicationService {
     private final ResourceAccessService access;
     private final IdentityMappingService identities;
     private final DefaultPersonalSpaceService defaults;
+    private com.ruoyi.paiflow.mapper.ApiKeyMapper apiPublications;
+    private com.ruoyi.paiflow.mapper.CatalogMapper marketPublications;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void usePublicationStores(com.ruoyi.paiflow.mapper.ApiKeyMapper api,com.ruoyi.paiflow.mapper.CatalogMapper market){this.apiPublications=api;this.marketPublications=market;}
     public ApplicationService(ApplicationMapper applications,AgentMapper agents,WorkflowMapper versions,WorkflowService workflows,
             RunService runs,ResourceAccessService access,IdentityMappingService identities,DefaultPersonalSpaceService defaults) {
         this.applications=applications;this.agents=agents;this.versions=versions;this.workflows=workflows;
@@ -36,7 +40,7 @@ public class ApplicationService {
     public JSONObject page(long spaceId,int page,int size) {
         long owner=access.requirePermission(permission("query"));access.requireSpace(spaceId,permission("query"),3,false);
         if(page<1 || size<1 || size>100 || (long)(page-1)*size>Integer.MAX_VALUE)throw new ServiceException("应用分页无效",400);
-        var rows=applications.list(spaceId,owner,(long)(page-1)*size,size).stream().map(ApplicationService::view).toList();
+        var rows=applications.list(spaceId,owner,(long)(page-1)*size,size).stream().map(this::view).toList();
         long total=applications.count(spaceId,owner);current(owner,spaceId,"query");
         return JSONObject.of("records",rows,"total",total,"current",page,"size",size,"pages",(total+size-1)/size);
     }
@@ -127,7 +131,7 @@ public class ApplicationService {
         var selected=defaults.select(header,null,permission("query"));Long space=defaults.existing(selected,permission("query"));
         if(space==null)return List.of();long owner=access.requirePermission(permission("query"));
         long count=applications.count(space,owner);if(count>1000)throw new ServiceException("应用列表超过一千项，请使用分页接口",413);
-        var result=applications.list(space,owner,0,1000).stream().map(ApplicationService::view).toList();current(owner,space,"query");return result;
+        var result=applications.list(space,owner,0,1000).stream().map(this::view).toList();current(owner,space,"query");return result;
     }
     private ApplicationRecord require(String id,String operation,boolean lock) {
         long actor=access.requirePermission(permission(operation));var row=applications.find(id);own(row,actor);
@@ -172,14 +176,21 @@ public class ApplicationService {
         if(required && (value==null || value.isEmpty()) || value!=null && (value.length()>max || value.chars().anyMatch(c->c<32 && c!='\n' && c!='\t')))
             throw new ServiceException("应用名称或描述无效",400);return value;
     }
-    private static JSONObject view(ApplicationRecord row) {
+    private JSONObject view(ApplicationRecord row) {
         if(row==null)throw new ServiceException("应用登记读取失败",500);
+        var channels=new java.util.ArrayList<String>();boolean credentials=false;
+        if(row.getWorkflowVersionId()!=null && apiPublications!=null){
+            var published=apiPublications.publication(row.getId());
+            if("READY".equals(row.getState()) && published!=null && published.get("workflowVersionId") instanceof Number version && version.longValue()==row.getWorkflowVersionId() && published.get("applicationRevision") instanceof Number revision && revision.longValue()==row.getRevision())channels.add("API");
+            credentials=apiPublications.activeCredentials(row.getId(),row.getWorkflowVersionId(),row.getOwnerUserId(),new java.util.Date())>0;
+        }
+        if("READY".equals(row.getState()) && row.getWorkflowVersionId()!=null && marketPublications!=null && marketPublications.countByApplication(row.getId(),row.getOwnerUserId())>0)channels.add("MARKET");
         return JSONObject.of("id",row.getId(),"appId",row.getId(),"spaceId",row.getSpaceId(),"ownerUserId",row.getOwnerUserId(),
             "name",row.getName(),"appName",row.getName(),"description",row.getDescription(),"appDescribe",row.getDescription(),
             "state",row.getState(),"revision",row.getRevision(),"botId",row.getAgentId(),"workflowId",row.getWorkflowId(),
             "workflowVersionId",row.getWorkflowVersionId(),"dslHash",row.getDslHash(),"engineProfile",row.getEngineProfile(),
             "applicationBindingStatus",row.getWorkflowVersionId()==null?"unconfigured":"bound",
-            "publicationStatus","unpublished","credentialStatus","unconfigured","appKey",null,"appSecret",null,
+            "publicationStatus",channels.isEmpty()?"unpublished":"active","publishChannels",channels,"credentialStatus",credentials?"configured":"unconfigured","appKey",null,"appSecret",null,
             "createTime",row.getCreateTime(),"updateTime",row.getUpdateTime());
     }
 }

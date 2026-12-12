@@ -361,6 +361,8 @@ public class ChatCallBacks {
      * @param finishReason Reason for node completion
      */
     private void putFrameIntoQueue(String nodeId, LLMGenerate resp, String finishReason) {
+        com.ruoyi.paiflow.worker.service.JavaNodeAttemptScope.check();
+        resp.setCenterNodeAttempt(com.ruoyi.paiflow.worker.service.JavaNodeAttemptScope.currentOrdinal());
         String nodeType = nodeId.split(":")[0];
         if (false && (nodeType.equals(NodeTypeEnum.MESSAGE.getValue()) || nodeType.equals(NodeTypeEnum.END.getValue()) || "WorkflowEnd".equals(nodeId)) ) {
             ChatCallBackStreamResult result = new ChatCallBackStreamResult(nodeId, resp, finishReason);

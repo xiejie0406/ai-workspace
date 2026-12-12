@@ -19,6 +19,7 @@
  <select id="countOperations" resultType="long">SELECT COUNT(*) FROM paiflow_tool_operation WHERE run_id=#{run} AND node_id=#{node}</select>
  <select id="countResourceOperations" resultType="long">SELECT COUNT(*) FROM paiflow_tool_operation WHERE run_id=#{run} AND resource_id=#{resource}</select>
  <select id="nodeOperations" resultMap="operation">SELECT * FROM paiflow_tool_operation WHERE run_id=#{run} AND lease_id=#{lease} AND attempt=#{attempt} AND node_id=#{node}</select>
+ <select id="runOperations" resultMap="operation">SELECT * FROM paiflow_tool_operation WHERE run_id=#{run} AND lease_id=#{lease} AND attempt=#{attempt} ORDER BY create_time,id LIMIT 1025</select>
  <select id="request" resultMap="operation">SELECT * FROM paiflow_tool_operation WHERE run_id=#{run} AND lease_id=#{lease} AND attempt=#{attempt} AND request_key_hash=#{hash} FOR UPDATE</select>
  <insert id="insertOperation">INSERT INTO paiflow_tool_operation(id,run_id,lease_id,attempt,node_id,resource_id,idempotency_key,request_key_hash,request_hash,request_json,binding_json,state,dispatch_started,revision,create_time,update_time) VALUES(#{id},#{runId},#{leaseId},#{attempt},#{nodeId},#{resourceId},#{idempotencyKey},#{requestKeyHash},#{requestHash},#{requestJson},#{bindingJson},'RUNNING',1,0,UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
  <update id="updateOperation">UPDATE paiflow_tool_operation SET state=#{state},response_json=#{responseJson},failure_kind=#{failureKind},revision=revision+1,update_time=UTC_TIMESTAMP() WHERE id=#{id} AND revision=#{revision}</update>

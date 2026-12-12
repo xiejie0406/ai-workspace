@@ -313,6 +313,8 @@ class TaskRunner:
         validate_assignment(assignment)
         validate_model_v4(assignment)
         validate_static_question_answer(assignment)
+        from .agent_contract import assignment_dependencies
+        assignment_dependencies(assignment)
         validate_tool_assignment(assignment)
         publisher = EventPublisher(self.center, assignment.run_id, assignment.lease_id, assignment.attempt, assignment.last_event_seq)
         context = RunContext(self.center, assignment, publisher)
@@ -326,6 +328,9 @@ class TaskRunner:
         if (any(node_id.split("::", 1)[0] == "node-variable" for node_id in context.node_ids)
                 and context.execution_context is None):
             raise WorkerError("RESOURCE_UNAVAILABLE", "中心正式变量作用域尚未绑定")
+        from .python_history import legacy_nodes, v2_nodes
+        if (legacy_nodes(context) or v2_nodes(context)) and context.execution_context is None:
+            raise WorkerError("RESOURCE_UNAVAILABLE", "模型历史缺少中心正式执行上下文")
         # 中心行锁的一次性许可；必须在原Factory/节点执行之前。任何未知或拒绝
         # 都不能提交result，否则重复Worker会关闭真正持许可方的在途run。
         context.assert_active()

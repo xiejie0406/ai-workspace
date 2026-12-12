@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.AgentPublicationMapper">
+  <resultMap id="state" type="map"><result property="agentId" column="agent_id"/><result property="marketActive" column="market_active"/><result property="marketWithdrawn" column="market_withdrawn"/><result property="apiActive" column="api_active"/></resultMap>
+  <select id="states" resultMap="state">
+    SELECT b.id AS agent_id,
+    EXISTS(SELECT 1 FROM paiflow_catalog c JOIN paiflow_publication_preparation p ON p.id=c.preparation_id JOIN paiflow_application a ON a.id=p.application_id
+      WHERE c.agent_id=b.id AND c.space_id=b.space_id AND c.state='ACTIVE' AND p.agent_id=b.id AND p.state='PENDING' AND p.channel='MARKET'
+      AND a.state='READY' AND a.deleted=0 AND a.space_id=b.space_id AND a.workflow_version_id=c.workflow_version_id AND a.revision=p.application_revision) AS market_active,
+    EXISTS(SELECT 1 FROM paiflow_catalog c WHERE c.agent_id=b.id AND c.space_id=b.space_id AND c.state='WITHDRAWN') AS market_withdrawn,
+    EXISTS(SELECT 1 FROM paiflow_api_publication c JOIN paiflow_publication_preparation p ON p.id=c.preparation_id JOIN paiflow_application a ON a.id=c.application_id
+      WHERE p.agent_id=b.id AND p.space_id=b.space_id AND c.state='ACTIVE' AND p.state='PENDING' AND p.channel='API' AND a.state='READY' AND a.deleted=0
+      AND a.space_id=b.space_id AND a.workflow_version_id=c.workflow_version_id AND a.revision=c.application_revision) AS api_active
+    FROM paiflow_agent b WHERE b.space_id=#{space} AND b.deleted=0 <if test="agent != null">AND b.id=#{agent}</if>
+  </select>
+</mapper>

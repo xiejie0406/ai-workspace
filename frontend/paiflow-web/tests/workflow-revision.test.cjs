@@ -169,6 +169,8 @@ function httpFixture() {
  const axios={defaults:{headers:{common:{}}},CancelToken:function(callback){callback(()=>{});},interceptors:{request:{use:f=>hooks.request=f},response:{use:(ok,fail)=>{hooks.response=ok;hooks.error=fail;}}},isCancel:()=>false};
  const window={__APP_CONFIG__:{},location:{pathname:'/workflow',origin,hostname:'app.example'},addEventListener:(name,fn)=>listeners[name]=fn};
  const module=execute('utils/http.ts',{
+  './owned-files':execute('utils/owned-files.ts',{}),
+  './node-debug-run':execute('utils/node-debug-run.ts',{}),
   axios:{default:axios},qs:{default:{stringify:JSON.stringify}},antd:{message:{error:()=>{}}},'../../package.json':{default:{version:'fixture'}},
   '@/locales/zh':{zh:{}},'@/locales/en':{en:{}},'@/locales/i18n':{default:{language:'zh',on:()=>{}}},'@/utils/event-bus':{default:{emit:()=>{}}},
   '@/store/space-store':{default:{getState:()=>state,subscribe:fn=>spaceListener=fn,setState:next=>state={...state,...next}}},
@@ -293,7 +295,7 @@ function serviceTransport(f) {
    respond:(value,headers)=>Promise.resolve().then(()=>f.hooks.response({config,data:{code:0,data:value},headers})).then(resolve,reject)
   }),reject);
  });
- const service=execute('services/flow.ts',{'@/utils/http':{default:{get:url=>send('get',url),put:(url,data)=>send('put',url,data)}}});
+ const service=execute('services/flow.ts',{'./node-debug':{runCodeDebug:()=>{throw Error('本夹具不执行代码');}},'@/utils/http':{default:{get:url=>send('get',url),put:(url,data)=>send('put',url,data)}}});
  return {pending,service,ready:async()=>{await new Promise(resolve=>setImmediate(resolve));}};
 }
 test('原详情与保存服务经实际HTTP交付：GET迟到不能把旧画布配上新条件自动保存',async()=>{
@@ -573,3 +575,14 @@ test('实际HTTP输入同步仍返回同一个原数组和botId请求，原详�
  const read=await f.hooks.request({url:'/my-bot/bot-detail?botId=9',method:'post',headers:{}});f.hooks.response({config:read,data:{code:0,data:agentData(9,3,true)},headers:{etag:'"3"','x-workflow-revision':'"4"'}});
  assert.equal((await f.hooks.request({url:'/bot/update',method:'post',data:{botId:9},headers:{}})).headers['If-Match'],'"3"');
 });
+
+test('节点协议显式精确路由保留202和原任意JSON envelope',async()=>{
+ const f=httpFixture();for(const code of [0,202,25000]){const config=await f.hooks.request({url:'/workflow/code/run',method:'post',headers:{},paiflowNodeDebug:true});const envelope={code,data:{runId:'ordinary-code-output',state:'value'}};assert.equal(f.hooks.response({config,data:envelope,headers:{}}),envelope);}
+ await assert.rejects(f.hooks.request({url:'https://evil.example/workflow/code/run',method:'post',headers:{},paiflowNodeDebug:true}),/精确中心路由/);
+});
+test('同平台身份切空间后取消仍绑定原操作空间，切账号拒绝旧凭据',async()=>{
+ const f=httpFixture();const context={token:'actor-a',spaceId:'5',spaceType:'personal',enterpriseId:''};f.setSpace('6');const config=await f.hooks.request({url:'/workflow/node-debug/cancel',method:'post',headers:{},paiflowNodeDebug:true,paiflowCancelContext:context});assert.equal(config.headers['space-id'],'5');
+ const receipt={code:202,data:{state:'CANCEL_REQUESTED'}};assert.equal(f.hooks.response({config,data:receipt,headers:{}}),receipt);
+ f.setToken('actor-b');await assert.rejects(f.hooks.request({url:'/workflow/node-debug/cancel',method:'post',headers:{},paiflowNodeDebug:true,paiflowCancelContext:context}),/登录已变化/);
+});
+test('固定取消空间标记不得用于启动或其他业务路由',async()=>{const f=httpFixture();for(const url of ['/workflow/code/run','/workflow','/bot/update'])await assert.rejects(f.hooks.request({url,method:'post',headers:{},paiflowNodeDebug:true,paiflowCancelContext:{token:'actor-a',spaceId:'5',spaceType:'personal',enterpriseId:''}}));});

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.LegacyInvitationReferenceMapper">
+ <resultMap id="reference" type="java.util.LinkedHashMap"><id column="legacy_id" property="legacyId"/><result column="source_instance" property="sourceInstance"/><result column="invitation_id" property="invitationId"/><result column="owner_user_id" property="ownerUserId"/><result column="invitee_user_id" property="inviteeUserId"/><result column="space_id" property="spaceId"/><result column="team_id" property="teamId"/><result column="source_hash" property="sourceHash"/><result column="imported_by" property="importedBy"/><result column="create_time" property="createTime"/></resultMap>
+ <select id="find" resultMap="reference" useCache="false">SELECT * FROM paiflow_legacy_invitation_reference WHERE source_instance=#{source} AND legacy_id=#{legacy}</select>
+ <insert id="insert">INSERT INTO paiflow_legacy_invitation_reference(source_instance,legacy_id,invitation_id,owner_user_id,invitee_user_id,space_id,team_id,source_hash,imported_by) VALUES(#{sourceInstance},#{legacyId},#{invitationId},#{ownerUserId},#{inviteeUserId},#{spaceId},#{teamId},#{sourceHash},#{importedBy})</insert>
+</mapper>

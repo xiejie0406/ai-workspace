@@ -8,6 +8,7 @@ export interface AgentPromptItem {
   thinkStep: string;
   userQuery: string;
   adaptationModel: string;
+  adaptationModelStatus?: string;
   commitTime: string;
   publishTime: string;
   maxLoopCount: number;

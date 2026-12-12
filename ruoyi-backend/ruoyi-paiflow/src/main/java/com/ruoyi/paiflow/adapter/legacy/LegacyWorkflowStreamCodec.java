@@ -27,7 +27,7 @@ import java.util.Set;
 public final class LegacyWorkflowStreamCodec {
     private static final Set<String> NODE_EVENTS=Set.of("node.started","node.completed","node.failed","text.delta");
     private static final Set<String> SUPPORTED_NODES=Set.of("node-start","node-end","if-else","text-joiner","message","question-answer","node-variable",
-        "spark-llm","extractor-parameter","decision-making","database","plugin");
+        "spark-llm","extractor-parameter","decision-making","database","plugin","knowledge-base","flow","ifly-code","rpa","agent","knowledge-pro-base");
     private static final Set<String> ITERATION_NODES=Set.of("iteration","iteration-node-start","iteration-node-end");
     private static final Set<String> PURE_ITERATION_NODES=Set.of("node-start","node-end","if-else","text-joiner","message",
         "iteration","iteration-node-start","iteration-node-end");
@@ -57,7 +57,7 @@ public final class LegacyWorkflowStreamCodec {
                 if(event.containsKey(field) && (!(event.get(field) instanceof String value) || value.isEmpty()))throw invalid();
             var assignment=JSON.parseObject(run.getAssignmentJson());
             try {
-                PureIterationPolicy.requireEventScope(assignment.getJSONObject("dsl"),assignment.getJSONObject("input"),nodeId,event.getString("iterationId"));
+                if(com.ruoyi.paiflow.service.DslCodec.V4.equals(assignment.get("executionCodec"))&&com.ruoyi.paiflow.service.ScopedIterationPolicy.contains(assignment.getJSONObject("dsl")))com.ruoyi.paiflow.service.ScopedIterationPolicy.requireEventShape(assignment.getJSONObject("dsl"),nodeId,event.getString("iterationId"));else PureIterationPolicy.requireEventScope(assignment.getJSONObject("dsl"),assignment.getJSONObject("input"),nodeId,event.getString("iterationId"));
             } catch(ServiceException ex) { throw invalid(); }
         }
         if(!NODE_EVENTS.contains(type==null?"":type) && !"checkpoint".equals(type))return null;
@@ -113,6 +113,7 @@ public final class LegacyWorkflowStreamCodec {
         try {
             requireSupportedExecution(assignment==null?null:assignment.getJSONObject("dsl"),assignment==null?null:assignment.getJSONObject("resourceSnapshots"),
                 assignment==null?null:assignment.getJSONObject("input"),engine(run));
+            com.ruoyi.paiflow.service.ModelImageMetadata.require(run,assignment.getJSONObject("dsl"),assignment.getJSONObject("input"),assignment.getJSONObject("resourceSnapshots"));
         } catch(ServiceException ex) {
             if(Integer.valueOf(400).equals(ex.getCode()) || Integer.valueOf(413).equals(ex.getCode()))throw invalid();
             throw ex;
@@ -120,18 +121,18 @@ public final class LegacyWorkflowStreamCodec {
     }
     /** 调试入队前复用同一投影能力门；不能先运行有副作用节点再发现流不可消费。 */
     public static void requireSupportedExecution(JSONObject execution,JSONObject resources) {
-        requireTopLevel(execution,resources,"python");
+        requireTopLevel(execution,resources,null,"python");
     }
-    private static void requireTopLevel(JSONObject execution,JSONObject resources,String engine) {
+    private static void requireTopLevel(JSONObject execution,JSONObject resources,JSONObject input,String engine) {
         JSONArray nodes=execution==null?null:execution.getJSONArray("nodes");
         if(nodes==null || nodes.isEmpty())throw invalid();
         for(Object raw:nodes) {
             if(!(raw instanceof JSONObject node) || !(node.get("id") instanceof String id))throw invalid();
             if(!SUPPORTED_NODES.contains(id.split("::",2)[0]))throw new ServiceException("该固定运行包含尚未核对的原页流节点",503);
         }
-        requireResourceBindings(execution,resources,engine);
+        requireResourceBindings(execution,resources,input,engine);
     }
-    private static void requireResourceBindings(JSONObject execution,JSONObject resources,String engine) {
+    private static void requireResourceBindings(JSONObject execution,JSONObject resources,JSONObject input,String engine) {
         JSONObject fixed=resources==null?new JSONObject():resources;Set<String> used=new java.util.HashSet<>();
         boolean dataNode=false;
         for(Object raw:execution.getJSONArray("nodes")) {
@@ -153,6 +154,25 @@ public final class LegacyWorkflowStreamCodec {
         JSONObject toolCopy=JSON.parseObject(execution.toJSONString(JSONWriter.Feature.WriteMapNullValue));
         used.addAll(WorkflowModelCompiler.reconstructToolBindings(toolCopy,fixed,engine));
         if(!RunJsonBoundary.canonicalFull(toolCopy).equals(RunJsonBoundary.canonicalFull(execution)))throw invalid();
+        JSONObject knowledgeCopy=JSON.parseObject(execution.toJSONString(JSONWriter.Feature.WriteMapNullValue));
+        used.addAll(WorkflowModelCompiler.reconstructKnowledgeBindings(knowledgeCopy,fixed,engine));
+        if(!RunJsonBoundary.canonicalFull(knowledgeCopy).equals(RunJsonBoundary.canonicalFull(execution)))throw invalid();
+        JSONObject subworkflowCopy=JSON.parseObject(execution.toJSONString(JSONWriter.Feature.WriteMapNullValue));
+        used.addAll(WorkflowModelCompiler.reconstructSubworkflowBindings(subworkflowCopy,fixed,engine));
+        if(!RunJsonBoundary.canonicalFull(subworkflowCopy).equals(RunJsonBoundary.canonicalFull(execution)))throw invalid();
+        JSONObject sandboxCopy=JSON.parseObject(execution.toJSONString(JSONWriter.Feature.WriteMapNullValue));
+        used.addAll(WorkflowModelCompiler.reconstructSandboxBindings(sandboxCopy,fixed,engine));
+        if(!RunJsonBoundary.canonicalFull(sandboxCopy).equals(RunJsonBoundary.canonicalFull(execution)))throw invalid();
+        JSONObject rpaCopy=JSON.parseObject(execution.toJSONString(JSONWriter.Feature.WriteMapNullValue));
+        used.addAll(WorkflowModelCompiler.reconstructRpaBindings(rpaCopy,fixed,engine));
+        if(!RunJsonBoundary.canonicalFull(rpaCopy).equals(RunJsonBoundary.canonicalFull(execution)))throw invalid();
+        JSONObject agentCopy=JSON.parseObject(execution.toJSONString(JSONWriter.Feature.WriteMapNullValue));
+        used.addAll(WorkflowModelCompiler.reconstructAgentBindings(agentCopy,fixed,engine));
+        if(!RunJsonBoundary.canonicalFull(agentCopy).equals(RunJsonBoundary.canonicalFull(execution)))throw invalid();
+        JSONObject proCopy=JSON.parseObject(execution.toJSONString(JSONWriter.Feature.WriteMapNullValue));
+        used.addAll(WorkflowModelCompiler.reconstructProfessionalBindings(proCopy,fixed,engine));
+        if(!RunJsonBoundary.canonicalFull(proCopy).equals(RunJsonBoundary.canonicalFull(execution)))throw invalid();
+        used.addAll(com.ruoyi.paiflow.service.ModelImageMetadata.require(null,execution,input,fixed));
         if(!used.equals(fixed.keySet()))throw new ServiceException("原页运行流含未使用或缺失的固定资源",503);
     }
     /** 只有取得固定输入后才允许原单层纯迭代；旧两参入口仍保持保守。 */
@@ -168,7 +188,13 @@ public final class LegacyWorkflowStreamCodec {
             if(!(raw instanceof JSONObject node) || !(node.get("id") instanceof String id))throw invalid();
             if(ITERATION_NODES.contains(id.split("::",2)[0]))iteration=true;
         }
-        if(!iteration) { requireTopLevel(execution,resources,engine);return; }
+        if(!iteration) { requireTopLevel(execution,resources,input,engine);return; }
+        if(execution.getJSONArray("edges")==null||nodes.stream().anyMatch(raw->!(((JSONObject)raw).get("data") instanceof JSONObject)))
+            throw new ServiceException("原页迭代图缺少已编译结构",503);
+        if("python".equals(engine)&&com.ruoyi.paiflow.service.DslCodec.V4.equals(WorkflowModelCompiler.executionCodecFor(execution))) {
+            com.ruoyi.paiflow.service.ScopedIterationPolicy.validate(execution);
+            requireResourceBindings(execution,resources,input,engine);return;
+        }
         for(Object raw:nodes) {
             String id=((JSONObject)raw).getString("id");
             if(!PURE_ITERATION_NODES.contains(id.split("::",2)[0]))throw new ServiceException("原页单层迭代流的混合节点尚未接通",503);

@@ -13,6 +13,10 @@ final class WorkflowInputSources {
 
     /** verifiedOutputs只能由CompletedOutputSources生成：包含真实完成或已证明未选支路的原池默认。 */
     static LinkedHashMap<String,Object> values(JSONObject execution,JSONObject node,JSONObject input,JSONArray events,Map<String,JSONObject> verifiedOutputs) {
+        return values(execution,node,input,events,verifiedOutputs,Set.of());
+    }
+    /** inheritedSources仅由中心已核父作用域值生成，不接收Worker声明。 */
+    static LinkedHashMap<String,Object> values(JSONObject execution,JSONObject node,JSONObject input,JSONArray events,Map<String,JSONObject> verifiedOutputs,Set<String> inheritedSources) {
         var values=new LinkedHashMap<String,Object>();
         var data=node.getJSONObject("data");
         var fields=data==null?null:data.getJSONArray("inputs");
@@ -35,7 +39,7 @@ final class WorkflowInputSources {
                 if(source.startsWith("node-start::")) {
                     outputs=input;
                 } else {
-                    if(sourceNode==null || !upstream(execution,source,node.getString("id")))
+                    if(sourceNode==null || !upstream(execution,source,node.getString("id"))&&!inheritedSources.contains(source))
                         throw DataResourceService.fail("输入引用不属于当前节点上游",403);
                     outputs=verifiedOutputs==null?completed(source,events):verifiedOutputs.get(source);
                     if(outputs==null)throw DataResourceService.fail("引用缺少已验证的原输出来源",403);

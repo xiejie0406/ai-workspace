@@ -130,7 +130,7 @@ function application(history=false, capturedNodes) {
 }
 const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
 test('原build与comparison服务只加专用key头，body和原无key调用形状保留',async()=>{
- const calls=[];const services=execute('services/flow.ts',{'@/utils/http':{default:{post:async(...args)=>{calls.push(args);return 'original';}}}});
+ const calls=[];const services=execute('services/flow.ts',{'./node-debug':{runCodeDebug:()=>{throw Error('本夹具不执行代码');}},'@/utils/http':{default:{post:async(...args)=>{calls.push(args);return 'original';}}}});
  const body={flowId:'flow-nine',data:{nodes:[],edges:[]}};
  assert.equal(await services.buildFlowAPI(body,'build-key-fixture'),'original');await services.addComparisons(body,'comparison-key-fixture');await services.buildFlowAPI(body);
  assert.equal(calls[0][1],body);assert.equal(calls[0][2].headers['X-PaiFlow-Build-Key'],'build-key-fixture');assert.equal(calls[1][2].headers['X-PaiFlow-Build-Key'],'comparison-key-fixture');assert.equal(calls[2][2],undefined);

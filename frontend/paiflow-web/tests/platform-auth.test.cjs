@@ -17,6 +17,8 @@ function httpFixture(runtime={}) {
  const localStorage=storage({accessToken:'platform-fixture-without-exp',refreshToken:'old-casdoor-fixture'});
  const window={__APP_CONFIG__:runtime,location:{pathname:'/workflow',hostname:'localhost',origin:'https://app.example'}};
  const module=execute('utils/http.ts',{
+  './owned-files':execute('utils/owned-files.ts',{}),
+  './node-debug-run':execute('utils/node-debug-run.ts',{}),
   axios:{default:axios},qs:{default:{stringify:JSON.stringify}},antd:{message:{error:m=>errors.push(m)}},
   '../../package.json':{default:{version:'fixture'}},'@/locales/zh':{zh:{}},'@/locales/en':{en:{}},
   '@/locales/i18n':{default:{language:'zh',on:()=>{}}},'@/utils/event-bus':{default:{emit:()=>{}}},
@@ -117,3 +119,5 @@ test('登录与回调入口不发起业务身份和空间初始化，业务入�
   assert.deepEqual(calls,/^\/(login|callback)(\/|$)/.test(pathname)?[]:['user','last','count','joined'],pathname);
  }
 });
+
+test('身份变化后的旧业务响应拒绝交付，不能清除新登录令牌',async()=>{const f=httpFixture();const request=await f.hooks.request({url:'/bot/detail/3',method:'get',headers:{}});f.localStorage.setItem('accessToken','new-platform-fixture');await assert.rejects(Promise.resolve().then(()=>f.hooks.response({config:request,data:{code:0,data:{avatar:'old-data'}}})));assert.equal(f.localStorage.getItem('accessToken'),'new-platform-fixture');assert.equal(f.redirects.length,0);});

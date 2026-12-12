@@ -1,3 +1,4 @@
+import { uploadOwnedImage } from '@/utils/owned-image-upload';
 import React, { useState, useEffect } from 'react';
 import {
   Modal,
@@ -202,7 +203,7 @@ const FeedbackDialog: React.FC<FeedbackModalProps> = props => {
 
   const uploadProps: UploadProps = {
     name: 'file',
-    action: getFixedUrl('/image/upload'),
+    customRequest: uploadOwnedImage,
     headers: {
       Authorization: getAuthorization(),
     },

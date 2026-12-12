@@ -18,8 +18,6 @@ def validate_assignment(assignment):
             if node.data.nodeMeta.nodeType != kind:
                 raise WorkerError('DSL_INVALID', 'V4原模型节点类型与固定标识不一致')
             instance = NodeFactory.create(node, span).node_instance
-            if instance.enableChatHistory or instance.enableChatHistoryV2.is_enabled:
-                raise WorkerError('RESOURCE_UNAVAILABLE', 'V4模型历史尚未获得中心固定来源绑定')
             needs_model = kind != 'question-answer' or (instance.answerType == 'direct' and instance.directAnswer.handleResponse)
             if not needs_model:
                 continue
@@ -40,7 +38,7 @@ def validate_assignment(assignment):
                             and fixed.get('capabilities') == ['chat', 'function_call'])
                     or mode not in fixed.get('capabilities', [])
                     or mode == 'function_call' and instance.source != 'xinghuo'
-                    or instance.domain in {'image', 'imagev3'}
+                    or instance.domain in {'image', 'imagev3'} and (kind != 'spark-llm' or instance.source != 'xinghuo')
                     or assignment.effect_policy.get('mode') != 'approved_write'
                     or 'model.invoke' not in assignment.effect_policy.get('allowedOperations', [])):
                 raise WorkerError('RESOURCE_UNAVAILABLE', 'V4模型节点缺少已准入固定资源和原调用能力')

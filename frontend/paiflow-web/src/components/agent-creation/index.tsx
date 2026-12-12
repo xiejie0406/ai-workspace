@@ -13,7 +13,6 @@ import {
   BotMarketItem,
   QuickCreateBotResponse,
 } from '@/types/agent-create';
-import { AxiosResponse } from 'axios';
 import { getRandom3 } from '@/utils/agent-create-utils';
 
 import styles from './index.module.scss';
@@ -31,7 +30,7 @@ const HeaderFeedbackModal: React.FC<HeaderFeedbackModalProps> = ({
   const handleSubmit = (values: { preset_detail: string }): void => {
     setLoading(true);
     quickCreateBot(values.preset_detail).then(
-      async (res: AxiosResponse<QuickCreateBotResponse>) => {
+      async (res: QuickCreateBotResponse) => {
         await sessionStorage.setItem(
           'botTemplateInfoValue',
           JSON.stringify(res)

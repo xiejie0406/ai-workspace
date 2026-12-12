@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.WorkflowPublicationMapper">
+ <insert id="invalidate">INSERT INTO paiflow_publication_invalidation(owner_user_id,workflow_id,space_id,preparation_id,workflow_revision,create_time) VALUES(#{owner},#{workflow},#{space},#{preparation},#{revision},UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE preparation_id=#{preparation}</insert>
+ <select id="invalidated" resultType="long">SELECT COUNT(*) FROM paiflow_publication_invalidation WHERE owner_user_id=#{owner} AND preparation_id=#{preparation}</select>
+ <resultMap id="published" type="map"><result property="versionId" column="version_id"/><result property="publishChannel" column="publish_channel"/><result property="name" column="name"/><result property="versionNum" column="version_num"/><result property="createTime" column="create_time"/></resultMap>
+ <select id="published" resultMap="published">
+   SELECT DISTINCT v.id AS version_id,3 AS publish_channel,v.name,v.version_num,v.create_time
+   FROM paiflow_api_publication c JOIN paiflow_publication_preparation p ON p.id=c.preparation_id JOIN paiflow_application a ON a.id=c.application_id JOIN paiflow_workflow_version v ON v.id=c.workflow_version_id
+   WHERE p.workflow_id=#{workflow} AND p.space_id=#{space} AND c.state='ACTIVE' AND p.state='PENDING' AND p.channel='API' AND a.state='READY' AND a.deleted=0 AND a.space_id=#{space}
+   AND v.workflow_id=#{workflow} AND v.space_id=#{space} AND v.debug_mode IS NULL AND a.workflow_id=#{workflow} AND a.workflow_version_id=v.id AND a.revision=c.application_revision
+   UNION
+   SELECT DISTINCT v.id AS version_id,2 AS publish_channel,v.name,v.version_num,v.create_time
+   FROM paiflow_catalog c JOIN paiflow_publication_preparation p ON p.id=c.preparation_id JOIN paiflow_application a ON a.id=p.application_id JOIN paiflow_workflow_version v ON v.id=c.workflow_version_id
+   WHERE p.workflow_id=#{workflow} AND p.space_id=#{space} AND c.space_id=#{space} AND c.state='ACTIVE' AND p.state='PENDING' AND p.channel='MARKET' AND a.state='READY' AND a.deleted=0 AND a.space_id=#{space}
+   AND v.workflow_id=#{workflow} AND v.space_id=#{space} AND v.debug_mode IS NULL AND a.workflow_id=#{workflow} AND a.workflow_version_id=v.id AND a.revision=p.application_revision
+   ORDER BY create_time DESC,version_id DESC LIMIT 1001
+ </select>
+</mapper>

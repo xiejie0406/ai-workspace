@@ -1,4 +1,4 @@
-import { ReactElement, useEffect, useState } from 'react';
+import { ReactElement, useEffect, useState, useRef } from 'react';
 import { message, Spin } from 'antd';
 import useBotInfoStore from '@/store/bot-info-store';
 import ChatHeader from './components/chat-header';
@@ -44,18 +44,25 @@ const ChatPage = (): ReactElement => {
   const [botNameColor, setBotNameColor] = useState<string>('#000000'); //设置字体颜色
   const { onSendMsg } = useChat();
   const { t } = useTranslation();
+  const initialization = useRef(0);
 
   useEffect(() => {
-    initializeChatPage();
-  }, []);
+    const generation = ++initialization.current;
+    initializeChatPage(generation);
+    return () => {
+      ++initialization.current;
+      useChatStore.getState().controllerRef.abort('离开当前会话');
+    };
+  }, [botId, version, sharekey]);
 
   // 初始化聊天页面
-  const initializeChatPage = async (): Promise<void> => {
+  const initializeChatPage = async (generation: number): Promise<void> => {
     try {
       setIsDataLoading(true);
       initChatStore();
       // 1. 判断是否有对话
       const chatList = await postChatList();
+      if (generation !== initialization.current) return;
       const hasChat = chatList.find(item => item.botId === botId);
 
       // 2. 判断是否有分享key
@@ -64,16 +71,20 @@ const ChatPage = (): ReactElement => {
           ? await createChatByShareKey({ shareAgentKey: sharekey })
           : await postCreateChat(botId);
       }
+      if (generation !== initialization.current) return;
 
       // 3. 获取智能体信息
       const botInfo = await getBotInfoApi(
         botId,
         version !== 'debugger' ? version || '' : ''
       );
+      if (generation !== initialization.current) return;
+      if (!botInfo) throw new Error('智能体会话不存在或不可访问');
       if (botInfo?.pc_background) {
         getBotNameColor(botInfo?.pc_background);
       }
       const workflowBotInfo = await getWorkflowBotInfoApi(botId);
+      if (generation !== initialization.current) return;
       setBotInfo({
         ...botInfo,
         openedTool: workflowBotInfo.openedTool,
@@ -81,20 +92,48 @@ const ChatPage = (): ReactElement => {
       });
       setCurrentChatId(botInfo.chatId);
       // 4. 获取对话历史
-      await getChatHistoryData(botInfo.chatId);
-      setIsDataLoading(false);
+      await getChatHistoryData(botInfo.chatId, generation);
     } catch (error) {
-      console.error('初始化聊天页面失败:', error);
+      if (generation === initialization.current) {
+        console.error('初始化聊天页面失败:', error);
+        message.error((error as Error).message || '会话读取失败');
+      }
     } finally {
-      setIsDataLoading(false);
+      if (generation === initialization.current) setIsDataLoading(false);
     }
   };
   // 获取对话历史
-  const getChatHistoryData = async (chatId: number): Promise<void> => {
+  const getChatHistoryData = async (
+    chatId: number,
+    generation = initialization.current
+  ): Promise<void> => {
     const res = await getChatHistory(chatId);
+    if (
+      generation !== initialization.current ||
+      useChatStore.getState().currentChatId !== chatId
+    )
+      return;
     setChatFileListNoReq(res?.[0]?.chatFileListNoReq || []);
     const formattedMessages = formatHistoryToMessages(res);
     setMessageList(formattedMessages);
+    const branch = res.find(item => item.chatId === chatId);
+    const waiting = branch?.historyList?.find(
+      item => item.reqType === 'BOT' && item.checkpoint
+    );
+    const displayed = formattedMessages[formattedMessages.length - 1];
+    const active =
+      !!waiting && displayed?.checkpoint && displayed.reqId === waiting.reqId;
+    const operations = active
+      ? displayed?.workflowEventData?.workflowOperation || []
+      : [];
+    const options = active ? displayed?.workflowEventData?.option || [] : [];
+    const actions = useChatStore.getState();
+    actions.setWorkflowOperation(operations);
+    actions.setIsWorkflowOption(operations.length > 0 && options.length > 0);
+    actions.setWorkflowOption({
+      option: options,
+      content: active ? displayed?.workflowEventData?.content || '' : '',
+    });
   };
 
   //发送消息

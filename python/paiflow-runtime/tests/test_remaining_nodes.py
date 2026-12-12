@@ -189,6 +189,14 @@ class RemainingOriginalNodeTest(unittest.IsolatedAsyncioTestCase):
         failed = [event for event in center.events if event["eventType"] == "node.failed"]
         self.assertEqual(failed[-1]["payload"]["legacyFrame"]["code"], CodeEnum.KNOWLEDGE_PARAM_ERROR.code)
 
+    async def test_agent_actual_factory_nullable_tool_calls_are_original_no_tools(self):
+        center = CapabilityCenter(capability_raw("agent"))
+        center.frames[0]["choices"][0]["delta"].update(tool_calls=None, refusal=None, function_call=None)
+        await self.execute(center.raw, center)
+        self.assertEqual(center.results[-1]["state"], "COMPLETED")
+        self.assertEqual(center.results[-1]["output"]["outputs"]["answer"], "原Agent答")
+        self.assertEqual(center.cancel_calls, [])
+
     async def test_agent_original_templates_reasoning_tools_and_usage(self):
         center = await self.execute(capability_raw("agent"))
         self.assertEqual(center.results[-1]["output"]["outputs"], {"answer": "原Agent答", "REASONING_CONTENT": "原Agent思"})
@@ -312,6 +320,15 @@ class RemainingOriginalNodeTest(unittest.IsolatedAsyncioTestCase):
             ("knowledge-pro-base", {"url": "https://must-not-call.invalid"}), ("database", {"apiKey": "rejected-test-value"}),
             ("agent", {"enableChatHistoryV2": {"isEnabled": True}})]
         for kind, params in variants:
+            if "enableChatHistoryV2" in params:
+                raw = capability_raw(kind, **params)
+                center = CapabilityCenter(raw)
+                with self.assertRaises(WorkerError):
+                    await create_task_runner(center).run(raw)
+                self.assertEqual(center.begin_calls, [])
+                self.assertEqual(center.results, [])
+                self.assertEqual(center.operations, [])
+                continue
             center = await self.execute(capability_raw(kind, **params), state="FAILED")
             self.assertEqual(center.operations, [])
         for kind in ("knowledge-pro-base", "agent", "rpa"):

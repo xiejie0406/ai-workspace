@@ -48,7 +48,7 @@ def canonical(value):
 
 def legacy_nodes(context):
     return {node['id'] for node in context.assignment.dsl['nodes']
-            if node['id'].startswith('spark-llm::')
+            if node['id'].split('::', 1)[0] in {'spark-llm', 'decision-making'}
             and bool(node['data'].get('nodeParam', {}).get('enableChatHistory', False))}
 
 
@@ -57,10 +57,16 @@ def read_nodes(context):
     # "false"/"0"读取关闭但仍会追加，不能统一改成boolean语义。
     try:
         return {node['id'] for node in context.assignment.dsl['nodes']
-                if node['id'].startswith('spark-llm::')
+                if node['id'].split('::', 1)[0] in {'spark-llm', 'decision-making'}
                 and _READ_BOOL.validate_python(node['data'].get('nodeParam', {}).get('enableChatHistory', False))}
     except ValidationError:
         raise WorkerError('DSL_INVALID', '旧历史配置未通过原Pydantic bool字段校验') from None
+
+
+def v2_nodes(context):
+    return {node['id'] for node in context.assignment.dsl['nodes']
+            if node['id'].split('::', 1)[0] in {'spark-llm', 'decision-making', 'agent', 'knowledge-base', 'flow'}
+            and _READ_BOOL.validate_python(node['data'].get('nodeParam', {}).get('enableChatHistoryV2', {}).get('isEnabled', False))}
 
 
 def validate_ack(context, response):
@@ -99,8 +105,14 @@ def validate_ack(context, response):
         raise _invalid('旧历史主体与执行上下文不一致')
     if not isinstance(snapshot['inputHash'], str) or not re.fullmatch(r'[0-9a-f]{64}', snapshot['inputHash']):
         raise _invalid('旧历史固定输入hash无效')
-    if response['historyV2'] != [] or snapshot['historyV2'] != []:
-        raise WorkerError('ENGINE_UNSUPPORTED', 'Python V2历史权威来源尚未接通')
+    if (response['historyV2'] != snapshot['historyV2'] or not isinstance(snapshot['historyV2'], list)
+            or len(snapshot['historyV2']) > 2000 or snapshot['historyV2'] and not v2_nodes(context)):
+        raise _invalid('V2历史数组偏离固定快照或未启用')
+    for item in snapshot['historyV2']:
+        if (not isinstance(item, dict) or set(item) != {'role', 'content', 'content_type'}
+                or item['role'] not in {'user', 'assistant'} or not isinstance(item['content'], str)
+                or item['content_type'] not in {'text', 'image', 'audio'}):
+            raise _invalid('V2历史不满足原HistoryItem结构')
     if (response['history'] != snapshot['history'] or not isinstance(snapshot['history'], list)
             or len(snapshot['history']) > 1000):
         raise _invalid('旧历史顶层数组偏离冻结快照')
@@ -126,8 +138,8 @@ async def read_snapshot(context):
     context.assert_active()
     if context.execution_context is None:
         raise WorkerError('RESOURCE_UNAVAILABLE', '旧历史缺少中心正式执行上下文')
-    if CURRENT_ITERATION_ID.get() is not None:
-        raise WorkerError('ENGINE_UNSUPPORTED', '嵌套Python历史尚未接通')
+    from .scoped_iteration import require_current_scope
+    require_current_scope(context)
     async with context.python_history_lock:
         context.assert_active()
         if context.python_history_cache is None:
@@ -145,7 +157,9 @@ async def read_snapshot(context):
 
 def require_snapshot(context, node_id):
     context.assert_active()
-    if CURRENT_ITERATION_ID.get() is not None or node_id not in legacy_nodes(context):
+    from .scoped_iteration import require_current_scope
+    require_current_scope(context, node_id)
+    if node_id not in legacy_nodes(context) | v2_nodes(context):
         raise WorkerError('ENGINE_UNSUPPORTED', '节点未启用顶层普通LLM旧历史')
     if context.python_history_cache is None:
         raise _invalid('旧历史操作缺少中心冻结读取')
@@ -153,6 +167,26 @@ def require_snapshot(context, node_id):
 
 
 def check_model_messages(context, node_id, messages):
+    if node_id in v2_nodes(context):
+        snapshot = require_snapshot(context, node_id)
+        node = next(item for item in context.assignment.dsl['nodes'] if item['id'] == node_id)
+        params = node['data']['nodeParam']
+        if node_id.startswith('decision-making::') and params.get('reasonMode', 0) != 1 and _READ_BOOL.validate_python(params.get('useFunctionCall', True)):
+            return  # 原Decision FC没有读取V2历史；中心仍核对准确当前提示。
+        if not isinstance(messages, list) or not messages or not isinstance(messages[-1], dict):
+            raise _invalid('V2模型消息缺少当前用户输入')
+        current = [messages[-1]]
+        if messages[0].get('role') == 'system':current.insert(0, messages[0])
+        from .model_history_compiler import compile_history
+        try:
+            expected = compile_history({'protocol': 'paiflow.history-semantics.v1', 'kind': 'spark-llm',
+                'history': snapshot['historyV2'], 'messages': current, 'maxTokens': TypeAdapter(int).validate_python(params.get('maxTokens', 2048)),
+                'rounds': TypeAdapter(int).validate_python(params['enableChatHistoryV2'].get('rounds', 1)), 'source': params.get('source', 'xinghuo'),
+                'domain': params.get('domain', '')})['messages']
+        except (ValueError, TypeError, KeyError):
+            raise _invalid('V2原历史编译失败') from None
+        if messages != expected:raise _invalid('V2模型消息偏离中心冻结历史与原裁剪算法')
+        return
     if node_id not in legacy_nodes(context):
         return
     require_snapshot(context, node_id)
@@ -164,9 +198,16 @@ def check_model_messages(context, node_id, messages):
 
 
 def check_completed_inputs(context, node_id, inputs):
+    if node_id in v2_nodes(context):
+        require_snapshot(context, node_id)
+        return
     if node_id not in legacy_nodes(context):
         return
     fixed = require_snapshot(context, node_id)
+    node = next(item for item in context.assignment.dsl['nodes'] if item['id'] == node_id)
+    params = node['data']['nodeParam']
+    if node_id.startswith('decision-making::') and params.get('reasonMode', 0) != 1 and _READ_BOOL.validate_python(params.get('useFunctionCall', True)):
+        return  # 原FC分支只附首输入，不回显旧history。
     old = next((item['chat_history'] for item in fixed['history'] if item['nodeID'] == node_id), [])
     from workflow.infra.providers.llm.iflytek_spark.schemas import SparkAiMessage
     display = [SparkAiMessage(**message).model_dump() for message in old]

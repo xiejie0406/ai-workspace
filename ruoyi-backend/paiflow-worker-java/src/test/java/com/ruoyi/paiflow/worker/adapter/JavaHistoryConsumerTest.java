@@ -33,6 +33,18 @@ class JavaHistoryConsumerTest {
     private static final Clock CLOCK=Clock.fixed(Instant.parse("2026-10-05T00:00:00Z"),ZoneOffset.UTC);
     private static final String NODE="spark-llm::2",CHAT="centre-chat";
 
+    @Test void retryOpensItsOwnBoundHalfRoundInsteadOfReusingFirstAttemptCache()throws Exception {
+        var f=fixture();var req=request();req.setHistory(old(1));f.historyResponse=response(f.assignment,req.getHistory(),originalMessages(req));
+        try(var scope=new ExecutionScope(f.client,f.assignment,CLOCK)) {
+            scope.bind();
+            try(var first=JavaNodeAttemptScope.open(NODE,0)){assertEquals(1,LlmChatHistory.getHistory(CHAT,NODE,10).size());assertFalse(f.historyRequest.has("nodeAttempt"));}
+            var history=old(1);history.add(new ChatItem(CHAT,NODE,new ArrayList<>(List.of(new LlmChatHistory.ChatMessage(com.iflytek.astron.workflow.engine.constants.MsgTypeEnum.USER,"实际失败输入半轮",2))),new ArrayList<>(),new ArrayList<>()));
+            req.setHistory(history);f.historyResponse=response(f.assignment,history,originalMessages(req));f.historyResponse.put("nodeAttempt",1);var snapshot=(ObjectNode)f.historyResponse.get("snapshot");snapshot.put("nodeAttempt",1);f.historyResponse.put("historyHash",hash(mapper.convertValue(snapshot,Map.class)));
+            try(var second=JavaNodeAttemptScope.open(NODE,1)){var selected=LlmChatHistory.getHistory(CHAT,NODE,10);assertEquals(2,selected.size());assertTrue(selected.get(1).llmResponses().isEmpty());assertEquals(1,f.historyRequest.path("nodeAttempt").asInt());scope.verifyJavaHistory(req,CenterModelConsumer.messages(req));assertEquals(2,f.historyOpens.get());}
+            try(var first=JavaNodeAttemptScope.open(NODE,0)){assertEquals(1,LlmChatHistory.getHistory(CHAT,NODE,10).size());assertEquals(2,f.historyOpens.get());}
+        }
+    }
+
     @Test void actualHttpOpenKeepsThreeFieldsAndAcceptsBoundCanonicalUnicodeSnapshotOnce() throws Exception {
         var f=fixture();var req=request();req.setHistory(old(2));ObjectNode response=response(f.assignment,req.getHistory(),originalMessages(req));
         AtomicInteger opens=new AtomicInteger();AtomicReference<JsonNode> body=new AtomicReference<>();AtomicReference<String> auth=new AtomicReference<>();

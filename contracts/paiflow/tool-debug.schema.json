@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paiflow.local/contracts/tool-debug.schema.json",
+  "title": "原工具调试请求：已保存的固定配置和用户本次输入",
+  "type": "object",
+  "required": ["id", "revision", "webSchema"],
+  "properties": {
+    "id": {"oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}]},
+    "revision": {"type": "integer", "minimum": 0},
+    "version": {"type": ["string", "null"], "maxLength": 128},
+    "operationId": {"type": "string", "minLength": 1, "maxLength": 128},
+    "webSchema": {"oneOf": [{"type": "string"}, {"type": "object", "required": ["toolRequestInput"], "properties": {"toolRequestInput": {"type": "array"}}}]},
+    "endPoint": {"type": "string", "description": "仅用于与已保存出口比较，不能指定新出口"},
+    "method": {"type": "string", "description": "必须等于固定操作方法"},
+    "authInfo": {"type": "string", "enum": ["", "{}"]},
+    "name": {"type": "string"},
+    "description": {"type": "string"}
+  },
+  "additionalProperties": true,
+  "x-request-header": {"X-PaiFlow-Request-Key": "^[A-Za-z0-9_-]{8,128}$"},
+  "x-runtime-rules": [
+    "同用户、工具、请求键唯一；相同正文重放不重复外呼，不同正文409。",
+    "仅当前有效的只读effectClass和准确toolId/configurationHash/operation运维用途可执行。",
+    "临时已保存稿冻结为tool-debug快照，不能作为工作流正式ToolVersion。",
+    "RUNNING或EFFECT_UNKNOWN不自动重发；结果包含本次私有认证值时不向客户端披露。"
+  ]
+}

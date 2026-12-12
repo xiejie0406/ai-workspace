@@ -1,4 +1,6 @@
+import { generateOwnedImage } from './image-generation';
 import http from '@/utils/http';
+import { assistRequest } from '@/utils/prompt-assist';
 import { feedbackType } from '@/types/types-services';
 import { AvatarType } from '@/types/resource';
 
@@ -11,8 +13,11 @@ export async function getCommonConfig(params: {
   });
 }
 
-export async function avatarImageGenerate(content: string): Promise<unknown> {
-  return await http.get(`/image/gen?content=${content}`);
+export async function avatarImageGenerate(
+  content: string,
+  signal?: AbortSignal
+): Promise<unknown> {
+  return generateOwnedImage(content, signal);
 }
 
 export async function getConfigs(
@@ -62,7 +67,21 @@ export async function getPublicResult(params: {
 export async function nextQuestionAdvice(data: {
   question: string;
 }): Promise<unknown> {
-  return await http.post('/prompt/next-question-advice', data);
+  const receipt = assistRequest('next-question-advice', JSON.stringify(data));
+  for (let attempt = 0; attempt < 120; attempt++) {
+    if (!receipt.valid()) throw new Error('辅助请求空间或登录已变化');
+    const result = (await http.post('/prompt/next-question-advice', data, {
+      headers: receipt.headers,
+    })) as unknown as { status: string; advice?: unknown[] };
+    if (!receipt.valid()) throw new Error('辅助请求空间或登录已变化');
+    if (result.status === 'completed') {
+      receipt.complete();
+      return result.advice;
+    }
+    if (result.status !== 'running') throw new Error('辅助建议运行状态无效');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error('辅助建议仍在运行，请重试回读相同请求');
 }
 
 export async function feedback(params: feedbackType): Promise<unknown> {

@@ -26,6 +26,10 @@ public class SpaceService {
     private final IdentityMappingService identities;
     private final ISysUserService users;
     private DefaultPersonalSpaceService defaults;
+    @org.springframework.beans.factory.annotation.Value("${paiflow.space.team-space-limit:10000}")
+    private int teamSpaceLimit=10000;
+    @org.springframework.beans.factory.annotation.Value("${paiflow.space.enterprise-space-limit:10000}")
+    private int enterpriseSpaceLimit=10000;
     @org.springframework.beans.factory.annotation.Autowired
     public void useDefaultSpaces(DefaultPersonalSpaceService defaults) { this.defaults=defaults; }
     public SpaceService(SpaceMapper spaces, ResourceAccessService access, IdentityMappingService identities, ISysUserService users) {
@@ -59,6 +63,54 @@ public class SpaceService {
         long actor = access.requirePermission("paiflow:space:query");
         if (filter != null && filter.length() > 200) throw new ServiceException("查询名称过长", 400);
         return spaces.list(actor, "personal", filter, owned).stream().map(space -> summary(space, actor, null)).toList();
+    }
+    /** 团队发现列表只返回成员可发现的空间元数据；未加入不因此获得工作流访问权。 */
+    public List<Summary> listCorporate(long teamId,String filter,boolean joinedOnly) {
+        requireTeam(teamId,"paiflow:space:query",3,false);
+        if(filter!=null && filter.length()>200)throw new ServiceException("查询名称过长",400);
+        long actor=identities.current().getUserId();
+        return spaces.teamSpaces(teamId).stream().filter(s->filter==null || filter.isBlank() || s.getName().contains(filter))
+            .filter(s->!joinedOnly || activeMember(s.getId(),actor)).map(s->{
+                var member=spaces.member(s.getId(),actor);boolean joined=member!=null && "active".equals(member.getStatus());
+                var owner=users.selectUserById(s.getOwnerUserId());
+                return new Summary(s.getId(),s.getName(),s.getDescription(),s.getAvatarUrl(),IdentityMappingService.legacyUid(s.getOwnerUserId()),
+                    teamId,displayTime(s.getCreateTime()),displayTime(s.getUpdateTime()),owner==null?null:owner.getNickName(),spaces.members(s.getId()).size(),
+                    joined?member.getRole():0,joined?1:spaces.pendingApplication(s.getId(),actor)>0?3:2,null,s.getRevision());
+            }).toList();
+    }
+    private boolean activeMember(long spaceId,long actor) { var member=spaces.member(spaceId,actor);return member!=null && "active".equals(member.getStatus()); }
+    public record CorporateCount(long total,long joined) {}
+    public CorporateCount corporateCount(long teamId) {
+        var values=listCorporate(teamId,null,false);return new CorporateCount(values.size(),values.stream().filter(v->v.applyStatus()==1).count());
+    }
+    @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public long createCorporate(long teamId,String value,String description,String avatarUrl) {
+        var team=requireTeam(teamId,"paiflow:space:create",2,true);long actor=identities.current().getUserId();var login=identities.current();
+        if(team.getServiceType()==null || (team.getServiceType()!=1 && team.getServiceType()!=2) || team.getExpireTime()==null ||
+            !team.getExpireTime().isAfter(LocalDateTime.now(java.time.Clock.systemUTC())))throw new ServiceException("团队套餐无效或已到期",403);
+        String nextName=name(value);checkOptional(description,avatarUrl);
+        // 沿用原项目团队/企业分别配置的空间上限；锁定团队后检查，避免并发突破上限。
+        var current=spaces.teamSpaces(teamId);
+        int limit=team.getServiceType()==2?enterpriseSpaceLimit:teamSpaceLimit;
+        if(limit<1)throw new ServiceException("团队空间上限配置无效",503);
+        if(current.size()>=limit)throw new ServiceException("团队空间数量已达上限",409);
+        if(current.stream().anyMatch(s->nextName.equals(s.getName())))throw new ServiceException("空间名称已存在",409);
+        var record=new SpaceRecord();record.setTeamId(teamId);record.setKind("team");record.setOwnerUserId(actor);record.setDeptId(login.getDeptId());
+        record.setName(nextName);record.setDescription(description);record.setAvatarUrl(avatarUrl);record.setRevision(0L);record.setDeleted(0);record.setCreateBy(login.getUsername());record.setUpdateBy(login.getUsername());
+        try { if(spaces.insert(record)!=1 || record.getId()==null || spaces.insertOwner(record.getId(),actor,login.getUsername())!=1)throw new ServiceException("团队空间保存失败",500); }
+        catch(DuplicateKeyException ex){throw new ServiceException("空间名称已存在",409);}
+        return record.getId();
+    }
+    @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void updateCorporate(long teamId,long id,String value,String description,String avatarUrl,Long revision) {
+        requireTeam(teamId,"paiflow:space:edit",3,true);var current=access.requireSpace(id,"paiflow:space:edit",2,true);
+        if(!"team".equals(current.getKind()) || !Objects.equals(teamId,current.getTeamId()))throw new ServiceException("空间不属于当前团队",404);
+        if(revision==null || !Objects.equals(revision,current.getRevision()))throw new ServiceException("空间版本已变化，请刷新",409);
+        String nextName=name(value);checkOptional(description,avatarUrl);
+        if(spaces.teamSpaces(teamId).stream().anyMatch(s->!Objects.equals(s.getId(),id) && nextName.equals(s.getName())))throw new ServiceException("空间名称已存在",409);
+        current.setName(nextName);current.setDescription(description);current.setAvatarUrl(avatarUrl);current.setUpdateBy(identities.current().getUsername());
+        try { if(spaces.update(current)!=1)throw new ServiceException("空间版本已变化，请刷新",409); }
+        catch(DuplicateKeyException ex){throw new ServiceException("空间名称已存在",409);}
     }
     public Summary detail(long id) {
         var space = ResourceAccessService.requireCollaborative(access.requireSpace(id, "paiflow:space:query", 3, false));
@@ -110,6 +162,22 @@ public class SpaceService {
     public interface CapacityPolicy {
         TeamEntitlement teamCreation(long platformUserId);
         int maximumMembers(long ownerUserId, Long teamId);
+        /** 原商业服务不随开源源码提供；只有真实商业适配器才能返回已核验数据。 */
+        default CommercialSnapshot commercial(long platformUserId,long spaceId,Long teamId){throw new ServiceException("商业订单及权益来源尚未配置",503);}
+    }
+    public record CommercialSnapshot(long platformUserId,long spaceId,Long teamId,String source,
+        java.time.Instant verifiedAt,java.time.Instant validUntil,List<com.alibaba.fastjson2.JSONObject> orders,
+        List<com.alibaba.fastjson2.JSONObject> entitlements,Boolean specialUser) {}
+    /** 与创建团队/成员容量共用同一商业事实端口，绝不把团队角色或偏好当已付费权益。 */
+    public CommercialSnapshot commercial(String header,Boolean teamOnly){
+        if(defaults==null||capacityPolicy==null)throw new ServiceException("真实商业订单及权益来源尚未配置",503);
+        var selected=defaults.select(header,null,"paiflow:space:query");Long space=defaults.existing(selected,"paiflow:space:query");if(space==null)throw new ServiceException("当前空间尚不存在",404);
+        var row=access.requireSpace(space,"paiflow:space:query",3,false);Long team=row.getTeamId();
+        if(teamOnly!=null&&teamOnly!=(team!=null))throw new ServiceException("商业查询类型与当前个人/团队空间不一致",400);
+        if(team!=null)requireTeam(team,"paiflow:space:query",3,false);
+        var result=capacityPolicy.commercial(selected.ownerUserId(),space,team);var now=java.time.Instant.now();
+        if(result==null||result.platformUserId()!=selected.ownerUserId()||result.spaceId()!=space||!Objects.equals(team,result.teamId())||result.source()==null||result.source().isBlank()||result.source().length()>128||result.verifiedAt()==null||result.validUntil()==null||result.verifiedAt().isAfter(now.plusSeconds(5))||!result.validUntil().isAfter(now)||result.validUntil().isBefore(result.verifiedAt()))throw new ServiceException("商业回执没有当前主体/空间的有效核验来源",503);
+        access.requireSpace(space,"paiflow:space:query",3,false);return result;
     }
     public record TeamEntitlement(Integer serviceType, LocalDateTime expireTime, int maximumMembers) {}
     private CapacityPolicy capacityPolicy;

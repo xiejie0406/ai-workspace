@@ -1,0 +1,9 @@
+package com.ruoyi.paiflow.service;
+import com.alibaba.fastjson2.*;
+import com.ruoyi.paiflow.domain.RunRecord;
+import com.ruoyi.paiflow.mapper.KnowledgeMapper;
+import java.util.*;
+import static com.ruoyi.paiflow.service.ModelOperationJson.error;
+final class KnowledgeCompletedSources {
+ static JSONObject completed(RunRecord run,JSONObject node,KnowledgeMapper mapper){var rows=mapper.nodeOperations(run.getId(),run.getLeaseId(),run.getAttempt(),node.getString("id"));if(rows.size()!=1)throw error("知识来源没有唯一中心调用",403);var row=rows.get(0);if(!"COMPLETED".equals(row.get("state"))||row.get("failureKind")!=null||!(row.get("responseJson") instanceof String raw))throw error("知识来源没有真实成功回执",403);var binding=JSON.parseObject((String)row.get("bindingJson"));var task=ModelMessageSources.sourceObject(run.getAssignmentJson());String resource=node.getJSONObject("data").getJSONObject("nodeParam").getString("knowledgeResourceId");var descriptor=task.getJSONObject("resourceSnapshots").getJSONObject(resource);if(!Objects.equals(binding.get("runId"),run.getId())||!Objects.equals(binding.get("leaseId"),run.getLeaseId())||!Objects.equals(binding.getInteger("attempt"),run.getAttempt())||!Objects.equals(binding.get("workflowVersionId"),run.getWorkflowVersionId().toString())||!Objects.equals(binding.get("dslHash"),task.get("dslHash"))||!Objects.equals(binding.get("nodeId"),node.get("id"))||!Objects.equals(binding.get("resourceId"),resource)||!ToolSchema.same(binding.get("descriptor"),descriptor))throw error("知识来源账本固定范围不一致",403);var packet=JSON.parseObject(raw);KnowledgeWorkerOperationService.validateReply(packet,descriptor);var fields=node.getJSONObject("data").getJSONArray("outputs");if(fields.size()!=1)throw error("知识原输出声明无效",409);return JSONObject.of(fields.getJSONObject(0).getString("name"),packet.getJSONObject("data").get("results"));}
+}

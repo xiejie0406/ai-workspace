@@ -21,6 +21,7 @@ import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { debounce } from 'lodash';
 import { Modal } from 'antd';
 import { getFixedUrl } from '@/components/workflow/utils';
+import useSpaceStore from '@/store/space-store';
 
 // 文档数据管理 Hook
 const useDocumentData = ({
@@ -170,6 +171,8 @@ const useDocumentSearch = ({
       // 获取访问令牌
       const accessToken = localStorage.getItem('accessToken');
       const headers: Record<string, string> = {};
+      const spaceId = useSpaceStore.getState().spaceId;
+      if (spaceId) headers['space-id'] = String(spaceId);
       if (accessToken) {
         headers['Authorization'] = `Bearer ${accessToken}`;
       }

@@ -14,7 +14,7 @@ export const DeleteModal: FC<{
 
   function handleDelete(): void {
     setLoading(true);
-    deleteTool(currentTool.id)
+    deleteTool(currentTool)
       .then(data => {
         setDeleteModal(false);
         getTools();

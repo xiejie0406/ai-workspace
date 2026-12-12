@@ -13,6 +13,7 @@ dependencies = []
 
 [project.scripts]
 paiflow-worker = "worker.__main__:main"
+paiflow-sandbox-gateway = "sandbox.runner_gateway:main"
 
 [project.optional-dependencies]
 pure = ["pydantic==2.9.2", "jsonschema==4.23.0", "loguru==0.7.2"]
@@ -36,3 +37,7 @@ upstream-dependency-baselines = [
 ]
 # 包入口不自动混装上游依赖。原算法分别使用各自 SDK，五套上游环境存在
 # 冲突的版本约束，尚未合并成一个可安装锁；保留每个原锁，禁止静默升级。
+
+[tool.setuptools.package-data]
+"plugin.link.utils.json_schemas" = ["schema_files/*.json"]
+"sandbox" = ["runner-image.Dockerfile", "runner-config.example.json", "README.md"]

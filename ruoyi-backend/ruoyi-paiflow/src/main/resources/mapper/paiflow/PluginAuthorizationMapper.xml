@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.PluginAuthorizationMapper">
+<resultMap id="intent" type="java.util.LinkedHashMap"><id column="id" property="id"/><result column="space_id" property="spaceId"/><result column="owner_user_id" property="ownerUserId"/><result column="tool_id" property="toolId"/><result column="tool_revision" property="toolRevision"/><result column="tool_version" property="toolVersion"/><result column="configuration_hash" property="configurationHash"/><result column="profile_hash" property="profileHash"/><result column="secret_version" property="secretVersion"/><result column="authorization_hash" property="authorizationHash"/><result column="nonce" property="nonce"/><result column="expires_at" property="expiresAt"/></resultMap>
+<select id="request" resultMap="intent">SELECT * FROM paiflow_plugin_authorization_intent WHERE space_id=#{space} AND owner_user_id=#{actor} AND request_key=#{key}</select>
+<insert id="insert">INSERT INTO paiflow_plugin_authorization_intent(id,space_id,owner_user_id,request_key,tool_id,tool_revision,tool_version,configuration_hash,profile_hash,secret_version,authorization_hash,nonce,expires_at,create_time) VALUES(#{id},#{spaceId},#{ownerUserId},#{requestKey},#{toolId},#{toolRevision},#{toolVersion},#{configurationHash},#{profileHash},#{secretVersion},#{authorizationHash},#{nonce},#{expiresAt},UTC_TIMESTAMP())</insert>
+</mapper>

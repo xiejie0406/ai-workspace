@@ -31,6 +31,7 @@ public interface RunHistoryMapper {
     List<Map<String,Object>> recent(@Param("space") long space,@Param("workflow") long workflow,
               @Param("owner") long owner,@Param("app") String app,@Param("chat") String chat,@Param("nodes") List<String> nodes);
     Map<String,Object> javaRound(@Param("run") String run,@Param("attempt") int attempt,@Param("node") String node);
+    Map<String,Object> javaAttemptRound(@Param("run") String run,@Param("attempt") int attempt,@Param("node") String node,@Param("nodeAttempt") int nodeAttempt);
     List<Map<String,Object>> javaRecent(@Param("space") long space,@Param("workflow") long workflow,
               @Param("owner") long owner,@Param("app") String app,@Param("chat") String chat,@Param("node") String node);
     int openJava(@Param("run") String run,@Param("lease") String lease,@Param("attempt") int attempt,
@@ -39,4 +40,10 @@ public interface RunHistoryMapper {
               @Param("item") String item,@Param("itemHash") String itemHash);
     int completeJava(@Param("run") String run,@Param("attempt") int attempt,@Param("node") String node,
               @Param("revision") long revision,@Param("operation") String operation,@Param("item") String item,@Param("itemHash") String itemHash);
+    int openJavaAttempt(@Param("run") String run,@Param("lease") String lease,@Param("attempt") int attempt,
+              @Param("node") String node,@Param("version") long version,@Param("dslHash") String dslHash,
+              @Param("inputHash") String inputHash,@Param("snapshot") String snapshot,@Param("snapshotHash") String snapshotHash,
+              @Param("item") String item,@Param("itemHash") String itemHash,@Param("nodeAttempt") int nodeAttempt);
+    int completeJavaAttempt(@Param("run") String run,@Param("attempt") int attempt,@Param("node") String node,
+              @Param("revision") long revision,@Param("operation") String operation,@Param("item") String item,@Param("itemHash") String itemHash,@Param("nodeAttempt") int nodeAttempt);
 }

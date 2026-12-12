@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/paiflow/legacy/publish-api")
 @ConditionalOnProperty(prefix="paiflow",name="enabled",havingValue="true")
 public class LegacyPublishApiController {
+    private com.ruoyi.paiflow.service.LegacyApiPublicationService publications;
+    @org.springframework.beans.factory.annotation.Autowired public void usePublications(com.ruoyi.paiflow.service.LegacyApiPublicationService publications){this.publications=publications;}
     private final ApplicationService applications;
     private final AgentService agents;
     public LegacyPublishApiController(ApplicationService applications,AgentService agents){this.applications=applications;this.agents=agents;}
@@ -28,17 +30,10 @@ public class LegacyPublishApiController {
     public LegacyResult<List<JSONObject>> list(@RequestHeader(value="space-id",required=false) String space){return LegacyResult.success(applications.legacyList(space));}
     @GetMapping("/get-bot-api-info")
     public LegacyResult<JSONObject> apiInfo(@RequestHeader(value="space-id",required=false) String space,@RequestParam long botId){
-        agents.legacyDetail(botId,space);throw new ServiceException("应用API发布与调用凭据尚未接通，不能返回发布成功",503);
+        if(publications==null)throw new ServiceException("正式API渠道适配未装配",503);return LegacyResult.success(publications.info(botId,space));
     }
     @PostMapping("/create-bot-api")
     public LegacyResult<JSONObject> publish(@RequestHeader(value="space-id",required=false) String space,@RequestBody JSONObject body){
-        if(body==null || !Set.of("botId","appId").containsAll(body.keySet()) || !(body.get("appId") instanceof String id))
-            throw new ServiceException("原应用API请求字段无效",400);
-        var application=applications.detail(id);long botId=AgentService.number(body.get("botId"),"botId",true);
-        agents.legacyDetail(botId,space);
-        var agent=agents.detail(botId,application.getLong("spaceId"));
-        if(!java.util.Objects.equals(application.getLong("spaceId"),agent.getLong("spaceId")))
-            throw new ServiceException("应用与智能体不在同一资源域",409);
-        throw new ServiceException("应用API发布与调用凭据尚未接通，不能登记为已发布",503);
+        if(publications==null)throw new ServiceException("正式API渠道适配未装配",503);return LegacyResult.success(publications.publish(space,body));
     }
 }

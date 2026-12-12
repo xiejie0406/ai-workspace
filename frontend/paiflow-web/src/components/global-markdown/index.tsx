@@ -1,3 +1,8 @@
+import {
+  OwnedAudio,
+  OwnedAudioSource,
+  ownedAudioUrl,
+} from '@/components/markdown-render/owned-audio';
 import React, {
   AnchorHTMLAttributes,
   ClassAttributes,
@@ -152,10 +157,13 @@ const GlobalMarkDown: FC<{
     >
       <ReactMarkdown
         skipHtml={false}
+        urlTransform={ownedAudioUrl}
         className="global-markdown"
         remarkPlugins={[remarkMath]}
         rehypePlugins={[rehypeRaw, remarkGfm, rehypeKatex]}
         components={{
+          audio: OwnedAudio,
+          source: OwnedAudioSource,
           a: MyLink,
           image: ImageRenderer,
           code(props) {

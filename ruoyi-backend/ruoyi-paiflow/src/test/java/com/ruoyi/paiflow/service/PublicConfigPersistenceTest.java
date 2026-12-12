@@ -20,7 +20,7 @@ class PublicConfigPersistenceTest {
     @BeforeEach void setup() throws Exception {fixture=new PublicConfigTestFixture();configs=fixture.service("prod");}
     @AfterEach void close() throws Exception {if(fixture!=null)fixture.close();}
     @Test void allReviewedSourceRowsKeepOriginalNineFieldsAndInactiveRowsNeverAppear() throws Exception {
-        assertEquals(147,fixture.count());int total=0;Set<String> categories=new HashSet<>();
+        assertEquals(187,fixture.count());int total=0;Set<String> categories=new HashSet<>();
         for(var raw:fixture.catalog.getJSONArray("records"))categories.add(((JSONObject)raw).getString("category"));
         for(String category:categories) {
             var actual=configs.list(category);total+=actual.size();
@@ -32,7 +32,7 @@ class PublicConfigPersistenceTest {
                 assertEquals(Set.of("id","category","code","name","value","isValid","remarks","createTime","updateTime"),JSON.parseObject(tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build().writeValueAsString(view)).keySet());
             }
         }
-        assertEquals(141,total);
+        assertEquals(180,total);
     }
     @Test void actualDatabaseUpdatesNewRowsAndInactiveSwitchAreVisibleWithoutRebuildingCatalog() throws Exception {
         var old=configs.list("COLOR").get(0);fixture.update("UPDATE paiflow_public_config SET value=?, update_time=? WHERE id=?","#fixture-current","2026-10-03 09:00:00",old.id());

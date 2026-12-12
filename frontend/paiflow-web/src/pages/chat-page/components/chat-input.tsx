@@ -127,6 +127,11 @@ const ChatInput = (props: {
       return;
     }
 
+    if (fileList.some(file => file.status !== 'completed' || !file.fileId)) {
+      message.warning('请等待附件实际上传并绑定后发送');
+      return;
+    }
+
     handleSendMessage({
       item: inputValue,
       fileUrl: fileList[0]?.fileUrl,

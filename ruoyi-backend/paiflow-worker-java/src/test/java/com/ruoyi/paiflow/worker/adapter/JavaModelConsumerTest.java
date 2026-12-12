@@ -31,6 +31,12 @@ import static org.mockito.Mockito.*;
 
 /** 原Java SDK真实隔离SSE与正式HttpCenterClient Exchange；不代表已获中心生产准入。 */
 class JavaModelConsumerTest {
+    @Test void stoppedModelControlDenialsRemainControlErrorsInsteadOfNodeFailures()throws Exception {
+        for(String control:List.of("authorization","budget","lease","cancelled")){
+            var f=new Fixture();var client=new HttpCenterClient(URI.create("https://centre.invalid"),"isolated-model-worker",mapper,request->{var original=f.exchange(request);if(!request.uri().getRawPath().endsWith("/frames"))return original;var envelope=(ObjectNode)mapper.readTree(original.body());var data=(ObjectNode)envelope.get("data");data.put("state","FAILED").put("operationState","FAILED").put("done",true).put("nextCursor",0).put("lastSeq",0).putNull("finishSeq").put("failureKind",control).put("stopped",true).put("proofId","not-dispatched:"+OP);data.putArray("frames");return new HttpCenterClient.WireResponse(200,mapper.writeValueAsBytes(envelope));});
+            try(var scope=new ExecutionScope(client,f.assignment,CLOCK)){scope.bind();var failure=assertThrows(RuntimeException.class,()->new ModelServiceClient().chatCompletion(request(),r->fail("拒绝后不得输出模型帧")));Throwable cause=failure;boolean classified=false;for(int i=0;cause!=null&&i<32;i++,cause=cause.getCause())if(cause instanceof WorkerException worker&&"MODEL_POLICY_DENIED".equals(worker.getCode())){classified=true;break;}assertTrue(classified,control);assertEquals(1,f.starts.get());assertFalse(scope.hasUnconfirmedEffect());}
+        }
+    }
     private static final Clock CLOCK=Clock.fixed(Instant.parse("2026-10-05T00:00:00Z"),ZoneOffset.UTC);
     private static final String REF="model:1:version:2",OP="model-op-original";
     private final ObjectMapper mapper=new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);

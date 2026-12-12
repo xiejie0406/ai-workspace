@@ -7,7 +7,7 @@ export interface OrderMetaType {
   menu: string;
   startTime: string;
   endTime: string;
-  isExpired: boolean;
+  isExpired: boolean | null;
 }
 
 /** 用户订单项接口 */
@@ -68,38 +68,24 @@ const useOrderStore = create<OrderStore>()(
     (set, get) => ({
       // 初始状态
       userOrderList: [],
-      userOrderType: 'free',
+      userOrderType: 'unknown',
       userOrderNow: {},
       traceColumn: [],
-      userOrderMeta: [
-        {
-          menu: 'FREE_EDITION',
-          startTime: '--',
-          endTime: '--',
-          isExpired: false,
-        },
-      ],
+      userOrderMeta: [],
       spaceTypeAtom: 'personal',
       isSpecialUser: false,
 
       // 初始派生信息
       orderDerivedInfo: {
-        orderMeta: [
-          {
-            menu: 'FREE_EDITION',
-            startTime: '--',
-            endTime: '--',
-            isExpired: false,
-          },
-        ],
-        orderShowArr: [0, 0],
+        orderMeta: [],
+        orderShowArr: [-1, -1],
         useOrder: {
-          menu: 'FREE_EDITION',
+          menu: 'NOT_CONFIGURED',
           startTime: '--',
           endTime: '--',
-          isExpired: false,
+          isExpired: null,
         },
-        orderTraceAndIcon: 0,
+        orderTraceAndIcon: -1,
       },
 
       // 设置方法
@@ -130,14 +116,14 @@ const useOrderStore = create<OrderStore>()(
         const state = get();
         const orderMeta = state.userOrderMeta;
         const spaceType = state.spaceTypeAtom;
-        const orderShowArr = [0, 0]; // 使用的套餐显示数据 -- 当有第三项时, 表明第二项团队的套餐过期了
+        const orderShowArr = [-1, -1]; // 使用的套餐显示数据 -- 当有第三项时, 表明第二项团队的套餐过期了
         let useOrder: OrderMetaType = orderMeta[0] || {
-          menu: 'FREE_EDITION',
+          menu: 'NOT_CONFIGURED',
           startTime: '--',
           endTime: '--',
-          isExpired: false,
+          isExpired: null,
         }; // 订单管理页显示当前套餐
-        let orderTraceAndIcon = 0; // trace页/ 左下角Icon显示当前套餐
+        let orderTraceAndIcon = -1; // trace页/ 左下角Icon显示当前套餐
 
         orderMeta.forEach(item => {
           // spaceType可能为空, 就是普通的用户, 总共的值: personal, team, 或空
@@ -176,10 +162,10 @@ const useOrderStore = create<OrderStore>()(
               orderShowArr[1] = 0;
               orderTraceAndIcon = 0;
               useOrder = orderMeta[0] || {
-                menu: 'FREE_EDITION',
+                menu: 'NOT_CONFIGURED',
                 startTime: '--',
                 endTime: '--',
-                isExpired: false,
+                isExpired: null,
               };
             }
           }
@@ -196,11 +182,10 @@ const useOrderStore = create<OrderStore>()(
     {
       name: 'order-storage',
       storage: createJSONStorage(() => sessionStorage),
-      partialize: state => ({
-        userOrderType: state.userOrderType,
-        userOrderMeta: state.userOrderMeta,
-        spaceTypeAtom: state.spaceTypeAtom,
-      }),
+      // 商业资料不是身份/套餐授权真相，不跨会话持久缓存旧付费状态。
+      version: 1,
+      migrate: () => ({}),
+      partialize: () => ({}),
     }
   )
 );

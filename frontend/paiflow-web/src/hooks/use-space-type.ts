@@ -11,6 +11,7 @@ import {
   getLastVisitSpace,
   getJoinedCorporateList,
   visitSpace,
+  type SpaceDeletionRead,
 } from '@/services/space';
 import { useCallback, useMemo } from 'react';
 
@@ -27,6 +28,7 @@ export const SPACE_TYPES = {
 
 interface DeleteSpaceParams {
   spaceId: string;
+  read?: SpaceDeletionRead;
   mobile: string;
   verifyCode: string;
 }
@@ -81,18 +83,23 @@ export const useSpaceType = (navigate?: any) => {
     [isPersonalSpace]
   );
 
-  const sendCodeForDelete = useCallback(async () => {
-    return deleteSpaceSendCode({
-      spaceId,
-    });
-  }, [spaceId]);
+  const sendCodeForDelete = useCallback(
+    async (read: SpaceDeletionRead) => {
+      return deleteSpaceSendCode({
+        spaceId,
+        read,
+      });
+    },
+    [spaceId]
+  );
 
   const deleteSpace = useCallback(
     async (params: DeleteSpaceParams) => {
+      if (!params.read) throw new Error('须先读取本次准确空间版本');
       if (isPersonalSpace()) {
-        return deletePersonalSpace(params);
+        return deletePersonalSpace({ ...params, read: params.read });
       }
-      return deleteCorporateSpace(params);
+      return deleteCorporateSpace({ ...params, read: params.read });
     },
     [isPersonalSpace]
   );

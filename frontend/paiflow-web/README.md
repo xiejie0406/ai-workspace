@@ -6,6 +6,8 @@
 
 原脚本包含 `npm run type-check`、`npm run lint`、`npm run build`；`npm run test`是Vite启动，不是单元测试。运行前须按已核实的中心环境配置BASE_URL及相关直接请求，不得用只修改BASE_URL宣称全部联机。
 
+全量源码覆盖可运行 `npm run migration:check`，或 `node scripts/check-migration.cjs migration-source-coverage.json` 保存逐文件核对结果。检查不读取原环境文件，逐项列出有意不带入的旧环境和旧部署配置；原 `src`、`public` 及工程源码必须有目标文件，已有必要适配单列SHA而不覆盖。此检查只证明源码覆盖，接口接入和业务链路仍须分别核对。
+
 `window.__APP_CONFIG__.BASE_URL`优先于构建环境，默认`/paiflow/legacy`；`WS_BASE_URL`可覆盖WebSocket网关。验证码和退出沿用平台`/captchaImage`、`/logout`，`PLATFORM_BASE_URL`默认由兼容层路径去掉`/paiflow/legacy`后取得。登录仍使用原`/api/login`及`accessToken`字段，服务器调用若依`SysLoginService`；验证码要求由平台决定，不使用旧Casdoor刷新令牌。旧SSO回调引导到平台登录，SSO协议仍待确认。
 
 开发代理只在明确配置`VITE_PAIFLOW_CENTRE_URL`时启用，禁止默认为原8080/7880通道；本轮没有启动服务或写入环境配置。中心源码已实现`/user-info/me`及明确旧UID映射、受限资料和真实协议记录，仍未连接真实业务库或完成真实登录/页面验收。

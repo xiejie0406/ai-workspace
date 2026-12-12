@@ -49,9 +49,6 @@ public final class CenterToolConsumer {
             if (!(raw instanceof Map<?, ?> node) || !(node.get("id") instanceof String id) || !id.startsWith("plugin::")) continue;
             Map<?, ?> data = map(node.get("data"));
             Map<?, ?> parameters = map(data.get("nodeParam"));
-            if ("tool@8b2262bef821000".equals(parameters.get("pluginId"))) {
-                throw new WorkerException("RESOURCE_UNAVAILABLE", "TTS受控资源和成果中心接口尚未接通，保留原实现待迁移");
-            }
             String reference = text(parameters.get("toolResourceId"), 1024);
             Map<String, Object> descriptor = task.resourceSnapshots().get(reference);
             validateResource(reference, descriptor);
@@ -113,21 +110,26 @@ public final class CenterToolConsumer {
                 || !(parameters.get("legacyPayload") instanceof Map<?, ?>)
                 || !operation.equals("read".equals(descriptor.get("effectClass")) ? "tools.read" : "tools.invoke")) throw invalid("工具请求与固定用途不一致");
         String hash = hash(parameters);
+        int ordinal=JavaNodeAttemptScope.ordinal(nodeId);
+        String callId=nodeId+"#"+ordinal;
         String key = assignment.runId() + ":" + assignment.attempt() + ":" + nodeId + ":" + operation + ":" + hash;
+        if(ordinal>0)key+=":nodeAttempt:"+ordinal;
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("runId", assignment.runId()); expected.put("leaseId", assignment.leaseId()); expected.put("attempt", assignment.attempt());
         expected.put("workflowVersionId", assignment.workflowVersionId()); expected.put("dslHash", assignment.dslHash());
         expected.put("nodeId", nodeId); expected.put("iterationId", null); expected.put("idempotencyKey", key); expected.put("operation", operation);
+        if(ordinal>0)expected.put("nodeAttempt",ordinal);
         for (String field : List.of("kind", "provider", "resourceId", "resourceVersion", "resourceBindings")) expected.put(field, parameters.get(field));
         Call call = new Call(Collections.unmodifiableMap(expected), hash);
-        Call previous = calls.putIfAbsent(nodeId, call);
+        Call previous = JavaNodeAttemptScope.admit(()->calls.putIfAbsent(callId, call));
         if (previous != null) {
             if (!hash.equals(previous.requestHash) || !expected.equals(previous.expected)) throw invalid("同一固定Java工具节点不能换载荷重做供应商调用");
             if (previous.terminal != null) return previous.terminal;
             throw unknown("同一工具操作尚未确认，不能重新派发", null);
         }
         try {
-            Map<String, Object> ack = center.operation(lease(), nodeId, operation, parameters, key);
+            JavaNodeAttemptScope.check();
+            Map<String, Object> ack = center.operation(lease(), nodeId, operation, parameters, key,ordinal);
             accept(call, ack);
             while ("RUNNING".equals(ack.get("state"))) {
                 scope.check();
@@ -139,6 +141,8 @@ public final class CenterToolConsumer {
             }
             if ("EFFECT_UNKNOWN".equals(ack.get("state"))) throw unknown("中心工具结果未知，禁止重发或假定停止", null);
             if ("CANCELLED".equals(ack.get("state"))) throw new WorkerException("RUN_CANCELLED", "中心已确认此工具操作停止");
+            if("FAILED".equals(ack.get("state"))&&Set.of("authorization","budget","lease","cancelled").contains(String.valueOf(ack.get("failureKind"))))
+                throw new WorkerException("TOOL_POLICY_DENIED","中心工具控制许可已拒绝，不能以重试或默认输出继续");
             scope.check();
             return ack;
         } catch (WorkerException error) {
@@ -162,7 +166,8 @@ public final class CenterToolConsumer {
     }
 
     private void accept(Call call, Map<String, Object> ack) {
-        if (ack == null || !ack.keySet().equals(ACK_FIELDS) || JSON.toJSONBytes(ack, JSONWriter.Feature.WriteMapNullValue).length > 2 * 1024 * 1024) throw unknown("工具回执字段或预算无效", null);
+        Set<String> fields=new HashSet<>(ACK_FIELDS);if(call.expected.containsKey("nodeAttempt"))fields.add("nodeAttempt");
+        if (ack == null || !ack.keySet().equals(fields) || JSON.toJSONBytes(ack, JSONWriter.Feature.WriteMapNullValue).length > 2 * 1024 * 1024) throw unknown("工具回执字段或预算无效", null);
         for (Map.Entry<String, Object> entry : call.expected.entrySet()) {
             Object actual = ack.get(entry.getKey());
             if ("attempt".equals(entry.getKey())) {
@@ -193,6 +198,21 @@ public final class CenterToolConsumer {
             }
         }
     }
+
+    void requireFailedStopped(String nodeId,int ordinal) {
+        var call=calls.get(nodeId+"#"+ordinal);
+        if(call==null)return;
+        var ack=call.terminal;
+        if(ack==null || !(Set.of("FAILED","CANCELLED").contains(ack.get("state"))||"COMPLETED".equals(ack.get("state"))&&originalNodeFailed(ack)) || !Boolean.TRUE.equals(ack.get("stopped"))
+                || !(ack.get("proofId") instanceof String proof) || proof.isBlank())throw unknown("失败工具尚无物理停止证明，禁止重试或错误继续",null);
+    }
+    private static boolean originalNodeFailed(Map<String,Object> ack){
+        if(!(ack.get("legacyResponse") instanceof Map<?,?> response)||!(response.get("header") instanceof Map<?,?> header)||!(header.get("code") instanceof Number code))return false;
+        if(code.intValue()!=0)return true;
+        if(!(response.get("payload") instanceof Map<?,?> payload)||!(payload.get("text") instanceof Map<?,?> text)||!(text.get("text") instanceof String value))return true;
+        try{return !(JSON.parse(value) instanceof Map<?,?>);}catch(RuntimeException invalid){return true;}
+    }
+    void stopNodeAttempt(String nodeId,int ordinal){var call=calls.get(nodeId+"#"+ordinal);if(call!=null&&call.pending&&call.operationId!=null)try{accept(call,center.cancelOperation(lease(),call.operationId));}catch(RuntimeException ignored){}}
 
     private Lease lease() { return new Lease(assignment.runId(), assignment.leaseId(), assignment.attempt()); }
     private static String hash(Map<String, Object> value) {

@@ -34,7 +34,13 @@ public final class HttpCenterClient implements CenterClient {
 
     @SuppressWarnings("unchecked")
     @Override public Map<String, Object> openJavaHistory(Lease lease, String nodeId) {
-        return post(lease, "history/java/open", Map.of("leaseId", lease.leaseId(), "attempt", lease.attempt(), "nodeId", nodeId), Map.class);
+        return openJavaHistory(lease,nodeId,0);
+    }
+    @Override public Map<String,Object> openJavaHistory(Lease lease,String nodeId,int nodeAttempt){
+        if(nodeAttempt<0)throw new WorkerException("OPERATION_PROTOCOL_INVALID","Java历史执行序号无效");
+        var body=new java.util.LinkedHashMap<String,Object>();body.put("leaseId",lease.leaseId());body.put("attempt",lease.attempt());body.put("nodeId",nodeId);
+        if(nodeAttempt>0)body.put("nodeAttempt",nodeAttempt);
+        return post(lease,"history/java/open",body,Map.class);
     }
 
     @SuppressWarnings("unchecked")
@@ -49,10 +55,16 @@ public final class HttpCenterClient implements CenterClient {
     @SuppressWarnings("unchecked")
     @Override public Map<String, Object> operation(Lease lease, String nodeId, String operation,
             Map<String, Object> parameters, String idempotencyKey) {
+        return operation(lease,nodeId,operation,parameters,idempotencyKey,0);
+    }
+    @Override public Map<String,Object> operation(Lease lease,String nodeId,String operation,
+            Map<String,Object> parameters,String idempotencyKey,int nodeAttempt) {
+        if(nodeAttempt<0)throw new WorkerException("OPERATION_PROTOCOL_INVALID","节点执行序号不能为负数");
         ObjectNode request = mapper.createObjectNode().put("leaseId", lease.leaseId()).put("attempt", lease.attempt())
                 .put("nodeId", nodeId).putNull("iterationId").put("operation", operation)
                 .put("idempotencyKey", idempotencyKey);
         request.set("parameters", mapper.valueToTree(parameters));
+        if(nodeAttempt>0)request.put("nodeAttempt",nodeAttempt);
         // 正式逐次操作必填iterationId，顶层节点须显式null；旧effects/artifacts仍沿用省略规则。
         return post(lease, "operations", request, Map.class, true);
     }

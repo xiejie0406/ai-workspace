@@ -358,6 +358,7 @@ export interface VarData {
 }
 
 export interface CodeRunParams {
+  revision?: number | string;
   code: string;
   variables: Array<{
     name: string;
@@ -608,6 +609,7 @@ export interface ToolType {
 }
 
 export interface FlowType {
+  revision?: number | string;
   flowId: string;
   appId: string;
   description: string;

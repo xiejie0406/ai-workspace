@@ -152,6 +152,8 @@ export interface WorkflowEventData {
 
 // 基础消息接口
 export interface MessageListType {
+  /** 中心仅在当前WAITING检查点历史中提供；回复授权仍由后台裁决。 */
+  checkpoint?: unknown;
   id?: number;
   message: string;
   reasoning?: string;
@@ -223,6 +225,7 @@ export interface ChatApiResponse {
 
 //对话历史接口返回
 export interface ChatHistoryResponse {
+  chatId: number;
   chatFileListNoReq: UploadFileInfo[];
   historyList: MessageListType[];
 }
@@ -286,6 +289,7 @@ export interface ChatActions {
 
 /** S3预签名响应接口 */
 export interface S3PresignResponse {
+  fileRef: string;
   /** 上传URL */
   url: string;
   /** 存储桶名称 */

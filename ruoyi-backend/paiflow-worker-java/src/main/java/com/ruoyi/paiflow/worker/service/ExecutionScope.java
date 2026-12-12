@@ -54,6 +54,7 @@ public final class ExecutionScope implements AutoCloseable {
     }
 
     public void check() {
+        JavaNodeAttemptScope.check();
         if (leaseLost.get()) throw new WorkerException("LEASE_LOST", "中心租约已失效，停止后续节点");
         if (cancelled.get() || Thread.currentThread().isInterrupted()) throw new WorkerException("RUN_CANCELLED", "运行已请求取消");
         if (!clock.instant().isBefore(assignment.deadline())) throw new WorkerException("DEPENDENCY_TIMEOUT", "运行已超过中心期限");
@@ -65,6 +66,11 @@ public final class ExecutionScope implements AutoCloseable {
     public void cancel() { cancelled.set(true); }
     public boolean hasUnconfirmedEffect() { return !effectsInFlight.isEmpty() || toolOperations.hasPending() || modelOperations.hasPending(); }
     public void stopPendingOperations() { toolOperations.stopPending(); modelOperations.stopPending(); }
+    /** 本地异常/超时不能代替中心的物理停止证明。 */
+    public void requireNodeFailureStopped(String nodeId,int ordinal) {
+        check();toolOperations.requireFailedStopped(nodeId,ordinal);modelOperations.requireFailedStopped(nodeId,ordinal);
+    }
+    public void stopNodeAttempt(String nodeId,int ordinal) {toolOperations.stopNodeAttempt(nodeId,ordinal);modelOperations.stopNodeAttempt(nodeId,ordinal);}
     public com.iflytek.astron.workflow.engine.integration.model.bo.LlmResVo modelCompletion(
             com.iflytek.astron.workflow.engine.integration.model.bo.LlmReqBo request,
             com.iflytek.astron.workflow.engine.integration.model.bo.LlmCallback callback) {
@@ -89,6 +95,8 @@ public final class ExecutionScope implements AutoCloseable {
         }
     }
     public CenterClient center() { return center; }
+    /** 正式运行跟踪标识取中心签发assignment，不接收节点或Worker请求中的sid。 */
+    public String executionSid() {check();return assignment.runId();}
     public Lease lease() { return new Lease(assignment.runId(), assignment.leaseId(), assignment.attempt()); }
     public Map<String, Map<String, Object>> resources() { return assignment.resourceSnapshots(); }
     public String executionChatId(String legacy) { check(); return histories.chatId(legacy); }

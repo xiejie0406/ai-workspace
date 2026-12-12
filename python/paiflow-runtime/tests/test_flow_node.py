@@ -79,6 +79,18 @@ class FlowCenter(RecordingCenter):
 
 
 class OriginalFlowNodeTest(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        # 原SDK冷导入在当前机器可超过13秒；与8秒纯执行断言分开，不改正式Run截止。
+        from workflow.engine.callbacks import callback_handler
+        from workflow.engine import dsl_engine
+        from workflow.engine.entities import workflow_dsl
+        from workflow.domain.entities import chat
+        from workflow.engine.nodes.entities import node_run_result
+        from workflow.extensions.otlp.log_trace import workflow_log
+        from workflow.extensions.otlp.trace import span
+        super().setUpClass()
+
     async def execute(self, raw, center=None, state="COMPLETED"):
         center = center or FlowCenter(raw)
         await asyncio.wait_for(create_task_runner(center, heartbeat_seconds=.02).run(raw), 8)
@@ -100,6 +112,18 @@ class OriginalFlowNodeTest(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("uid", body)
             self.assertNotIn("appId", body)
             self.assertEqual([call[-2] for call in center.frame_calls], [0, 1])
+            self.assertEqual(center.cancel_calls, [])
+
+    async def test_empty_legacy_child_stop_frame_after_asynchronous_wait_keeps_completion(self):
+        class DelayedCenter(FlowCenter):
+            async def workflow_frames(self, *args):
+                await asyncio.sleep(.01)
+                return await super().workflow_frames(*args)
+        for _ in range(20):
+            raw = flow_raw(2)
+            center = DelayedCenter(raw, [openai_frame("")])
+            await self.execute(raw, center)
+            self.assertEqual(center.results[-1]["output"]["outputs"], {"answer": ""})
             self.assertEqual(center.cancel_calls, [])
 
     async def test_original_prompt_mode_reasoning_output_preserved(self):
@@ -164,6 +188,17 @@ class OriginalFlowNodeTest(unittest.IsolatedAsyncioTestCase):
             center.failure_kind = kind
             await self.execute(raw, center, "FAILED")
             self.assertEqual(len(center.cancel_calls), 1)
+
+    async def test_child_failure_after_partial_end_frames_preserves_original_error_and_cursor(self):
+        from workflow.exception.errors.err_code import CodeEnum
+        raw = flow_raw(1)
+        center = FlowCenter(raw, [openai_frame("部分原输出", status=None), {"code": 7002, "message": "真实子节点失败"}])
+        center.failure_kind = "child_run"
+        await self.execute(raw, center, "FAILED")
+        self.assertEqual([call[-2] for call in center.frame_calls], [0, 1])
+        self.assertEqual(center.cancel_calls, [])
+        failed = [event for event in center.events if event["eventType"] == "node.failed"]
+        self.assertEqual(failed[-1]["payload"]["legacyFrame"]["code"], CodeEnum.WORKFLOW_EXECUTION_ERROR.code)
 
     async def test_original_empty_choices_termination_requires_center_completed(self):
         raw = flow_raw(2)

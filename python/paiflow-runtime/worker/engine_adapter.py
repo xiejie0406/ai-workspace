@@ -9,7 +9,7 @@ import asyncio
 
 from .errors import WorkerError
 from .task_runner import Assignment, RunContext
-from .node_context import CURRENT_ITERATION_ID
+from .node_context import CURRENT_ITERATION_ID, CURRENT_NODE_ATTEMPT
 
 
 PURE_NODE_TYPES = frozenset({"node-start", "node-end", "if-else", "text-joiner", "node-variable",
@@ -41,11 +41,16 @@ class _CenterFrames:
             node_id = node.id
             iteration_id = getattr(frame, "_worker_iteration_id", None)
             key = (node_id, iteration_id)
+            node_attempt = getattr(frame, "_worker_node_attempt", 0)
+            if type(node_attempt) is not int or node_attempt < 0:
+                raise WorkerError("DSL_INVALID", "原帧节点尝试标记无效")
+            start_key = (node_id, iteration_id, node_attempt)
+            attempt_fields = {"nodeAttempt": node_attempt} if node_attempt else {}
             identifiers = {"node_id": node_id, "iteration_id": iteration_id}
             if frame.code != 0:
                 # 原错误 message/cause 可能含凭据，只交数字错误码和明确来源。
                 body["message"] = "原节点执行失败"
-            payload = {"legacyFrame": body, "progress": step.progress}
+            payload = {**attempt_fields, "legacyFrame": body, "progress": step.progress}
             if node.finish_reason == "interrupt":
                 event_data = body.get("event_data", {})
                 ack = self.context.checkpoint_acks.get(event_data.get("event_id"))
@@ -66,18 +71,18 @@ class _CenterFrames:
                     from .python_history import check_completed_inputs
                     check_completed_inputs(self.context, node_id, node.inputs)
                 await self.context.emit("node.completed" if frame.code == 0 else "node.failed", payload, **identifiers)
-                self.started.discard(key)
-            elif key not in self.started:
-                self.started.add(key)
+                self.started.discard(start_key)
+            elif start_key not in self.started:
+                self.started.add(start_key)
                 await self.context.emit("node.started", payload, **identifiers)
             else:
                 for choice in frame.choices:
                     if choice.delta.content:
-                        await self.context.emit("text.delta", {"text": choice.delta.content, "legacyFrame": body}, **identifiers)
+                        await self.context.emit("text.delta", {**attempt_fields, "text": choice.delta.content, "legacyFrame": body}, **identifiers)
                     if choice.delta.reasoning_content:
-                        await self.context.emit("reasoning.delta", {"text": choice.delta.reasoning_content}, **identifiers)
+                        await self.context.emit("reasoning.delta", {**attempt_fields, "text": choice.delta.reasoning_content}, **identifiers)
             if node.usage:
-                await self.context.emit("usage", {"usage": node.usage.model_dump()}, **identifiers)
+                await self.context.emit("usage", {**attempt_fields, "usage": node.usage.model_dump()}, **identifiers)
         except Exception as error:
             self.failure = error
             raise
@@ -128,15 +133,14 @@ class OriginalWorkflowEngine:
                 pool.system_params.set(ParamKey.FlowOutputMode, fixed["outputMode"], node_id=entry["id"])
             instance = engine.engine_ctx.built_nodes[entry["id"]].node_instance
             history_v2 = getattr(instance, "enableChatHistoryV2", None)
-            if (getattr(instance, "enableChatHistory", False)
-                    or (entry['id'].split('::', 1)[0] in {'spark-llm', 'decision-making'}
-                        and bool(params.get('enableChatHistory', False)))
-                    or (history_v2 is not None and history_v2.is_enabled)):
+            kind = entry['id'].split('::', 1)[0]
+            legacy = kind in {'spark-llm', 'decision-making'} and (
+                getattr(instance, "enableChatHistory", False) or bool(params.get('enableChatHistory', False)))
+            consumes_v2 = kind in {'spark-llm', 'decision-making', 'agent', 'knowledge-base', 'flow'}
+            if legacy or (consumes_v2 and history_v2 is not None and history_v2.is_enabled):
                 if context.execution_context is None:
                     raise WorkerError("RESOURCE_UNAVAILABLE", "历史必须绑定中心正式会话作用域")
-                if history_v2 is not None and history_v2.is_enabled:
-                    raise WorkerError('ENGINE_UNSUPPORTED', 'Python V2历史权威来源尚未接通')
-                if not entry['id'].startswith('spark-llm::'):
+                if not (history_v2 is not None and history_v2.is_enabled) and entry['id'].split('::', 1)[0] not in {'spark-llm', 'decision-making'}:
                     raise WorkerError('ENGINE_UNSUPPORTED', '本片只接顶层普通LLM旧历史')
                 uses_history = True
         history, history_v2 = [], []
@@ -166,6 +170,7 @@ class OriginalWorkflowEngine:
             async def _put_frame_into_queue(self, node_id, resp, finish_reason=""):
                 # metadata 跟随原 frame 经过排序队列，避免消费者 ContextVar 丢失关联。
                 object.__setattr__(resp, "_worker_iteration_id", CURRENT_ITERATION_ID.get())
+                object.__setattr__(resp, "_worker_node_attempt", CURRENT_NODE_ATTEMPT.get())
                 await super()._put_frame_into_queue(node_id, resp, finish_reason)
 
         callbacks = CenterCallbacks(sid=assignment.run_id, stream_queue=frames,

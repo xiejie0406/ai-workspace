@@ -17,6 +17,14 @@ import java.util.HashMap;
  * @version 1.0.0
  */
 public class LLMGenerate {
+    // 仅Worker内部队列标签；不改变原供应商/旧SSE帧的序列化形状。
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @com.alibaba.fastjson2.annotation.JSONField(serialize=false,deserialize=false)
+    private int centerNodeAttempt;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @com.alibaba.fastjson2.annotation.JSONField(serialize=false,deserialize=false)
+    public int getCenterNodeAttempt(){return centerNodeAttempt;}
+    public void setCenterNodeAttempt(int value){centerNodeAttempt=value;}
     /**
      * Status code returned by the model or workflow engine.
      */

@@ -44,7 +44,7 @@ public class PublicConfigTestFixture implements AutoCloseable {
             .replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci","");
         schemaConnection=dataSource.getConnection();
         try(var statement=schemaConnection.createStatement()) {
-            statement.execute("SET IGNORECASE TRUE");statement.execute(ddl);
+            statement.execute("SET IGNORECASE TRUE");statement.execute(ddl);String extension=Files.readString(Path.of("sql/048-paiflow-workflow-node-catalog.sql")).split("INSERT IGNORE INTO",2)[0].replaceAll("(?m)^--.*$","").replace("DROP CHECK","DROP CONSTRAINT");for(String sql:extension.split(";"))if(!sql.isBlank())statement.execute(sql);
         }
         try(var source=new ClassPathResource("paiflow/public-config-source.json").getInputStream()) {catalog=JSON.parseObject(new String(source.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));}
         try(var connection=dataSource.getConnection();var insert=connection.prepareStatement("INSERT INTO paiflow_public_config (id,category,code,name,value,is_valid,remarks,create_time,update_time) VALUES (?,?,?,?,?,?,?,?,?)")) {

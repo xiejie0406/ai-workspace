@@ -9,7 +9,7 @@ function preview(overrides={}) { return {previewHash:hash,fileHash:'b'.repeat(64
 function fixture(reply) {
  const calls=[];const exports={};
  const source=fs.readFileSync(path.join(__dirname,'../src/services/flow.ts'),'utf8');
- vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,File,FormData,require:name=>{assert.equal(name,'@/utils/http');return {default:{post:async(...args)=>{calls.push(args);return reply(...args);}}};}});
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,File,FormData,require:name=>{if(name==='./node-debug')return {runCodeDebug:()=>{throw Error('导入夹具不执行代码');}};assert.equal(name,'@/utils/http');return {default:{post:async(...args)=>{calls.push(args);return reply(...args);}}};}});
  return {module:exports,calls};
 }
 test('预览只发送原YAML文件，不发送保存确认，保留图级null节点诊断',async()=>{

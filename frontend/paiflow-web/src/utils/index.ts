@@ -538,7 +538,20 @@ const formatHistoryToMessages = (chatHistoryList: ChatHistoryResponse[]) => {
       history.historyList.forEach((msg: any) => {
         const formattedMessage = {
           ...msg,
-          reqType: msg.reqId ? 'BOT' : 'USER',
+          reqType: msg.reqType ?? (msg.reqId ? 'BOT' : 'USER'),
+          ...(msg.workflowEventData
+            ? {
+                workflowEventData: {
+                  ...msg.workflowEventData,
+                  option: Array.isArray(msg.workflowEventData.option)
+                    ? msg.workflowEventData.option.map((option: any) => ({
+                        ...option,
+                        contentType: option.contentType ?? option.content_type,
+                      }))
+                    : msg.workflowEventData.option,
+                },
+              }
+            : {}),
         };
         formattedMessages.push(formattedMessage);
       });

@@ -18,7 +18,8 @@ final class JavaToolGraphPolicy {
    var node=(JSONObject)raw;String id=node.getString("id"),type=NodeCatalog.typeOf(id);
    if(!Set.of("node-start","node-end","spark-llm","plugin").contains(type))throw error("Java该类资源执行桥尚未接通",503);
    var data=node.getJSONObject("data");var retry=data.getJSONObject("retryConfig");
-   if("plugin".equals(type)){if(!(data.get("nodeParam") instanceof JSONObject p))throw error("Java工具参数必须为对象",422);if("tool@8b2262bef821000".equals(p.get("pluginId")))throw error("Java语音工具生产端尚未接通",503);}
+   JavaRetrySemantics.config(node);
+   if("plugin".equals(type)&&!(data.get("nodeParam") instanceof JSONObject))throw error("Java工具参数必须为对象",422);
    if("spark-llm".equals(type)&&!(data.get("nodeParam") instanceof JSONObject))throw error("Java模型参数必须为对象",422);
    if(retry!=null&&(retry.getBooleanValue("shouldRetry")||retry.getIntValue("errorStrategy")!=0))throw error("Java工具重试或失败分支尚未接通",503);
    if(data.get("nodes")!=null||data.get("edges")!=null)throw error("Java嵌套执行图尚未接通",503);

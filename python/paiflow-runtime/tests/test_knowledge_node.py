@@ -52,10 +52,31 @@ class KnowledgeCenter(RecordingCenter):
 
 
 class OriginalKnowledgeNodeTest(unittest.IsolatedAsyncioTestCase):
+    async def test_original_v2_forwards_full_frozen_origin_without_round_truncation(self):
+        from tests.test_python_history_consumer import payload, snapshot_hash, CONTEXT
+        records = [{'role': role, 'content': text, 'content_type': 'text'} for role, text in
+                   [('user', '第一问'), ('assistant', '第一答'), ('user', '第二问'), ('assistant', '第二答')]]
+        class V2Center(KnowledgeCenter):
+            async def verify_lease(self, *args):
+                result = await super().verify_lease(*args)
+                result['executionContext'] = {**CONTEXT, 'flowId': 'formal-flow-1'}
+                return result
+            async def read_python_history(self, *args):
+                result = payload(self.raw)
+                result['snapshot']['flowId'] = 'formal-flow-1'
+                result['historyV2'] = copy.deepcopy(records)
+                result['snapshot']['historyV2'] = copy.deepcopy(records)
+                result['historyHash'] = snapshot_hash(result['snapshot'])
+                return result
+        raw = knowledge_raw(enableChatHistoryV2={'isEnabled': True, 'rounds': 1})
+        raw['workflowVersionId'] = '51'
+        center = await self.execute(raw, V2Center(raw))
+        self.assertEqual(center.operations[0][5]['legacyPayload']['history'], records)
+
     async def execute(self, raw, center=None, state="COMPLETED"):
         center = center or KnowledgeCenter(raw)
         await asyncio.wait_for(create_task_runner(center).run(raw), 8)
-        self.assertEqual(center.results[-1]["state"], state)
+        self.assertEqual(center.results[-1]["state"], state, center.results[-1])
         return center
 
     async def test_original_payload_and_results_keep_nested_metadata_without_old_env_target(self):

@@ -47,17 +47,22 @@ public final class CenterHistoryConsumer {
         scope.check();validateAssignment(task);
         if(!(task.dsl().get("nodes") instanceof List<?> nodes)||nodes.stream().noneMatch(n->n instanceof Map<?,?> m&&nodeId.equals(m.get("id"))&&nodeId.startsWith("spark-llm::")))
             throw invalid("Java历史节点不是当前固定模型节点");
-        Opened old=opened.get(nodeId);if(old!=null)return old;
-        Map<String,Object> response=center.openJavaHistory(scope.lease(),nodeId);scope.check();
-        if(response==null||!response.keySet().equals(RESPONSE)||canonical(response).getBytes(StandardCharsets.UTF_8).length>2*1024*1024)
+        int ordinal=JavaNodeAttemptScope.ordinal(nodeId);String cacheId=nodeId+"#"+ordinal;
+        Opened old=opened.get(cacheId);if(old!=null)return old;
+        Map<String,Object> response=center.openJavaHistory(scope.lease(),nodeId,ordinal);scope.check();
+        var responseFields=new HashSet<>(RESPONSE);if(ordinal>0)responseFields.add("nodeAttempt");
+        if(response==null||!response.keySet().equals(responseFields)||canonical(response).getBytes(StandardCharsets.UTF_8).length>2*1024*1024)
             throw invalid("Java历史回执字段或预算无效");
+        if(ordinal>0&&integer(response.get("nodeAttempt"),1)!=ordinal)throw invalid("Java历史节点执行序号不一致");
         same("conversation-history",response.get("kind"));same(task.runId(),response.get("runId"));same(task.leaseId(),response.get("leaseId"));
         same(nodeId,response.get("nodeId"));same(task.executionContext().get("chatId"),response.get("chatId"));
         if(integer(response.get("attempt"),1)!=task.attempt())throw invalid("Java历史attempt不一致");
         String ref=text(response.get("historyRef"),19);if(!ref.matches("[1-9][0-9]{0,18}"))throw invalid("Java历史引用无效");
         try{Long.parseLong(ref);}catch(NumberFormatException e){throw invalid("Java历史引用超出范围");}
         String hash=text(response.get("historyHash"),64);if(!hash.matches("[0-9a-f]{64}"))throw invalid("Java历史hash无效");
-        Map<?,?> snapshot=map(response.get("snapshot"));if(!snapshot.keySet().equals(SNAPSHOT)||!hash.equals(digest(snapshot)))throw invalid("Java历史完整快照hash不一致");
+        Map<?,?> snapshot=map(response.get("snapshot"));var snapshotFields=new HashSet<>(SNAPSHOT);if(ordinal>0)snapshotFields.add("nodeAttempt");
+        if(!snapshot.keySet().equals(snapshotFields)||!hash.equals(digest(snapshot)))throw invalid("Java历史完整快照hash不一致");
+        if(ordinal>0&&integer(snapshot.get("nodeAttempt"),1)!=ordinal)throw invalid("Java历史快照节点执行序号不一致");
         same(task.runId(),snapshot.get("runId"));same(task.leaseId(),snapshot.get("leaseId"));same(nodeId,snapshot.get("nodeId"));same("java",snapshot.get("engineProfile"));
         same(task.dslHash(),snapshot.get("dslHash"));same(task.executionContext().get("chatId"),snapshot.get("chatId"));same(task.executionContext().get("appId"),snapshot.get("appId"));
         if(integer(snapshot.get("attempt"),1)!=task.attempt()||!task.workflowVersionId().equals(String.valueOf(integer(snapshot.get("workflowVersionId"),1))))throw invalid("Java历史固定版本或attempt不一致");
@@ -71,7 +76,7 @@ public final class CenterHistoryConsumer {
             Map<?,?> message=map(raw);if(!message.keySet().equals(Set.of("role","content"))||!Set.of("system","user","assistant").contains(message.get("role")))throw invalid("Java历史模型消息角色无效");
             text(message.get("content"),2*1024*1024);
         }
-        Opened result=new Opened(canonical(history),canonical(messages));opened.put(nodeId,result);return result;
+        Opened result=new Opened(canonical(history),canonical(messages));opened.put(cacheId,result);return result;
     }
     private void validateItem(Object raw,String nodeId) {
         Map<?,?> item=map(raw);if(!item.keySet().equals(Set.of("chatId","nodeId","userInputs","llmThinking","llmResponses")))throw invalid("Java旧轮次字段无效");

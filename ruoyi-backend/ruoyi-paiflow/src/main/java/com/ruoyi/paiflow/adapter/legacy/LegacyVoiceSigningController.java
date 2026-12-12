@@ -1,0 +1,4 @@
+package com.ruoyi.paiflow.adapter.legacy;
+import com.alibaba.fastjson2.JSONObject;import com.ruoyi.paiflow.service.VoiceSigningService;import org.springframework.web.bind.annotation.*;import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+@RestController @RequestMapping("/paiflow/legacy/rtasr") @ConditionalOnProperty(prefix="paiflow",name="enabled",havingValue="true")
+public class LegacyVoiceSigningController {private final VoiceSigningService voice;public LegacyVoiceSigningController(VoiceSigningService voice){this.voice=voice;}@PostMapping("/rtasr-sign")public LegacyResult<JSONObject> sign(@RequestHeader(value="space-id",required=false)String space,@RequestHeader("X-PaiFlow-Request-Key")String key,jakarta.servlet.http.HttpServletResponse response){response.setHeader("Cache-Control","no-store");return LegacyResult.success(voice.sign(space,key));}}

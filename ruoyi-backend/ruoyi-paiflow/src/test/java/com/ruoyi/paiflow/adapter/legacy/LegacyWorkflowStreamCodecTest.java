@@ -214,6 +214,24 @@ class LegacyWorkflowStreamCodecTest {
             params.put("domain","generalv3.5");resources.put("model:8:version:2",descriptor);assertEquals(503,assertThrows(ServiceException.class,()->LegacyWorkflowStreamCodec.requireSupportedExecution(execution,resources)).getCode());
         }
     }
+    @Test void imageRunProjectionAcceptsOnlyExactOwnedFrozenMetadata() throws Exception {
+        String ref="paiflow-file:12345678-1234-1234-1234-123456789abc",id=ref.substring(13),nodeId="spark-llm::image",resource="model:7:version:2";
+        var params=JSONObject.of("modelResourceId",resource,"source","xinghuo","domain","image");
+        var field=JSONObject.of("name","SYSTEM_IMAGE","schema",JSONObject.of("type","string","value",JSONObject.of("type","ref","content",JSONObject.of("nodeId","node-start::s","name","image"))));
+        var graph=JSONObject.of("nodes",JSONArray.of(JSONObject.of("id",nodeId,"data",JSONObject.of("nodeParam",params,"inputs",JSONArray.of(field)))));
+        var file=JSONObject.of("id",id,"fileRef",ref,"authorizationContext","MODEL_NODE","modelOwnerUserId",42L,"ownerUserId",42L,"spaceId",3L,"workflowVersionId",9L,"sha256","a".repeat(64),"bytes",8L,"contentType","image/png","fileName","own.png","businessContext","IMAGE","resourceId",17L);
+        var resources=JSONObject.of(resource,JSONObject.of("kind","model","provider","xinghuo","version","2","modelName","image","enabled",true,"capabilities",JSONArray.of("chat")),"attachmentFiles",JSONObject.of(id,file),"modelImageInputs",JSONObject.of(nodeId,ref));
+        var run=run();run.setOwnerUserId(42L);run.setSpaceId(3L);run.setWorkflowVersionId(9L);
+        var task=JSONObject.of("dsl",graph,"input",JSONObject.of("image",ref),"resourceSnapshots",resources);
+        var frame=golden(3);frame.getJSONObject("workflow_step").getJSONObject("node").put("id",nodeId);var value=event(run,"node.completed",frame);value.put("nodeId",nodeId);
+        run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertNotNull(LegacyWorkflowStreamCodec.project(run,value,null));
+        file.put("businessContext","CHAT");file.put("chatId",17L);run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertNotNull(LegacyWorkflowStreamCodec.project(run,value,null));file.put("chatId",18L);run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertThrows(ServiceException.class,()->LegacyWorkflowStreamCodec.project(run,value,null));file.remove("chatId");file.put("businessContext","IMAGE");
+        file.put("spaceId",4L);run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertThrows(ServiceException.class,()->LegacyWorkflowStreamCodec.project(run,value,null));file.put("spaceId",3L);
+        resources.getJSONObject("attachmentFiles").put("extra",file);run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertThrows(ServiceException.class,()->LegacyWorkflowStreamCodec.project(run,value,null));resources.getJSONObject("attachmentFiles").remove("extra");
+        resources.put("extra",new JSONObject());run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertEquals(503,assertThrows(ServiceException.class,()->LegacyWorkflowStreamCodec.project(run,value,null)).getCode());resources.remove("extra");
+        resources.remove("modelImageInputs");run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertThrows(ServiceException.class,()->LegacyWorkflowStreamCodec.project(run,value,null));
+        resources.remove("attachmentFiles");assertDoesNotThrow(()->LegacyWorkflowStreamCodec.requireSupportedExecution(graph,resources,task.getJSONObject("input")));run.setAssignmentJson(task.toJSONString(JSONWriter.Feature.WriteMapNullValue));assertThrows(ServiceException.class,()->LegacyWorkflowStreamCodec.project(run,value,null));
+    }
     private JSONObject iterationEvent(RunRecord run,String nodeId,String iterationId) throws Exception {
         var frame=golden(0);frame.getJSONObject("workflow_step").getJSONObject("node").put("id",nodeId);
         var value=event(run,"node.started",frame);value.put("nodeId",nodeId);

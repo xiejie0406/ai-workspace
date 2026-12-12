@@ -1,6 +1,7 @@
 package com.ruoyi.paiflow.adapter.legacy;
 
 import com.alibaba.fastjson2.JSONWriter;
+import com.alibaba.fastjson2.JSONObject;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.framework.web.service.TokenService;
@@ -8,6 +9,7 @@ import com.ruoyi.paiflow.service.IdentityMappingService;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +33,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @Service
 @ConditionalOnProperty(prefix="paiflow",name="enabled",havingValue="true")
 public class LegacyDebugStreamService {
+    public record StreamFrame(String id,JSONObject data) {}
+    public record StreamPage(List<StreamFrame> frames,long scannedThrough,boolean waiting,boolean terminal) {}
+    @FunctionalInterface public interface Reader { StreamPage read(long after); }
     private final LegacyDebugBridgeService bridge;
     private final TokenService tokens;
     private final IdentityMappingService identities;
@@ -83,8 +88,13 @@ public class LegacyDebugStreamService {
         private final Session session;private final AtomicBoolean released=new AtomicBoolean();private boolean opened;
         private Reservation(Session session){this.session=session;}
         public SseEmitter open(LegacyDebugBridgeService.Attachment attachment) {
+            return open(attachment.after(),after->{var page=bridge.page(attachment,after);return new StreamPage(page.frames().stream().map(frame->new StreamFrame(frame.id(),frame.data())).toList(),page.scannedThrough(),page.waiting(),page.terminal());});
+        }
+        /** 正式会话复用同一账号重核、用户容量与调度器，只替换已授权运行的读取投影。 */
+        public SseEmitter open(long after,Reader reader) {
             if(opened || released.get())throw new ServiceException("调试流连接已结束",409);
-            var connection=new Connection(this,attachment);
+            if(after<0||reader==null)throw new ServiceException("运行流读取参数无效",400);
+            var connection=new Connection(this,reader,after);
             try {connection.start();opened=true;return connection.emitter;}
             catch(RuntimeException error){release();throw new ServiceException("调试流调度暂不可用，请续读同一运行",503);}
         }
@@ -92,12 +102,12 @@ public class LegacyDebugStreamService {
         @Override public void close(){if(!opened)release();}
     }
     private final class Connection {
-        private final Reservation reservation;private final LegacyDebugBridgeService.Attachment attachment;
+        private final Reservation reservation;private final Reader reader;
         private final SseEmitter emitter=new SseEmitter(60_000L);
         private final AtomicBoolean closed=new AtomicBoolean(),inFlight=new AtomicBoolean();
         private final AtomicReference<ScheduledFuture<?>> task=new AtomicReference<>();
         private long after;private long heartbeat=System.nanoTime();
-        private Connection(Reservation reservation,LegacyDebugBridgeService.Attachment attachment){this.reservation=reservation;this.attachment=attachment;this.after=attachment.after();}
+        private Connection(Reservation reservation,Reader reader,long after){this.reservation=reservation;this.reader=reader;this.after=after;}
         private void start() {
             emitter.onCompletion(this::close);emitter.onTimeout(this::close);emitter.onError(error->close());
             var future=scheduler.scheduleWithFixedDelay(this::tick,0,250,TimeUnit.MILLISECONDS);
@@ -115,7 +125,7 @@ public class LegacyDebugStreamService {
         private void readSend() {
             try {
                 if(closed.get())return;
-                var page=withSession(reservation.session,()->bridge.page(attachment,after));
+                var page=withSession(reservation.session,()->reader.read(after));
                 for(var frame:page.frames()) {
                     if(closed.get())return;
                     emitter.send(SseEmitter.event().id(frame.id()).data(frame.data().toJSONString(JSONWriter.Feature.WriteMapNullValue)));

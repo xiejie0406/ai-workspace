@@ -1,3 +1,4 @@
+import useUserStore from '@/store/user-store';
 import { useEffect } from 'react';
 import useOrderStore from '@/store/spark-store/order-store';
 import {
@@ -25,6 +26,25 @@ export default function useOrderData() {
   } = useOrderStore();
 
   const spaceType = useSpaceStore(state => state.spaceType);
+  const spaceId = useSpaceStore(state => state.spaceId);
+  const identity = useUserStore(state => state.user?.uid);
+  const scope = (): string => {
+    const current = useSpaceStore.getState();
+    return JSON.stringify([
+      localStorage.getItem('accessToken'),
+      current.spaceType,
+      current.enterpriseId,
+      current.spaceId,
+    ]);
+  };
+  useEffect(() => {
+    setUserOrderList([]);
+    setUserOrderType('unknown');
+    setUserOrderNow({});
+    setTraceColumn([]);
+    setUserOrderMeta([]);
+    setIsSpecialUser(false);
+  }, [spaceType, spaceId, identity]);
 
   useEffect(() => {
     setSpaceTypeAtom(spaceType);
@@ -35,37 +55,56 @@ export default function useOrderData() {
    * @description 筛选出用户当前套餐，设置 userOrderNow
    */
   const fetchOrderList = async () => {
+    const captured = scope();
     try {
       const params = { page: '1', pageSize: '50' };
       const res = await getOrderList(params);
+      if (captured !== scope()) return;
+      if (!Array.isArray(res)) throw new Error('商业订单没有已核验来源');
       setUserOrderList(res);
     } catch (error) {
-      console.error('获取订单列表失败:', error);
-      setUserOrderType('free');
+      if (captured !== scope()) return;
+      setUserOrderList([]);
+      setUserOrderType('unknown');
     }
   };
 
   /** ## 获取当前用户套餐 -- 根据个人版还是空间版做区分 */
   const fetchUserMeta = async () => {
+    const captured = scope();
     try {
       const res = await (spaceType === 'team' ? getTeamMeta() : getUserMeta());
       // console.log('🚀 ~ useOrderData.ts:115 ~ res:', res);
 
-      if (res?.length > 0) {
-        setUserOrderMeta(res);
-      }
+      if (captured !== scope()) return;
+      if (
+        !Array.isArray(res) ||
+        res.some(
+          item =>
+            !item ||
+            typeof item.menu !== 'string' ||
+            typeof item.startTime !== 'string' ||
+            typeof item.endTime !== 'string' ||
+            typeof item.isExpired !== 'boolean'
+        )
+      )
+        throw new Error('商业套餐没有已核验的原字段来源');
+      setUserOrderMeta(res);
     } catch (error) {
-      console.error('获取用户套餐失败:', error);
+      if (captured === scope()) setUserOrderMeta([]);
     }
   };
 
   /** ## 获取是否为特定用户 */
   const fetchSpecialUser = async () => {
+    const captured = scope();
     try {
       const res = await getSpecialUser();
-      setIsSpecialUser(Boolean(res));
+      if (captured !== scope()) return;
+      if (typeof res !== 'boolean') throw new Error('特殊权益没有明确布尔回执');
+      setIsSpecialUser(res);
     } catch (error) {
-      // console.error('获取是否为特定用户失败:', error);
+      if (captured === scope()) setIsSpecialUser(false);
     }
   };
 

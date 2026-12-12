@@ -1,3 +1,4 @@
+import { generateOwnedImage } from './image-generation';
 import api from '@/utils/http';
 import axios from 'axios';
 import qs from 'qs';
@@ -66,9 +67,36 @@ export async function editBotAPI(params: any): Promise<any> {
   return response;
 }
 
-export async function deleteBotAPI(id: number) {
-  const response = await api.delete(`/sparkbot/deleteBot?id=${id}`);
-  return response;
+export async function deleteBotAPI(
+  id: string | number,
+  revision?: string | number,
+  workflowRevision?: string | number
+) {
+  const exact = (value: unknown): string => {
+    if (
+      (typeof value !== 'number' && typeof value !== 'string') ||
+      (typeof value === 'number' && !Number.isSafeInteger(value)) ||
+      !/^[0-9]{1,18}$/.test(String(value))
+    )
+      throw new Error('删除前须读取当前记录的准确revision');
+    return String(value);
+  };
+  const version = exact(revision);
+  if (
+    !/^[1-9][0-9]{0,17}$/.test(String(id)) ||
+    (typeof id === 'number' && !Number.isSafeInteger(id))
+  )
+    throw new Error('智能体ID无效');
+  return api.delete('/sparkbot/deleteBot', {
+    params: {
+      id,
+      revision: version,
+      ...(workflowRevision !== undefined
+        ? { workflowRevision: exact(workflowRevision) }
+        : {}),
+    },
+    headers: { 'If-Match': `"${version}"` },
+  });
 }
 
 export async function getAvailableAppIdList(params: any) {
@@ -93,9 +121,11 @@ export async function getFilterUser(params: any) {
   return response.data.data;
 }
 
-export async function avatarImageGenerate(content: any) {
-  const response = await api.get(`/image/gen?content=${content}`);
-  return response;
+export async function avatarImageGenerate(
+  content: string,
+  signal?: AbortSignal
+) {
+  return generateOwnedImage(content, signal);
 }
 
 export async function modelAuthStatus(appId: any) {

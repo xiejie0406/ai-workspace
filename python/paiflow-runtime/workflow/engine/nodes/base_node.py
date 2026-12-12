@@ -1173,11 +1173,9 @@ class BaseLLMNode(BaseNode):
                         payload_comp_history.pop(0)
         # If it's an image understanding model, reserve the first position in array for image
         if image_url:
-            from worker.errors import WorkerError
-            from worker.task_runner import current_context
-            error = WorkerError("TOOL_POLICY_DENIED", "原任意图片 URL 下载已停用，须使用中心授权多模态资源")
-            current_context().boundary_failure = error
-            raise error
+            from worker.model_images import reference_message
+            image_msg = reference_message(image_url)
+            span_context.add_info_events({"image": str(image_url)})
         # Don't upload base64
         if image_msg:
             span_context.add_info_events(

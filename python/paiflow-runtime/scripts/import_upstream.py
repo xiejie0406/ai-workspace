@@ -28,7 +28,7 @@ def main() -> None:
             reason = "原外部集成/配置测试与执行脚本留在只读参考源，未自动运行"
         elif path.name in {"main.py", "conftest.py"}:
             reason = "旧服务/管理 API 启动入口不进入 Worker"
-        elif "api" in parts and "schemas" not in parts and path.name != "__init__.py":
+        elif "api" in parts and "schemas" not in parts and "schema" not in parts and path.name != "__init__.py":
             reason = "旧控制面路由不进入 Worker；协议 schemas 单独保留"
         if reason:
             excluded.append({"source": relative.as_posix(), "reason": reason})
@@ -54,6 +54,17 @@ def main() -> None:
         destination.write_bytes(output)
         entries.append({"source": relative.as_posix(), "sha256Original": digest(original),
                         "sha256Introduced": digest(output), "removedExecutableExampleLines": removed})
+    resources = []
+    for path in sorted((source / "core/plugin/link/utils/json_schemas/schema_files").glob("*.json")):
+        relative = path.relative_to(source / "core")
+        destination = target / relative
+        if destination.exists():
+            raise RuntimeError(f"拒绝覆盖已有迁移资源：{relative}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        original = path.read_bytes()
+        destination.write_bytes(original)
+        resources.append({"source": relative.as_posix(), "sha256Original": digest(original),
+                          "sha256Introduced": digest(original)})
     for group in ("workflow", "agent", "plugin/link", "plugin/aitools", "common"):
         for name in ("pyproject.toml", "uv.lock", "poetry.lock"):
             path = source / "core" / group / name
@@ -64,7 +75,7 @@ def main() -> None:
     for name in ("LICENSE", "NOTICE"):
         (target / name).write_bytes((source / name).read_bytes())
     (target / "import-manifest.json").write_text(json.dumps({"source": "参考项目/PaiFlow-main/core",
-        "files": entries, "excluded": excluded, "note": "sha256Introduced 是引入时基线，适配后的当前内容另按 diff/检查核对；无敏感原文"},
+        "files": entries, "resources": resources, "excluded": excluded, "note": "sha256Introduced 是引入时基线，适配后的当前内容另按 diff/检查核对；无敏感原文"},
         ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"introducedPythonFiles": len(entries), "excludedPythonFiles": len(excluded),
                       "strippedExecutableExamples": sum(bool(x["removedExecutableExampleLines"]) for x in entries)}))

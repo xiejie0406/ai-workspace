@@ -10,6 +10,9 @@ public interface AgentMapper {
     AgentRecord lock(@Param("id") long id);
     AgentRecord byWorkflow(@Param("workflowId") long workflowId);
     long count(@Param("spaceId") long spaceId,@Param("search") String search,@Param("version") Integer version);
+    long countWithIds(@Param("spaceId") long spaceId,@Param("search") String search,@Param("version") Integer version,@Param("ids") List<Long> ids,@Param("exclude") boolean exclude);
+    List<AgentRecord> listWithIds(@Param("spaceId") long spaceId,@Param("search") String search,@Param("version") Integer version,@Param("sort") String sort,@Param("offset") long offset,@Param("limit") int limit,@Param("ids") List<Long> ids,@Param("exclude") boolean exclude);
+    List<AgentRecord> publicationList(@Param("spaceId")long spaceId,@Param("search")String search,@Param("version")Integer version,@Param("sort")String sort,@Param("direction")String direction,@Param("offset")long offset,@Param("limit")int limit,@Param("ids")List<Long> ids,@Param("exclude")boolean exclude);
     List<AgentRecord> list(@Param("spaceId") long spaceId,@Param("search") String search,@Param("version") Integer version,@Param("sort") String sort,@Param("offset") long offset,@Param("limit") int limit);
     long countName(@Param("spaceId") long spaceId,@Param("name") String name,@Param("excludeId") Long excludeId);
     long countOwner(@Param("spaceId") long spaceId,@Param("ownerUserId") long ownerUserId);

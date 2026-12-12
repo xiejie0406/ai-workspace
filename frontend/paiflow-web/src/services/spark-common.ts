@@ -1,3 +1,10 @@
+import { generateOwnedAvatar } from './avatar-generation';
+import {
+  readLegacyApiInfo,
+  createLegacyApi,
+  type LegacyApiSelection,
+} from './api-publication';
+import { botAssist } from './bot-assist';
 import http from '../utils/http';
 import qs from 'qs';
 import { Base64 } from 'js-base64';
@@ -46,8 +53,11 @@ export const modifyNickname = (params: any): Promise<any> => {
 };
 
 // ai生成助手封面图
-export const aiGenerateCover = (params: any): Promise<any> => {
-  return http.post(`/bot/ai-avatar-gen `, params);
+export const aiGenerateCover = (
+  params: any,
+  signal?: AbortSignal
+): Promise<string> => {
+  return generateOwnedAvatar(params, signal);
 };
 
 export interface ModelListData {
@@ -252,7 +262,7 @@ export const getOrderList = (): Promise<any[]> => {
 
 // api详情
 export const getApiInfo = (botId: string) => {
-  return http.get(`/publish-api/get-bot-api-info?botId=${botId}`);
+  return readLegacyApiInfo(botId);
 };
 
 // 获取api 实时用量
@@ -261,8 +271,8 @@ export const getApiUsage = (botId: any) => {
 };
 
 // 创建助手api
-export const createApi = (params: { botId: string; appId: string }) => {
-  return http.post(`/publish-api/create-bot-api`, params);
+export const createApi = (params: LegacyApiSelection) => {
+  return createLegacyApi(params);
 };
 
 // create app of user
@@ -304,13 +314,13 @@ export const getWebAppUsageChart = (
 
 // 用量监控
 export const aiGenPrologue = (name: any) => {
-  return http.post(`/bot/ai-prologue-gen`, name);
+  return botAssist('bot-prologue', name);
 };
 
 // 一句话创建助手
 export const quickCreateBot = (str: string) => {
   // const params: any = { sentence: str };
-  return http.post(`/bot/ai-sentence-gen?sentence=${str}`);
+  return botAssist('bot-sentence', { sentence: str });
 };
 
 // 模板创建
@@ -334,14 +344,7 @@ export const getDataSource = () => {
 
 // 生成输入示例
 export const generateInputExample = (params: any) => {
-  return http({
-    url: `/bot/generate-input-example`,
-    method: 'POST',
-    data: params,
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  return botAssist('bot-input-example', params);
 };
 
 /**
@@ -375,7 +378,7 @@ export const getBotTemplate = (botId?: any) => {
 
 // 生成开场白
 export const generatePrologue = (params: { name: string; botDesc: string }) => {
-  return http.post(`/bot/ai-prologue-gen`, params);
+  return botAssist('bot-prologue', params);
 };
 
 // 编辑已上架bot

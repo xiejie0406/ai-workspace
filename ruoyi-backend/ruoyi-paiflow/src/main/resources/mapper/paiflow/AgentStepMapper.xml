@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.AgentStepMapper">
+ <resultMap id="step" type="java.util.HashMap">
+  <id property="stepId" column="stepId"/><result property="operationId" column="operationId"/><result property="ordinal" column="ordinal"/>
+  <result property="kind" column="kind"/><result property="resourceId" column="resourceId"/><result property="requestJson" column="requestJson"/>
+  <result property="requestHash" column="requestHash"/><result property="snapshotHash" column="snapshotHash"/><result property="transcriptHash" column="transcriptHash"/>
+  <result property="state" column="state"/><result property="resultJson" column="resultJson"/><result property="stopProofId" column="stopProofId"/><result property="failureKind" column="failureKind"/>
+ </resultMap>
+ <resultMap id="frame" type="java.util.HashMap"><result property="seq" column="seq"/><result property="rawJson" column="rawJson"/><result property="rawHash" column="rawHash"/></resultMap>
+ <sql id="fields">step_id AS stepId, operation_id AS operationId, ordinal_no AS ordinal, kind, resource_id AS resourceId, request_json AS requestJson, request_hash AS requestHash, snapshot_hash AS snapshotHash, transcript_hash AS transcriptHash, state, result_json AS resultJson, stop_proof_id AS stopProofId, failure_kind AS failureKind</sql>
+ <select id="list" resultMap="step">SELECT <include refid="fields"/> FROM paiflow_agent_step WHERE operation_id=#{operation} ORDER BY ordinal_no</select>
+ <select id="find" resultMap="step">SELECT <include refid="fields"/> FROM paiflow_agent_step WHERE step_id=#{id} FOR UPDATE</select>
+ <insert id="insert">INSERT INTO paiflow_agent_step(step_id,operation_id,ordinal_no,kind,resource_id,request_json,request_hash,snapshot_hash,transcript_hash,state) VALUES(#{r.stepId},#{r.operationId},#{r.ordinal},#{r.kind},#{r.resourceId},#{r.requestJson},#{r.requestHash},#{r.snapshotHash},#{r.transcriptHash},'DISPATCHING')</insert>
+ <update id="complete">UPDATE paiflow_agent_step SET state='COMPLETED',result_json=#{result},stop_proof_id=#{proof},updated_at=CURRENT_TIMESTAMP WHERE step_id=#{id} AND state IN ('DISPATCHING','EFFECT_UNKNOWN')</update>
+ <update id="unknown">UPDATE paiflow_agent_step SET state='EFFECT_UNKNOWN',failure_kind=#{kind},updated_at=CURRENT_TIMESTAMP WHERE step_id=#{id} AND state='DISPATCHING'</update>
+ <update id="notDispatched">UPDATE paiflow_agent_step SET state='FAILED',failure_kind='NOT_DISPATCHED',stop_proof_id=#{proof},updated_at=CURRENT_TIMESTAMP WHERE step_id=#{id} AND state='DISPATCHING'</update>
+ <update id="stopped">UPDATE paiflow_agent_step SET state='CANCELLED',stop_proof_id=#{proof},updated_at=CURRENT_TIMESTAMP WHERE step_id=#{id} AND state IN ('DISPATCHING','EFFECT_UNKNOWN')</update>
+ <select id="frames" resultMap="frame">SELECT sequence_no AS seq,raw_json AS rawJson,raw_hash AS rawHash FROM paiflow_agent_step_frame WHERE step_id=#{id} ORDER BY sequence_no</select>
+ <insert id="frame">INSERT INTO paiflow_agent_step_frame(step_id,sequence_no,raw_json,raw_hash) VALUES(#{id},#{seq},#{json},#{hash})</insert>
+ <select id="modelCalls" resultType="long">SELECT (SELECT COUNT(*) FROM paiflow_agent_step s JOIN paiflow_agent_operation a ON a.id=s.operation_id WHERE a.run_id=#{run} AND s.kind='MODEL' AND s.resource_id=#{resource})+(SELECT COUNT(*) FROM paiflow_model_operation m WHERE m.run_id=#{run} AND m.resource_id=#{resource})</select>
+ <select id="capabilityCalls" resultType="long">SELECT COUNT(*) FROM paiflow_agent_step s JOIN paiflow_agent_operation a ON a.id=s.operation_id WHERE a.run_id=#{run} AND s.kind=#{kind} AND s.resource_id=#{resource}</select>
+ <resultMap id="reservation" type="java.util.HashMap"><result property="parametersJson" column="parametersJson" javaType="java.lang.String"/><result property="approvalJson" column="approvalJson" javaType="java.lang.String"/><result property="requestJson" column="requestJson" javaType="java.lang.String"/><result property="profileJson" column="profileJson" javaType="java.lang.String"/><result property="engine" column="engine" javaType="java.lang.String"/></resultMap>
+ <select id="modelReservations" resultMap="reservation">SELECT m.parameters_json AS parametersJson,m.approval_json AS approvalJson,NULL AS requestJson,NULL AS profileJson,r.engine_profile AS engine FROM paiflow_model_operation m JOIN paiflow_run r ON r.id=m.run_id WHERE m.run_id=#{run} AND m.resource_id=#{resource} UNION ALL SELECT NULL AS parametersJson,NULL AS approvalJson,s.request_json AS requestJson,a.profile_json AS profileJson,'python' AS engine FROM paiflow_agent_step s JOIN paiflow_agent_operation a ON a.id=s.operation_id WHERE a.run_id=#{run} AND s.kind='MODEL' AND s.resource_id=#{resource}</select>
+</mapper>

@@ -49,6 +49,7 @@ public final class CenterModelConsumer {
         final Map<String,Object> binding;
         volatile String id;
         volatile boolean pending = true;
+        volatile String terminalState,stopProof;
         long cursor, bytes;
         Long finishSeq;
         String finishReason;
@@ -126,11 +127,15 @@ public final class CenterModelConsumer {
         binding.put("workflowVersionId",assignment.workflowVersionId());binding.put("dslHash",assignment.dslHash());binding.put("nodeId",req.getNodeId());binding.put("iterationId",null);
         binding.put("resourceId",ref);binding.put("resourceVersion",resource.get("version"));binding.put("provider","openai");
         Call call=new Call(binding);
-        if(calls.putIfAbsent(req.getNodeId(),call)!=null)throw unknown("同一固定模型节点不能重新派发费用操作",null);
+        int ordinal=JavaNodeAttemptScope.ordinal(req.getNodeId());
+        if(ordinal>0)binding.put("nodeAttempt",ordinal);
+        if(JavaNodeAttemptScope.admit(()->calls.putIfAbsent(req.getNodeId()+"#"+ordinal,call))!=null)throw unknown("同一固定模型节点不能重新派发费用操作",null);
         String key=assignment.runId()+":"+assignment.attempt()+":"+req.getNodeId()+":model.invoke:"+hash(parameters);
+        if(ordinal>0)key+=":nodeAttempt:"+ordinal;
         StringBuilder content=new StringBuilder(),reason=new StringBuilder();
         try {
-            Map<String,Object> start=center.operation(lease(),req.getNodeId(),"model.invoke",parameters,key);
+            JavaNodeAttemptScope.check();
+            Map<String,Object> start=center.operation(lease(),req.getNodeId(),"model.invoke",parameters,key,ordinal);
             checkBinding(call,start,Set.of("state"));
             if(!"RUNNING".equals(start.get("state")))throw unknown("模型初始许可状态无效",null);
             call.id=text(start.get("operationId"),128); call.binding.put("operationId",call.id);
@@ -200,10 +205,26 @@ public final class CenterModelConsumer {
         Object failure=page.get("failureKind"); long next=integer(page.get("nextCursor"),0,10000),last=integer(page.get("lastSeq"),0,10000);
         List<?> frames=list(page.get("frames")); boolean done=Boolean.TRUE.equals(page.get("done"));
         Long finish=page.get("finishSeq")==null?null:integer(page.get("finishSeq"),1,last);
+        if(page.containsKey("stopped")) {
+            if(!(page.get("stopped") instanceof Boolean))throw unknown("模型停止标记无效",null);
+            Object proof=page.get("proofId");
+            if(Boolean.TRUE.equals(page.get("stopped"))) {
+                if(!Set.of("COMPLETED","FAILED","CANCELLED").contains(actual)||!(proof instanceof String p)||p.isBlank()||p.length()>256)throw unknown("模型停止证明无效",null);
+                call.terminalState=actual;call.stopProof=(String)proof;
+            } else if(proof!=null)throw unknown("模型未停止却给出证明",null);
+        }
         if(!STATES.contains(state)||!STATES.contains(actual)||!(page.get("done") instanceof Boolean)||frames.size()>64||next!=call.cursor+frames.size()||next>last
                 ||failure!=null&&!FAILURES.contains(failure)||"FAILED".equals(actual)&&failure==null
                 ||done!=(next==last&&!"RUNNING".equals(actual))||!state.equals(done?actual:"RUNNING")
                 ||"COMPLETED".equals(actual)&&(finish==null||failure!=null))throw unknown("模型分页状态/游标无效",null);
+        if("FAILED".equals(actual)&&Set.of("authorization","budget","lease","cancelled").contains(String.valueOf(failure))) {
+            if(call.stopProof!=null)call.pending=false;
+            throw new WorkerException("MODEL_POLICY_DENIED","中心模型控制许可已拒绝，不能以重试或默认输出继续");
+        }
+        if("FAILED".equals(actual)&&finish==null&&done&&call.stopProof!=null) {
+            call.pending=false;
+            throw new WorkerException("NODE_EXECUTION_FAILED","中心模型已确认失败且物理停止");
+        }
         if(Set.of("CANCELLED","EFFECT_UNKNOWN").contains(actual)||"FAILED".equals(actual)&&!("provider".equals(failure)&&finish!=null))throw unknown("中心模型未确认完整原流",null);
         ObjectMapper mapper=new ObjectMapper();
         for(Object raw:frames) {
@@ -234,6 +255,8 @@ public final class CenterModelConsumer {
     }
     private void checkBinding(Call call,Map<String,Object> ack,Set<String> extra) {
         Set<String> fields=new HashSet<>(BINDING);fields.addAll(extra);
+        if(call.binding.containsKey("nodeAttempt"))fields.add("nodeAttempt");
+        if(ack!=null&&extra.equals(FRAME_FIELDS)&&(ack.containsKey("stopped")||ack.containsKey("proofId"))){fields.add("stopped");fields.add("proofId");}
         if(ack==null||!ack.keySet().equals(fields)||JSON.toJSONBytes(ack,JSONWriter.Feature.WriteMapNullValue).length>2*1024*1024)throw unknown("模型回执字段/预算无效",null);
         for(var entry:call.binding.entrySet()) {
             if("attempt".equals(entry.getKey())){if(integer(ack.get("attempt"),1,Integer.MAX_VALUE)!=assignment.attempt())throw unknown("模型attempt不一致",null);}
@@ -243,13 +266,20 @@ public final class CenterModelConsumer {
     }
     boolean hasPending(){return calls.values().stream().anyMatch(c->c.pending);}
     boolean hasUnknown(){return unknown.get();}
+    void requireFailedStopped(String nodeId,int ordinal) {
+        var call=calls.get(nodeId+"#"+ordinal);
+        if(call==null)return;
+        if(call.pending||!Set.of("FAILED","CANCELLED").contains(String.valueOf(call.terminalState))||call.stopProof==null)
+            throw unknown("模型节点失败没有物理停止证明，禁止继续或重试",null);
+    }
+    void stopNodeAttempt(String nodeId,int ordinal){var call=calls.get(nodeId+"#"+ordinal);if(call!=null&&call.pending&&call.id!=null)stop(call);}
     void stopPending(){for(Call c:calls.values())if(c.pending&&c.id!=null)stop(c);}
     private void stop(Call call) {
         try {
             Map<String,Object> ack=center.cancelOperation(lease(),call.id);checkBinding(call,ack,Set.of("state","stopped","proofId"));
             if(!(ack.get("stopped") instanceof Boolean)||!STATES.contains(ack.get("state")))throw unknown("模型停止回执无效",null);
             if(Boolean.TRUE.equals(ack.get("stopped"))&&Set.of("COMPLETED","FAILED","CANCELLED").contains(ack.get("state"))
-                    &&ack.get("proofId") instanceof String p&&!p.isBlank()){call.pending=false;return;}
+                    &&ack.get("proofId") instanceof String p&&!p.isBlank()){call.pending=false;call.terminalState=(String)ack.get("state");call.stopProof=p;return;}
         }catch(RuntimeException ignored){ /* 未确认必须保留pending，不能因本地dispose假称供应商停止。 */ }
         unknown.set(true);
     }

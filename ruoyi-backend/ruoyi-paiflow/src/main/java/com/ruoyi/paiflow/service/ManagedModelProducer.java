@@ -24,6 +24,8 @@ public class ManagedModelProducer implements ProducerBridge {
     private final ConcurrentMap<String,Handle> active=new ConcurrentHashMap<>();
     private static final class Handle {final PrivateGrant grant;volatile Call call;volatile WebSocket socket;final AtomicBoolean cancelled=new AtomicBoolean();Handle(PrivateGrant g){grant=g;}}
     public ManagedModelProducer(ManagedModelRuntime runtime,ModelPrivateTransport transport){this.runtime=runtime;this.transport=transport;}
+    private org.springframework.beans.factory.ObjectProvider<ModelImageSources> images;
+    @org.springframework.beans.factory.annotation.Autowired public void useImages(org.springframework.beans.factory.ObjectProvider<ModelImageSources> value){images=value;}
     @Override public boolean available(ModelRuntimeCatalog.FixedModel m){try{return runtime.profile(m).isInvocationAllowed() && Set.of("openai","xinghuo").contains(m.provider());}catch(RuntimeException e){return false;}}
     @Override public DispatchAck submit(PrivateGrant grant,ProducerCallbacks callbacks){
         var handle=new Handle(grant);if(active.putIfAbsent(grant.operationId(),handle)!=null)throw error("操作已存在私有派发",409);
@@ -36,6 +38,7 @@ public class ManagedModelProducer implements ProducerBridge {
             var p=JSON.parseObject(h.grant.parametersJson());var profile=runtime.profileByGrant(h.grant);
             Duration remaining=Duration.between(Instant.now(),h.grant.deadline());if(remaining.isNegative() || remaining.isZero())throw error("模型调用期限已过",403);
             int seconds=(int)Math.min(profile.getTimeoutSeconds(),Math.max(1,(remaining.toMillis()+999)/1000));
+            if(p.getJSONArray("messages").stream().anyMatch(raw->raw instanceof JSONObject m&&"image".equals(m.get("content_type")))){assertActive(h,cb);var source=images==null?null:images.getIfAvailable();if(source==null)throw error("模型图片私有字节端口未装配",503);p=source.privateParameters(h.grant);}
             String provider=p.getString("provider");var packet=ModelProviderWire.request(p,h.grant.privateMaterial(),h.grant.providerUid(),true,h.grant.engineProfile());
             String wire="xinghuo".equals(provider)?canonicalSparkWire(packet,profile.getMaxRequestBytes()):canonical(packet,profile.getMaxRequestBytes());
             URI target=URI.create("openai".equals(provider)?h.grant.privateMaterial().baseUrl()+"/chat/completions":h.grant.privateMaterial().baseUrl());

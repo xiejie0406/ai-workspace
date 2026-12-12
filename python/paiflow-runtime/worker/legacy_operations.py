@@ -7,8 +7,9 @@ from types import SimpleNamespace
 from workflow.exception.e import CustomException
 
 from .errors import CenterUnavailable, WorkerError
+from .node_failure import check_node_failure, original_node_failure
 from .events import _validate_payload
-from .node_context import CURRENT_ITERATION_ID
+from .node_context import CURRENT_ITERATION_ID, CURRENT_NODE_ATTEMPT
 from .task_runner import READ_ONLY_OPERATIONS, _same_json, current_context
 
 
@@ -36,6 +37,10 @@ async def bound_resource(node, resource_id, kind, expected):
     if kind == 'tool' and formal_tool(resource_id):
         check_resource(resource_id, snapshot)
         check_resource(resource_id, resource)
+    elif kind == 'mcp' and resource_id.startswith('mcp:'):
+        from .agent_contract import check_mcp
+        check_mcp(resource_id, snapshot)
+        check_mcp(resource_id, resource)
     else:
         _validate_payload(snapshot)
         _validate_payload(resource)
@@ -63,13 +68,15 @@ def _authorized(node, operation):
 
 
 def _binding(ack, body):
-    return isinstance(ack, dict) and all(_same_json(ack.get(k), body[k]) for k in
+    return isinstance(ack, dict) and (('nodeAttempt' not in ack and CURRENT_NODE_ATTEMPT.get() == 0) or (type(ack.get('nodeAttempt')) is int and ack['nodeAttempt'] > 0 and ack['nodeAttempt'] == CURRENT_NODE_ATTEMPT.get())) and ack.get('iterationId') == CURRENT_ITERATION_ID.get() and all(_same_json(ack.get(k), body[k]) for k in
         ("kind", "provider", "resourceId", "resourceVersion", "resourceBindings"))
 
 
 def _key(context, node, operation, fingerprint):
     parts = [context.assignment.run_id, context.assignment.lease_id, context.assignment.attempt,
              node.node_id, CURRENT_ITERATION_ID.get(), operation, fingerprint]
+    if CURRENT_NODE_ATTEMPT.get():
+        parts.append({'nodeAttempt': CURRENT_NODE_ATTEMPT.get()})
     return "operation_" + hashlib.sha256(json.dumps(parts, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -215,30 +222,36 @@ async def response_stream(node, operation, body, fingerprint, profile):
             cursor = ack["nextCursor"]
             if cursor > 10000:
                 raise WorkerError("DSL_INVALID", "原能力帧数超过预算")
-            provider_failed = ack["state"] == "FAILED" and ack.get("failureKind") == "provider" and ack["done"] is True
+            node_failure = check_node_failure(ack)
+            provider_failed = ack["state"] == "FAILED" and ack.get("failureKind") == "provider"
             if provider_failed:
-                if len(ack["frames"]) != 1:
-                    raise WorkerError("DSL_INVALID", "Provider失败须有一个合法原错误帧")
-                _frame(profile, ack["frames"][0], True)
-                ended = True
-            elif ack["state"] not in {"RUNNING", "COMPLETED"} or ack.get("failureKind") is not None:
+                # 已确认失败的远端任务仍可有多页真实成功前缀；原非零帧只能是最终页的末帧。
+                if ack["done"]:
+                    if not ack["frames"]:
+                        raise WorkerError("DSL_INVALID", "Provider失败缺少合法原错误帧")
+                    _frame(profile, ack["frames"][-1], True)
+            elif node_failure is None and (ack["state"] not in {"RUNNING", "COMPLETED"} or ack.get("failureKind") is not None):
                 raise WorkerError("EFFECT_UNKNOWN" if ack["state"] == "EFFECT_UNKNOWN" else "RESOURCE_UNAVAILABLE",
                                   "正式能力未完成，不能沿原默认分支继续")
-            if (ack["done"] != (ack["state"] in {"COMPLETED", "FAILED"})
+            if node_failure is None and (ack["done"] and ack["state"] not in {"COMPLETED", "FAILED"}
+                    or ack["state"] in {"COMPLETED", "FAILED"} and not ack["done"] and not ack["frames"]
                     or ack["done"] and not ack["frames"] and profile != "rpa"):
                 raise WorkerError("DSL_INVALID", "原能力结束状态不完整")
             for index, frame in enumerate(ack["frames"]):
                 last_frame_at = asyncio.get_running_loop().time()
                 _validate_payload(frame)
-                terminal = _frame(profile, frame, provider_failed)
+                last = index == len(ack["frames"]) - 1
+                failed_frame = provider_failed and ack["done"] and last
+                terminal = _frame(profile, frame, failed_frame)
+                if failed_frame:
+                    ended = True
                 encoded = json.dumps(frame, ensure_ascii=False, allow_nan=False) if isinstance(frame, dict) else frame
                 byte_count += len(encoded.encode("utf-8"))
                 if byte_count > 8 * 1024 * 1024:
                     raise WorkerError("DSL_INVALID", "原能力帧字节超过预算")
-                last = index == len(ack["frames"]) - 1
                 if terminal and not (ack["done"] and last):
                     raise WorkerError("RESOURCE_UNAVAILABLE", "原终帧尚未获中心结束确认")
-                if ack["done"] and last:
+                if ack["done"] and last and node_failure is None:
                     if not terminal and profile != "rpa":
                         raise WorkerError("RESOURCE_UNAVAILABLE", "原能力缺少终帧")
                     ended = True
@@ -246,6 +259,8 @@ async def response_stream(node, operation, body, fingerprint, profile):
                 yield (prefix + encoded + "\n").encode("utf-8")
             if ack["done"]:
                 ended = True
+                if node_failure is not None:
+                    raise original_node_failure(node_failure)
                 return
             if not ack["frames"]:
                 await asyncio.sleep(.05)
@@ -292,9 +307,22 @@ async def response_stream(node, operation, body, fingerprint, profile):
 def _frame(profile, frame, failed):
     if profile == "knowledge-pro" and frame == "[DONE]" and not failed:
         return True
-    if not isinstance(frame, dict) or type(frame.get("code", 0)) is not int:
+    if profile == "rpa":
+        try:
+            # 原Pydantic模型允许无损整数的字符串/数值，继续交原节点消费而不篡改帧。
+            from workflow.engine.nodes.rpa.rpa_node import _StreamResponse
+            code = _StreamResponse.model_validate(frame).code
+        except Exception:
+            raise WorkerError("DSL_INVALID", "原RPA返回形状无效") from None
+    elif profile in {"agent", "knowledge-pro"}:
+        if not isinstance(frame, dict):
+            raise WorkerError("DSL_INVALID", "原Agent返回形状无效")
+        # 原Agent直接以Python ==0判断，False/0.0与0相等，不改写原帧。
+        code = frame.get("code", 0)
+    elif not isinstance(frame, dict) or type(frame.get("code", 0)) is not int:
         raise WorkerError("DSL_INVALID", "原能力帧形状无效")
-    code = frame.get("code", 0)
+    else:
+        code = frame.get("code", 0)
     if failed:
         if code == 0 or not isinstance(frame.get("message", ""), str):
             raise WorkerError("DSL_INVALID", "Provider失败缺少原非零错误码")
@@ -306,16 +334,14 @@ def _frame(profile, frame, failed):
             raise WorkerError("DSL_INVALID", "原RPA返回形状无效")
         return False
     if profile == "knowledge-pro":
-        data = frame.get("data")
-        if (not isinstance(data, dict) or data.get("content_type", "answer") not in {"answer", "knowledge_metadata"}
-                or not isinstance(data.get("content", ""), str if data.get("content_type", "answer") == "answer" else list)):
-            raise WorkerError("DSL_INVALID", "专业RAG原answer/metadata帧无效")
+        # 原节点在data缺省时使用{}，content_type和metadata的类型由原算法及VariablePool决定。
+        # 此处只核传输对象；不能把0.0/False改成错误，也不替换原值。
         return False
     choices = frame.get("choices")
-    if (not isinstance(choices, list) or len(choices) > 1 or not isinstance(frame.get("usage", {}), dict)
+    if (not isinstance(choices, list) or len(choices) > 128 or frame.get("usage") is not None and not isinstance(frame.get("usage"), dict)
             or choices and (not isinstance(choices[0], dict) or not isinstance(choices[0].get("delta"), dict)
-                or any(not isinstance(choices[0]["delta"].get(k, ""), str) for k in ("content", "reasoning_content"))
-                or not isinstance(choices[0]["delta"].get("tool_calls", []), list)
+                or any(choices[0]["delta"].get(k) is not None and not isinstance(choices[0]["delta"].get(k), str) for k in ("content", "reasoning_content"))
+                or choices[0]["delta"].get("tool_calls") is not None and not isinstance(choices[0]["delta"]["tool_calls"], list)
                 or choices[0].get("finish_reason") not in {None, "", "stop"})):
         raise WorkerError("DSL_INVALID", "Agent原choices/tool_calls/usage帧无效")
     return not choices or choices[0].get("finish_reason") == "stop"

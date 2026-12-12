@@ -33,7 +33,7 @@ public class PluginServiceClient {
         Map<String, Object> output;
         if (Objects.equals(node.getData().getNodeParam().get("pluginId"), "tool@8b2262bef821000")) {
             // TTS 工具
-            output = getTtsIntegration().call(nodeState, inputs);
+            output = com.ruoyi.paiflow.worker.service.CenterJavaTtsConsumer.call(nodeState, inputs);
         } else {
             output = aiToolsIntegration.call(nodeState, inputs);
         }

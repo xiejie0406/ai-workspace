@@ -13,17 +13,18 @@
     "paiflow.execution.v4 extractor-parameter/decision-making Prompt/normal/Spark function_call",
     "paiflow.execution.v4 dynamic question-answer chat with consumed checkpoint",
     "openai",
-    "xinghuo"
+    "xinghuo",
+    "python centre-frozen V2 text history and original Decision chat history",
+    "python paiflow.execution.v4 nested iteration with centre-verified instance input and exact operation scope",
+    "python Spark image/imagev3 current SYSTEM_IMAGE with centre-owned fixed PNG/JPEG reference"
   ],
   "x-not-enabled": [
-    "nested iteration",
-    "python V2 conversation history and Decision history",
+    "java nested iteration",
     "java nested history",
-    "multimodal",
     "private Grant HTTP"
   ],
   "x-rules": [
-    "Python普通顶层旧历史由history/python/read按Run/attempt冻结；旧记录只进入原调试chatHistory，不发给Provider。中心私有候选绑定准确快照；追加在原节点格式化成功后、变量池必填写回和完成回调前，原raw开关追加判定与Pydantic读取判定分别保留。V2/Decision历史仍待迁移，接口与隔离证据不代表真实业务通过。",
+    "Python普通顶层旧历史由history/python/read按Run/attempt冻结；旧记录只进入原调试chatHistory，不发给Provider。中心私有候选绑定准确快照；追加在原节点格式化成功后、变量池必填写回和完成回调前，原raw开关追加判定与Pydantic读取判定分别保留。V2/Decision历史复用中心固定源；内部实例仍读本Run初始冻结窗口，接口与隔离证据不代表真实业务通过。",
     "runId来自路径；lease/attempt/node/iteration与完整ACK绑定，workflowVersion/dslHash/resourceVersion由中心不可变版本推出，不信Worker授予权限。模型操作必须已begin且发起者平台/空间权限持续有效。",
     "resourceId是不透明标识；公开模型仅六字段kind/provider/version/modelName/enabled/capabilities，modelName为原domain，version为不可变ModelVersion.id字符串；endpoint/ref/材料不进assignment/events/log。",
     "模型费用须逐次批准、持久配额、固定资源及中心消息来源授权；V4 模式由固定版本决定，不凭 Worker 自报或目录 capability 扩大许可。动态问答依中心 CONSUMED/resume 及先前完成操作的持久原帧复原消息。",
@@ -36,7 +37,8 @@
     "failureKind明确provider/authorization/protocol/transport/deadline，失败没有原合法帧时finishSeq可null，不能触发原DEFAULT。SDK合法usage是累计快照，保最新完整值不累加tokens。",
     "Cancel只确认真实停止事实。未派发可由中心真实未签发状态产生proof；已派发无实际Provider停止/终止proof则stopped=false/EFFECT_UNKNOWN。本地close不证明Provider停，不造费用或回滚。",
     "所有 JSON 整数须拒 bool，未知字段/绑定/游标/版本拒绝；单凭 done 不能完成。JSONSchema 字节注解由 MVC/客户端实际 UTF8 计数执行。私有绑定/规范字节只供中心进程内已装配生产桥，无 Worker 私有 Grant HTTP 路由。",
-    "中心公开 failureKind 保留 lease/cancelled/budget 等真实粘性边界；生产桥仅交脱敏失败事实，本地 close 不等于 Provider 停止或费用回滚。内部逐帧 ACK 必须 RUNNING/done=false/lastSeq=seq；结束 ACK 必须完整绑定、lastSeq/finishSeq/done、state/failureKind 与实际原因一致。"
+    "中心公开 failureKind 保留 lease/cancelled/budget 等真实粘性边界；生产桥仅交脱敏失败事实，本地 close 不等于 Provider 停止或费用回滚。内部逐帧 ACK 必须 RUNNING/done=false/lastSeq=seq；结束 ACK 必须完整绑定、lastSeq/finishSeq/done、state/failureKind 与实际原因一致。",
+    "Python V2文本历史来自同一中心冻结窗口，按原History算法裁剪；原Spark image/imagev3只接固定SYSTEM_IMAGE对象引用及attachmentFiles/modelImageInputs，中心Producer核权限/实际摘要/PNG或JPEG后在私有wire转Base64。公开Worker协议不携图片字节、不下载URL；实际Base64字节计入批准请求及运行预留预算。新代码是否已编译/验证另见唯一实施记录。"
   ],
   "$defs": {
     "LeaseRequest": {
@@ -81,7 +83,7 @@
             {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 2048
             }
           ]
         },
@@ -386,11 +388,15 @@
               "role": {
                 "enum": [
                   "system",
-                  "user"
+                  "user",
+                  "assistant"
                 ]
               },
               "content": {
                 "type": "string"
+              },
+              "content_type": {
+                "const": "text"
               }
             }
           }
@@ -516,7 +522,7 @@
             {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 2048
             }
           ]
         },
@@ -561,7 +567,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "operation": {
           "const": "model.invoke"
@@ -669,7 +675,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "workflowVersionId": {
           "$ref": "#/$defs/PrivateBinding/properties/workflowVersionId"
@@ -960,7 +966,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "workflowVersionId": {
           "$ref": "#/$defs/PrivateBinding/properties/workflowVersionId"
@@ -1294,7 +1300,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "workflowVersionId": {
           "$ref": "#/$defs/PrivateBinding/properties/workflowVersionId"
@@ -1449,7 +1455,56 @@
           "$ref": "#/$defs/OpenAIChatParameters/properties/mode"
         },
         "messages": {
-          "$ref": "#/$defs/OpenAIChatParameters/properties/messages"
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "content"
+                ],
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "system",
+                      "user",
+                      "assistant"
+                    ]
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "const": "text"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "content",
+                  "content_type"
+                ],
+                "properties": {
+                  "role": {
+                    "const": "user"
+                  },
+                  "content_type": {
+                    "const": "image"
+                  },
+                  "content": {
+                    "type": "string",
+                    "pattern": "^paiflow-file:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  }
+                }
+              }
+            ]
+          }
         },
         "options": {
           "$ref": "#/$defs/OpenAIChatParameters/properties/options"
@@ -2200,7 +2255,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "operation": {
           "const": "model.invoke"
@@ -2243,7 +2298,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "operation": {
           "const": "model.invoke"
@@ -2286,7 +2341,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "operation": {
           "const": "model.invoke"
@@ -2322,27 +2377,111 @@
       "description": "原Java SDK八项有效选项；仅固定Java V2运行可批准，参数形状不授予引擎或费用许可。",
       "type": "object",
       "additionalProperties": false,
-      "required": ["resourceId", "resourceVersion", "provider", "modelName", "mode", "messages", "options"],
+      "required": [
+        "resourceId",
+        "resourceVersion",
+        "provider",
+        "modelName",
+        "mode",
+        "messages",
+        "options"
+      ],
       "properties": {
-        "resourceId": {"$ref": "#/$defs/OpenAIChatParameters/properties/resourceId"},
-        "resourceVersion": {"$ref": "#/$defs/OpenAIChatParameters/properties/resourceVersion"},
-        "provider": {"const": "openai"},
-        "modelName": {"$ref": "#/$defs/OpenAIChatParameters/properties/modelName"},
-        "mode": {"const": "chat"},
-        "messages": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["role", "content"], "properties": {"role": {"enum": ["system", "user", "assistant"]}, "content": {"type": "string"}}}},
+        "resourceId": {
+          "$ref": "#/$defs/OpenAIChatParameters/properties/resourceId"
+        },
+        "resourceVersion": {
+          "$ref": "#/$defs/OpenAIChatParameters/properties/resourceVersion"
+        },
+        "provider": {
+          "const": "openai"
+        },
+        "modelName": {
+          "$ref": "#/$defs/OpenAIChatParameters/properties/modelName"
+        },
+        "mode": {
+          "const": "chat"
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "content"
+            ],
+            "properties": {
+              "role": {
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant"
+                ]
+              },
+              "content": {
+                "type": "string"
+              }
+            }
+          }
+        },
         "options": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["maxTokens", "temperature", "topP", "presencePenalty", "frequencyPenalty", "n", "streamUsage", "enableThinking"],
+          "required": [
+            "maxTokens",
+            "temperature",
+            "topP",
+            "presencePenalty",
+            "frequencyPenalty",
+            "n",
+            "streamUsage",
+            "enableThinking"
+          ],
           "properties": {
-            "maxTokens": {"type": ["integer", "null"]},
-            "temperature": {"type": ["number", "null"]},
-            "topP": {"type": ["number", "null"]},
-            "presencePenalty": {"type": ["number", "null"]},
-            "frequencyPenalty": {"type": ["number", "null"]},
-            "n": {"type": ["integer", "null"]},
-            "streamUsage": {"const": true},
-            "enableThinking": {"const": true}
+            "maxTokens": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "temperature": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "topP": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "presencePenalty": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "frequencyPenalty": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "n": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "streamUsage": {
+              "const": true
+            },
+            "enableThinking": {
+              "const": true
+            }
           }
         }
       }
@@ -2350,15 +2489,37 @@
     "JavaOpenAIChatOperationRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["leaseId", "attempt", "nodeId", "iterationId", "operation", "parameters", "idempotencyKey"],
+      "required": [
+        "leaseId",
+        "attempt",
+        "nodeId",
+        "iterationId",
+        "operation",
+        "parameters",
+        "idempotencyKey"
+      ],
       "properties": {
-        "leaseId": {"$ref": "#/$defs/OpenAIChatOperationRequest/properties/leaseId"},
-        "attempt": {"$ref": "#/$defs/OpenAIChatOperationRequest/properties/attempt"},
-        "nodeId": {"$ref": "#/$defs/OpenAIChatOperationRequest/properties/nodeId"},
-        "iterationId": {"type": "null"},
-        "operation": {"const": "model.invoke"},
-        "parameters": {"$ref": "#/$defs/JavaOpenAIChatParameters"},
-        "idempotencyKey": {"$ref": "#/$defs/OpenAIChatOperationRequest/properties/idempotencyKey"}
+        "leaseId": {
+          "$ref": "#/$defs/OpenAIChatOperationRequest/properties/leaseId"
+        },
+        "attempt": {
+          "$ref": "#/$defs/OpenAIChatOperationRequest/properties/attempt"
+        },
+        "nodeId": {
+          "$ref": "#/$defs/OpenAIChatOperationRequest/properties/nodeId"
+        },
+        "iterationId": {
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
+        },
+        "operation": {
+          "const": "model.invoke"
+        },
+        "parameters": {
+          "$ref": "#/$defs/JavaOpenAIChatParameters"
+        },
+        "idempotencyKey": {
+          "$ref": "#/$defs/OpenAIChatOperationRequest/properties/idempotencyKey"
+        }
       },
       "x-status": "requires_fixed_java_v2_run_explicit_profile_and_live_permissions",
       "x-max-json-utf8-bytes": 2097152
@@ -2410,7 +2571,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "workflowVersionId": {
           "$ref": "#/$defs/PrivateBinding/properties/workflowVersionId"
@@ -2479,7 +2640,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "workflowVersionId": {
           "$ref": "#/$defs/PrivateBinding/properties/workflowVersionId"
@@ -2677,7 +2838,7 @@
           "maxLength": 256
         },
         "iterationId": {
-          "type": "null"
+          "$ref": "#/$defs/PrivateBinding/properties/iterationId"
         },
         "workflowVersionId": {
           "$ref": "#/$defs/PrivateBinding/properties/workflowVersionId"

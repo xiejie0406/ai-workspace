@@ -10,6 +10,13 @@
     <if test="version != null">AND version=#{version}</if>
   </sql>
   <select id="count" resultType="long">SELECT COUNT(*) FROM paiflow_agent WHERE <include refid="filters"/></select>
+  <sql id="idFilter"><choose><when test="ids != null and !ids.isEmpty()">AND id <if test="exclude">NOT</if> IN <foreach collection="ids" item="candidate" open="(" close=")" separator=",">#{candidate}</foreach></when><when test="!exclude">AND 1=0</when></choose></sql>
+  <select id="countWithIds" resultType="long">SELECT COUNT(*) FROM paiflow_agent WHERE <include refid="filters"/><include refid="idFilter"/></select>
+  <select id="listWithIds" resultType="com.ruoyi.paiflow.domain.AgentRecord">SELECT <include refid="columns"/> FROM paiflow_agent WHERE <include refid="filters"/><include refid="idFilter"/>
+    <choose><when test="sort == 'updateTime'">ORDER BY update_time DESC,id DESC</when><otherwise>ORDER BY create_time DESC,id DESC</otherwise></choose> LIMIT #{limit} OFFSET #{offset}</select>
+  <select id="publicationList" resultType="com.ruoyi.paiflow.domain.AgentRecord">SELECT <include refid="columns"/> FROM paiflow_agent WHERE <include refid="filters"/><include refid="idFilter"/>
+    ORDER BY <choose><when test="sort == 'updateTime'">update_time</when><otherwise>create_time</otherwise></choose>
+    <choose><when test="direction == 'ASC'">ASC,id ASC</when><otherwise>DESC,id DESC</otherwise></choose> LIMIT #{limit} OFFSET #{offset}</select>
   <select id="list" resultType="com.ruoyi.paiflow.domain.AgentRecord">SELECT <include refid="columns"/> FROM paiflow_agent WHERE <include refid="filters"/>
     <choose><when test="sort == 'updateTime'">ORDER BY update_time DESC,id DESC</when><otherwise>ORDER BY create_time DESC,id DESC</otherwise></choose> LIMIT #{limit} OFFSET #{offset}</select>
   <select id="countName" resultType="long">SELECT COUNT(*) FROM paiflow_agent WHERE space_id=#{spaceId} AND name=#{name} AND deleted=0 <if test="excludeId != null">AND id&lt;&gt;#{excludeId}</if></select>

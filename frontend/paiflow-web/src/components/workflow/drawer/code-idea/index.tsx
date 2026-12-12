@@ -6,7 +6,7 @@ import useFlowsManager from '@/components/workflow/store/use-flows-manager';
 import { codeRun } from '@/services/flow';
 import useUserStore from '@/store/user-store';
 import { isJSON } from '@/utils';
-import { fetchEventSource } from '@microsoft/fetch-event-source';
+import { fetchPromptAssist } from '@/utils/prompt-assist';
 import { getCommonConfig } from '@/services/common';
 import MonacoEditor from '@/components/monaco-editor';
 import { useMemoizedFn } from 'ahooks';
@@ -159,10 +159,15 @@ const useAICodeInputBox = ({
       ) || []
     );
   }, [inputs]);
+  const activeHelper = useRef<AbortController | null>(null);
+  useEffect(() => () => activeHelper.current?.abort(), []);
   const handleAiCode = useMemoizedFn(
     (inputPrompt?: string, codeRevision = false): void => {
       if (isReciving) return;
+      activeHelper.current?.abort();
+      textQueue.current = [];
       const controller = new AbortController();
+      activeHelper.current = controller;
       const vars = extractInputs(value || '');
       const params: AICodeParams = {
         code: value || '',
@@ -182,7 +187,7 @@ const useAICodeInputBox = ({
       if (prompt) setRePrompt(prompt);
       setPrompt('');
       handleChangeNodeParam((data, value) => (data.nodeParam.code = value), '');
-      fetchEventSource(getFixedUrl('/prompt/ai-code'), {
+      fetchPromptAssist(getFixedUrl('/prompt/ai-code'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -409,11 +414,26 @@ const IOTestPanel = ({
 
     return result;
   });
+  const activeCodeRun = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      activeCodeRun.current?.abort();
+      activeCodeRun.current = null;
+    },
+    [currentFlow?.flowId]
+  );
   const handleGenerateOutput = useMemoizedFn((): void => {
+    if (activeCodeRun.current && !activeCodeRun.current.signal.aborted) return;
+    if (currentFlow?.revision === undefined) {
+      message.warning('请先读取工作流的准确版本后调试');
+      return;
+    }
     if (!isJSON(input)) {
       message.warning(t('workflow.nodes.codeIDEA.toolInputMustBeJson'));
       return;
     }
+    const controller = new AbortController();
+    activeCodeRun.current = controller;
     setLoading(true);
     const inputObject = JSON.parse(input);
     const variables: Array<{ name: string; content: unknown }> = [];
@@ -428,12 +448,13 @@ const IOTestPanel = ({
     const params: CodeRunParams = {
       code: value || '',
       variables,
-      app_id: currentFlow?.appId,
-      uid: user?.uid.toString(),
       flow_id: currentFlow?.flowId,
+      revision: currentFlow.revision,
     };
-    codeRun(params)
+    codeRun(params, controller.signal)
       .then((res: CodeRunResponse): void => {
+        if (activeCodeRun.current !== controller || controller.signal.aborted)
+          return;
         if (res.code === 0) {
           setOutput(JSON.stringify(res?.data, null, 2));
           message.success(res?.message);
@@ -445,7 +466,24 @@ const IOTestPanel = ({
           setCodeRunningStatus('fail');
         }
       })
-      .finally((): void => setLoading(false));
+      .catch((error: unknown) => {
+        if (activeCodeRun.current !== controller) return;
+        const reason =
+          error instanceof Error
+            ? error.message
+            : error && typeof error === 'object' && 'message' in error
+              ? String(error.message)
+              : '代码执行结果待核对';
+        setErrCodeMsg(reason);
+        setCodeRunningStatus('fail');
+        message.error(reason);
+      })
+      .finally((): void => {
+        if (activeCodeRun.current === controller) {
+          activeCodeRun.current = null;
+          setLoading(false);
+        }
+      });
   });
   return (
     <div className="w-full bg-[#000]">

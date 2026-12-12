@@ -357,6 +357,9 @@ def validate(dsl: dict, run_input: dict) -> IterationBudget | None:
 
 
 def validate_assignment(assignment) -> IterationBudget | None:
+    from .scoped_iteration import validate_assignment as validate_scoped
+    if validate_scoped(assignment):
+        return None
     plan = validate(assignment.dsl, assignment.input)
     if plan is not None and (assignment.resources or assignment.effect_policy.get("mode") != "read_only"
                              or assignment.effect_policy.get("allowedOperations") != []):

@@ -1,0 +1,5 @@
+package com.ruoyi.paiflow.adapter.legacy;
+import com.alibaba.fastjson2.JSONObject;import com.ruoyi.paiflow.service.TtsSigningService;import org.springframework.web.bind.annotation.*;import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+/** 原React FormData接口，无浏览器凭据/出口参数。签名回执不得加入业务审计正文。 */
+@RestController @RequestMapping("/paiflow/legacy/iflygpt/api") @ConditionalOnProperty(prefix="paiflow",name="enabled",havingValue="true")
+public class LegacyTtsSigningController {private final TtsSigningService service;public LegacyTtsSigningController(TtsSigningService service){this.service=service;}@PostMapping("/tts_sign")public LegacyResult<JSONObject> sign(@RequestHeader(value="space-id",required=false)String space,@RequestHeader("X-PaiFlow-Request-Key")String key,@RequestParam String text,@RequestParam("tts")String voice,jakarta.servlet.http.HttpServletResponse response){response.setHeader("Cache-Control","no-store");return LegacyResult.success(service.sign(space,key,text,voice));}}

@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(prefix="paiflow",name="enabled",havingValue="true")
 public class LegacyAgentWorkflowController {
     private final AgentService agents;
+    private com.ruoyi.paiflow.service.LegacyApiPublicationService publications;
+    @org.springframework.beans.factory.annotation.Autowired public void usePublications(com.ruoyi.paiflow.service.LegacyApiPublicationService value){publications=value;}
     public LegacyAgentWorkflowController(AgentService agents) { this.agents=agents; }
     @PostMapping("/workflow/base-save")
     @Log(title="PaiFlow工作流智能体",businessType=BusinessType.UPDATE,isSaveRequestData=false,isSaveResponseData=false)
@@ -23,13 +25,6 @@ public class LegacyAgentWorkflowController {
     @PostMapping("/workflow/copy-bot")
     @Log(title="PaiFlow工作流智能体复制",businessType=BusinessType.INSERT,isSaveRequestData=false,isSaveResponseData=false)
     public LegacyResult<Void> copy(@RequestParam long botId,@RequestHeader(value="space-id",required=false) String space) { agents.legacyCopy(botId,space);return LegacyResult.success(null); }
-    @GetMapping("/workflow/bot/templateGroup")
-    public LegacyResult<Void> templateGroup(@RequestHeader(value="space-id",required=false) String space) { return missingTemplate(space); }
-    @PostMapping("/workflow/bot/templateList")
-    public LegacyResult<Void> template(@RequestHeader(value="space-id",required=false) String space) { return missingTemplate(space); }
-    @PostMapping("/workflow/bot/createFromTemplate")
-    public LegacyResult<Void> createTemplate(@RequestHeader(value="space-id",required=false) String space) { agents.legacyUnavailable(space,"paiflow:agent:create","原工作流模板实体/分组/绑定资料");return LegacyResult.success(null); }
-    private LegacyResult<Void> missingTemplate(String space) { agents.legacyUnavailable(space,"paiflow:agent:query","原工作流模板实体/分组/绑定资料");return LegacyResult.success(null); }
     @PostMapping("/workflow/bot/get-inputs-type")
     @Log(title="PaiFlow智能体输入类型同步",businessType=BusinessType.UPDATE,isSaveRequestData=false,isSaveResponseData=false)
     public LegacyResult<List<LegacyWorkflowInputTypeDto>> inputTypes(@RequestBody JSONObject body,@RequestHeader(value="space-id",required=false) String space,HttpServletResponse response) {
@@ -37,11 +32,9 @@ public class LegacyAgentWorkflowController {
         response.setHeader("ETag","\""+result.agentRevision()+"\"");response.setHeader("X-PaiFlow-Agent-Id",Long.toString(result.agentId()));
         return LegacyResult.success(result.fields().toJavaList(LegacyWorkflowInputTypeDto.class));
     }
-    @PostMapping("/publish/bots/{botId}")
-    @Log(title="PaiFlow智能体发布",businessType=BusinessType.OTHER,isSaveRequestData=false,isSaveResponseData=false)
-    public LegacyResult<Void> publish(@PathVariable long botId,@RequestHeader(value="space-id",required=false) String space) { agents.legacyUnavailableForAgent(botId,space,"真实MARKET/API/MCP/微信/飞书发布与回执");return LegacyResult.success(null); }
     @PostMapping("/workflow/publish")
-    public LegacyResult<Void> publishWorkflow(@RequestBody JSONObject body,@RequestHeader(value="space-id",required=false) String space) { agents.legacyUnavailableForAgent(LegacyBotController.id(body),space,"Tenant App/API发布资源端口");return LegacyResult.success(null); }
+    public LegacyResult<JSONObject> publishWorkflow(@RequestBody JSONObject body,@RequestHeader(value="space-id",required=false) String space) { if(publications==null)throw new com.ruoyi.common.exception.ServiceException("正式API渠道适配未装配",503);return LegacyResult.success(publications.publish(space,body)); }
     @PostMapping("/workflow/updateSynchronize")
-    public LegacyResult<Void> synchronize(@RequestHeader(value="space-id",required=false) String space) { agents.legacyUnavailable(space,"paiflow:agent:edit","原签名远端同步协议；本地绑定已走同一Service");return LegacyResult.success(null); }
+    @Log(title="PaiFlow工作流元数据同步",businessType=BusinessType.UPDATE,isSaveRequestData=false,isSaveResponseData=false)
+    public LegacyResult<Long> synchronize(@RequestHeader(value="space-id",required=false) String space,@RequestBody JSONObject body) { return LegacyResult.success(agents.legacySynchronize(space,body)); }
 }

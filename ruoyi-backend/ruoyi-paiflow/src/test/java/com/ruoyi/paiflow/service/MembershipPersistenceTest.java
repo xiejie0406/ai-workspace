@@ -267,4 +267,12 @@ public class MembershipPersistenceTest {
         members.invite(1,space,List.of(new MembershipService.InviteAdd("ruoyi:44",3)));
         assertEquals(0,mapper.countCapacityInvites(42,team));assertEquals(3,members.userLimit(2,team).used());assertEquals(2,members.userLimit(1,space).used());
     }
+    @Test void invitationLinkReadsOnlyActualInvitedUserWithoutGrantingMembership(){
+        long space=personal();long id=members.invite(1,space,List.of(new MembershipService.InviteAdd("ruoyi:44",3))).get(0);
+        actor.set(43L);assertEquals(404,error(()->members.invitationLinkView(id,null)));assertNull(mapper.member(space,43));
+        actor.set(44L);var view=members.invitationLinkView(id,null);assertEquals(id,view.getLongValue("id"));assertEquals("ruoyi-invite:"+id,view.get("param"));assertEquals(1,view.getIntValue("status"));assertNull(mapper.member(space,44));
+        var forged=new java.util.LinkedHashMap<String,Object>();forged.put("ownerUserId",99L);forged.put("inviteeUserId",44L);forged.put("spaceId",space);forged.put("teamId",null);assertEquals(409,error(()->members.invitationLinkView(id,forged)));assertNull(mapper.member(space,44));
+        members.respondInvitation(id,false,0L);assertEquals(2,members.invitationLinkView(id,null).getIntValue("status"));
+    }
+
 }

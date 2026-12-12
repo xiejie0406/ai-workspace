@@ -46,8 +46,8 @@ public class JavaRunHistoryPersistenceTest {
         try(var sql=connection.createStatement()) {
             sql.execute("CREATE ALIAS UTC_TIMESTAMP FOR 'com.ruoyi.paiflow.service.JavaRunHistoryPersistenceTest.utcNow'");
             sql.execute("CREATE TABLE paiflow_run(id VARCHAR(36) PRIMARY KEY)");
-            for(String name:List.of("013-paiflow-model-operation.sql","021-paiflow-run-history.sql","033-paiflow-java-model-history.sql")) {
-                String ddl=Files.readString(Path.of("sql",name)).replaceAll("(?m)^--.*$","").replace(" CHARACTER SET ascii COLLATE ascii_bin","")
+            for(String name:List.of("013-paiflow-model-operation.sql","021-paiflow-run-history.sql","033-paiflow-java-model-history.sql","078-paiflow-java-history-node-attempt.sql")) {
+                String ddl=Files.readString(Path.of("sql",name)).replaceAll("(?m)^--.*$","").replace(" CHARACTER SET ascii COLLATE ascii_bin","").replace("DROP INDEX uk_paiflow_java_history_node ON paiflow_java_node_history","ALTER TABLE paiflow_java_node_history DROP CONSTRAINT uk_paiflow_java_history_node")
                         .replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin","").replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4","");
                 for(String part:ddl.split(";"))if(!part.isBlank())sql.execute(part);
             }
@@ -108,6 +108,28 @@ public class JavaRunHistoryPersistenceTest {
     void seed()throws Exception{
         for(Object raw:historyGolden.getJSONArray("seed")){var item=(JSONObject)raw;var messages=item.getJSONArray("userInputs");var r=run("值",params(messages.getJSONObject(0).getString("content"),messages.getJSONObject(1).getString("content"),0),CHAT,42,1,2);open(r);
             var model=model(r,item.getJSONArray("llmResponses").getJSONObject(0).getString("content"),item.getJSONArray("llmThinking").getJSONObject(0).getString("content"),false);service.completeJava(r.getId(),NODE,model.getId());}
+    }
+    @Test void retryOpensAnotherActualHalfRoundAndKeepsFailedUserInOriginalWindow()throws Exception {
+        var run=run("首问",params("系统{{x}}","问题{{x}}",2),CHAT,42,1,2);
+        var assignment=ModelMessageSources.sourceObject(run.getAssignmentJson());
+        assignment.getJSONObject("dsl").getJSONArray("nodes").getJSONObject(1).getJSONObject("data").put("retryConfig",JSONObject.of("shouldRetry",true,"maxRetries",1,"errorStrategy",1,"customOutput",new JSONObject()));
+        assignment.put("dslHash",RunJsonBoundary.hashFull(assignment.getJSONObject("dsl")));run.setAssignmentJson(RunJsonBoundary.canonicalFull(assignment));
+        // 本项只核真实033/078开轮与窗口；输入已重建，不冒充实际Worker/Provider执行。
+        var fixedInputs=mock(CompletedOutputSources.class);
+        when(fixedInputs.values(any(),any(),any(),any())).thenReturn(new LinkedHashMap<>(inputs(run)));
+        target.useJavaSources(provider(fixedInputs),spaces,models);
+        var first=open(run);var operation=model(run,"unused","",false);
+        try(var sql=connection.prepareStatement("DELETE FROM paiflow_model_frame WHERE operation_id=?")){sql.setString(1,operation.getId());sql.executeUpdate();}
+        operation.setState("FAILED");operation.setFailureKind("transport");operation.setLastSeq(0L);operation.setFinishSeq(null);operation.setFinishReason(null);operation.setUsageJson(null);operation.setResponseBytes(0L);operation.setStopProofId("isolated-physical-stop");assertEquals(1,models.update(operation));
+        var retry=request(run);retry.put("nodeAttempt",1);
+        var next=service.openJava(run.getId(),worker,retry);
+        assertEquals(1,next.getIntValue("nodeAttempt"));assertEquals(1,next.getJSONObject("snapshot").getIntValue("nodeAttempt"));
+        assertNotEquals(first.get("historyRef"),next.get("historyRef"));assertEquals(1,next.getJSONArray("history").size());
+        var previous=next.getJSONArray("history").getJSONObject(0);assertTrue(previous.getJSONArray("llmResponses").isEmpty());assertEquals(2,previous.getJSONArray("userInputs").size());
+        var proof=service.javaSnapshot(run,node(run),inputs(run),1);assertEquals(3,proof.getJSONArray("messages").size());
+        assertEquals("问题首问",proof.getJSONArray("messages").getJSONObject(1).get("content"));
+        same(next,service.openJava(run.getId(),worker,retry));assertEquals("OPEN",rows.javaRound(run.getId(),1,NODE).get("state"));assertEquals("OPEN",rows.javaAttemptRound(run.getId(),1,NODE,1).get("state"));
+        var third=request(run);third.put("nodeAttempt",2);assertThrows(ServiceException.class,()->service.openJava(run.getId(),worker,third));assertNull(rows.javaAttemptRound(run.getId(),1,NODE,2));
     }
     @Test void actualOriginalTwentyOneConfigurationsMatchSelectionAndProviderMessages()throws Exception {
         seed();var matrix=historyGolden.getJSONArray("matrix");assertEquals(21,matrix.size());

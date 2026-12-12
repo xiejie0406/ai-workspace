@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ruoyi.paiflow.mapper.ModelMapper">
+  <select id="selectable" resultType="com.ruoyi.paiflow.domain.ModelRecord">SELECT <include refid="columns"/> FROM paiflow_model WHERE space_id=#{spaceId} AND deleted=0 AND enabled=1 AND state='VALIDATED' AND latest_version_id IS NOT NULL ORDER BY create_time DESC,id DESC</select>
   <sql id="columns">id,space_id AS spaceId,owner_user_id AS ownerUserId,revision,latest_version_id AS latestVersionId,type,name,state,enabled,configuration_json AS configurationJson,candidate_hash AS candidateHash,credential_version AS credentialVersion,receipt_json AS receiptJson,deleted,create_by AS createBy,update_by AS updateBy,create_time AS createTime,update_time AS updateTime</sql>
   <select id="find" resultType="com.ruoyi.paiflow.domain.ModelRecord">SELECT <include refid="columns"/> FROM paiflow_model WHERE id=#{id} AND deleted=0</select>
   <select id="lock" resultType="com.ruoyi.paiflow.domain.ModelRecord">SELECT <include refid="columns"/> FROM paiflow_model WHERE id=#{id} AND deleted=0 FOR UPDATE</select>

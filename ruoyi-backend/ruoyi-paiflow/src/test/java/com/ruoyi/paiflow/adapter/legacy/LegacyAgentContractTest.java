@@ -50,11 +50,11 @@ class LegacyAgentContractTest {
         var controller=new LegacyBotController(agents,new AgentTemplateCatalog());var body=JSONObject.of("botId",9,"revision",4,"workflowRevision",7);
         for(String condition:new String[]{"*","W/\"4\"","4","\"-1\"","\"9223372036854775808\"","\"3\""})assertThrows(ServiceException.class,()->controller.update(body,"5",condition,"\"7\"",new MockHttpServletResponse()));assertThrows(ServiceException.class,()->controller.update(body,"5","\"4\"","\"8\"",new MockHttpServletResponse()));verifyNoInteractions(agents);
     }
-    @Test void actualSqlPromptSeedsKeepOriginalListShapeAndWorkflowTemplatesRemainUnavailable() throws Exception {
+    @Test void actualSqlPromptSeedsKeepOriginalListShapeAndWorkflowGroupsHaveNoInventedDefaults() throws Exception {
         var catalog=new AgentTemplateCatalog();assertEquals(4,catalog.templates("zh",null).size());assertEquals(4,catalog.templates("en",null).size());assertEquals(7,catalog.types("zh").size());var template=catalog.templates("zh",1623).get(0);assertTrue(template.get("inputExampleList") instanceof com.alibaba.fastjson2.JSONArray);assertTrue(template.get("promptStructList") instanceof com.alibaba.fastjson2.JSONArray);template.put("botName","caller mutation");assertNotEquals("caller mutation",catalog.templates("zh",1623).get(0).getString("botName"));
         mvc.perform(get("/paiflow/legacy/bot/template").param("botId","1623").header("space-id","5")).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(1623));verify(agents).legacyCatalogAccess("5");
         mvc.perform(get("/paiflow/legacy/bot/template").header("space-id","5").header("Accept-Language","en-US,en;q=0.9")).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].language").value("en"));assertEquals(4,catalog.templates("en-US,en;q=0.9",null).size());
-        var controller=new LegacyAgentWorkflowController(agents);doThrow(new ServiceException("未配置",503)).when(agents).legacyUnavailable(eq("5"),eq("paiflow:agent:query"),anyString());assertThrows(ServiceException.class,()->controller.templateGroup("5"));
+        var workflowTemplates=mock(com.ruoyi.paiflow.service.WorkflowTemplateService.class);when(workflowTemplates.groups()).thenReturn(List.of());MockMvcBuilders.standaloneSetup(new LegacyWorkflowTemplateController(workflowTemplates)).build().perform(get("/paiflow/legacy/workflow/bot/templateGroup")).andExpect(status().isOk()).andExpect(jsonPath("$.data").isArray()).andExpect(jsonPath("$.data").isEmpty());verify(workflowTemplates).groups();
     }
     @Test void emptyAndAbsentHeadersReachDefaultCreationWithoutInventingAUserSpaceId() throws Exception {
         var response=JSONObject.of("id",9,"botId",9,"revision",0,"spaceId",null);when(agents.legacyCreate(isNull(),eq(1),any())).thenReturn(response);when(agents.legacyCreate(eq(""),eq(1),any())).thenReturn(response);
@@ -78,5 +78,13 @@ class LegacyAgentContractTest {
     }
     @Test void malformedInputSyncBotIdentityRefusesBeforeServiceOrReceipt() {
         var controller=new LegacyAgentWorkflowController(agents);for(Object bad:List.of(true,0,-1,"nine","9223372036854775808")){var response=new MockHttpServletResponse();assertThrows(ServiceException.class,()->controller.inputTypes(JSONObject.of("botId",bad),"5",response));assertNull(response.getHeader("ETag"));}verifyNoInteractions(agents);
+    }
+    @Test void workflowPublishDelegatesSameFormalApiPreparationWithoutOldTenantAuthority() throws Exception {
+        var publications=mock(com.ruoyi.paiflow.service.LegacyApiPublicationService.class);var controller=new LegacyAgentWorkflowController(agents);controller.usePublications(publications);var body=JSONObject.of("botId",9,"appId","app-one","preparationId","00000000-0000-0000-0000-000000000001","applicationRevision",3,"workflowVersionId",17);when(publications.publish("5",body)).thenReturn(JSONObject.of("state","ACTIVE"));
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/paiflow/legacy/workflow/publish").header("space-id","5").contentType("application/json").content(body.toJSONString())).andExpect(status().isOk()).andExpect(jsonPath("$.data.state").value("ACTIVE"));verify(publications).publish("5",body);verifyNoInteractions(agents);
+    }
+    @Test void synchronizePreservesOriginalEndpointAndDerivesAgentFromCentreWorkflow() throws Exception {
+        var body=JSONObject.of("maasId",12,"workflowRevision",7,"inputExample",com.alibaba.fastjson2.JSONArray.of("a","b","c","d"));when(agents.legacySynchronize("5",body)).thenReturn(9L);
+        mvc.perform(post("/paiflow/legacy/workflow/updateSynchronize").header("space-id","5").contentType("application/json").content(body.toJSONString())).andExpect(status().isOk()).andExpect(jsonPath("$.data").value(9));verify(agents).legacySynchronize("5",body);
     }
 }

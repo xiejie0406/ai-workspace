@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.KnowledgeAclMapper">
+ <resultMap id="acl" type="map"><id property="id" column="id"/><result property="sourceRepoId" column="source_repo_id"/><result property="sourceSpaceId" column="source_space_id"/><result property="sourceOwnerUserId" column="source_owner_user_id"/><result property="targetUserId" column="target_user_id"/><result property="targetRunSpaceId" column="target_run_space_id"/><result property="state" column="state"/><result property="revision" column="revision"/></resultMap>
+ <select id="grant" resultMap="acl">SELECT * FROM paiflow_knowledge_acl WHERE source_repo_id=#{repo} AND target_user_id=#{actor} AND target_run_space_id IN (0,#{space}) AND state='ACTIVE' ORDER BY target_run_space_id DESC LIMIT 1</select>
+ <select id="grants" resultMap="acl">SELECT * FROM paiflow_knowledge_acl WHERE source_repo_id=#{repo} ORDER BY id LIMIT 1001</select>
+ <select id="visibleRepositories" resultType="long">SELECT DISTINCT a.source_repo_id FROM paiflow_knowledge_acl a JOIN paiflow_knowledge_repo r ON r.id=a.source_repo_id AND r.space_id=a.source_space_id AND r.owner_user_id=a.source_owner_user_id AND r.deleted=0 AND r.visibility=1 WHERE a.target_user_id=#{actor} AND a.target_run_space_id IN (0,#{space}) AND a.state='ACTIVE' ORDER BY a.source_repo_id LIMIT 1001</select>
+ <insert id="insert" useGeneratedKeys="true" keyProperty="r.id">INSERT INTO paiflow_knowledge_acl(source_repo_id,source_space_id,source_owner_user_id,target_user_id,target_run_space_id,state,revision,create_time,update_time) VALUES(#{r.sourceRepoId},#{r.sourceSpaceId},#{r.sourceOwnerUserId},#{r.targetUserId},#{r.targetRunSpaceId},'ACTIVE',0,UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="activate">UPDATE paiflow_knowledge_acl SET state='ACTIVE',revision=revision+1,update_time=UTC_TIMESTAMP() WHERE id=#{id} AND revision=#{revision} AND state='REVOKED'</update>
+ <update id="revoke">UPDATE paiflow_knowledge_acl SET state='REVOKED',revision=revision+1,update_time=UTC_TIMESTAMP() WHERE id=#{id} AND revision=#{revision} AND state='ACTIVE'</update>
+ <resultMap id="source" type="map"><result property="aclId" column="acl_id"/><result property="sourceHash" column="source_hash"/></resultMap>
+ <select id="source" resultMap="source">SELECT acl_id,source_hash FROM paiflow_knowledge_acl_source WHERE source_instance=#{instance} AND legacy_id=#{legacy}</select>
+ <insert id="insertSource">INSERT INTO paiflow_knowledge_acl_source(source_instance,legacy_id,legacy_owner_uid,legacy_target_uid,acl_id,source_hash,imported_by,create_time) VALUES(#{r.sourceInstance},#{r.legacyId},#{r.legacyOwnerUid},#{r.legacyTargetUid},#{r.aclId},#{r.sourceHash},#{r.importedBy},UTC_TIMESTAMP())</insert>
+</mapper>

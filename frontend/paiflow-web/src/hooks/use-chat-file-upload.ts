@@ -10,6 +10,13 @@ import type {
   SupportUploadConfig,
 } from '@/types/chat';
 import { message } from 'antd';
+import useSpaceStore from '@/store/space-store';
+import useChatStore from '@/store/chat-store';
+import {
+  captureConversationScope,
+  requireConversationScope,
+} from '@/utils/conversation-application';
+import { getAuthorization, getFixedUrl } from '@/components/workflow/utils';
 
 type UseChatFileUploadReturn = {
   fileList: UploadFileInfo[];
@@ -112,8 +119,37 @@ export default function useChatFileUpload(
   const uploadFileToS3 = async (fileObj: UploadFileInfo) => {
     try {
       updateFileStatus(fileObj.uid, '', 'pending', 0, '', '');
-      const signedRes = await getS3PresignUrl(fileObj.fileName, fileObj.type);
-      const realFileUrl = (signedRes.url.split('?')[0] || '') as string;
+      const scope = captureConversationScope();
+      const chatId = useChatStore.getState().currentChatId || botInfo.chatId;
+      if (!chatId) throw new Error('请先选择准确会话');
+      const signedRes = await getS3PresignUrl(
+        fileObj.fileName,
+        fileObj.type,
+        chatId,
+        fileObj.fileSize,
+        fileObj.fileBusinessKey
+      );
+      requireConversationScope(scope);
+      if (!/^[0-9a-f-]{36}$/.test(signedRes.objectKey))
+        throw new Error('附件对象编号无效');
+      const uploadUrl = new URL(
+        getFixedUrl(`/api/s3/upload/${signedRes.objectKey}`),
+        window.location.origin
+      );
+      const suppliedUrl = new URL(signedRes.url, uploadUrl.origin);
+      if (
+        !['http:', 'https:'].includes(uploadUrl.protocol) ||
+        uploadUrl.username ||
+        uploadUrl.password ||
+        suppliedUrl.origin !== uploadUrl.origin ||
+        !suppliedUrl.pathname.endsWith(
+          `/paiflow/legacy/api/s3/upload/${signedRes.objectKey}`
+        )
+      )
+        throw new Error('附件上传地址不属于已配置中心受控端口');
+      if (!signedRes.fileRef?.startsWith('paiflow-file:'))
+        throw new Error('附件登记没有中心对象引用');
+      const realFileUrl = signedRes.fileRef;
       const arrayBuffer = await fileObj.file.arrayBuffer();
       updateFileStatus(fileObj.uid, '', 'uploading', 0, realFileUrl);
 
@@ -140,9 +176,22 @@ export default function useChatFileUpload(
             const bindController = new AbortController();
             activeBindings.current.set(fileObj.uid, bindController);
             try {
+              requireConversationScope(scope);
+              if (
+                useChatStore.getState().currentChatId &&
+                useChatStore.getState().currentChatId !== chatId
+              )
+                throw new Error('会话已变化');
+              const uploaded = JSON.parse(xhr.responseText);
+              if (
+                uploaded.code !== 0 ||
+                uploaded.data?.uploaded !== true ||
+                uploaded.data?.fileRef !== realFileUrl
+              )
+                throw new Error('中心尚未确认此对象实际上传');
               const bindResult = await uploadFileBindChat(
                 {
-                  chatId: botInfo.chatId,
+                  chatId,
                   fileName: fileObj.fileName,
                   fileSize: fileObj.fileSize,
                   fileUrl: realFileUrl,
@@ -150,6 +199,7 @@ export default function useChatFileUpload(
                 },
                 bindController.signal
               );
+              requireConversationScope(scope);
               activeBindings.current.delete(fileObj.uid);
               updateFileStatus(
                 fileObj.uid,
@@ -212,7 +262,11 @@ export default function useChatFileUpload(
           activeUploads.current.delete(fileObj.uid);
         });
 
-        xhr.open('PUT', signedRes.url);
+        requireConversationScope(scope);
+        xhr.open('PUT', uploadUrl.toString());
+        xhr.setRequestHeader('Authorization', getAuthorization());
+        const spaceId = useSpaceStore.getState().spaceId;
+        if (spaceId) xhr.setRequestHeader('space-id', spaceId);
         xhr.setRequestHeader(
           'Content-Type',
           fileObj.type || 'application/octet-stream'
@@ -260,16 +314,25 @@ export default function useChatFileUpload(
     }
   };
 
-  const removeFile = (file: UploadFileInfo) => {
-    if (file.fileId) {
-      // 已绑定，调用解绑
-      unBindChatFile({ chatId: botInfo.chatId, fileId: file.fileId });
-    } else {
-      // 未绑定：取消上传与绑定
-      cancelUpload(file.uid);
-      cancelBinding(file.uid);
+  const removeFile = async (file: UploadFileInfo): Promise<void> => {
+    try {
+      const scope = captureConversationScope();
+      if (file.fileId) {
+        await unBindChatFile({
+          chatId: useChatStore.getState().currentChatId || botInfo.chatId,
+          fileId: file.fileId,
+        });
+        requireConversationScope(scope);
+      } else {
+        cancelUpload(file.uid);
+        cancelBinding(file.uid);
+      }
+      setFileList(prev => prev.filter(f => f.uid !== file.uid));
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : '附件解绑失败，已保留原文件'
+      );
     }
-    setFileList(prev => prev.filter(f => f.uid !== file.uid));
   };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {

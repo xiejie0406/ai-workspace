@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import useFlowsManager from '@/components/workflow/store/use-flows-manager';
-import { Input, Button, Spin } from 'antd';
+import { Input, Button, Spin, message } from 'antd';
 import { useDebounce, useMemoizedFn } from 'ahooks';
 import { cloneDeep } from 'lodash';
 import { v4 as uuid } from 'uuid';
@@ -181,23 +181,29 @@ const useSelectPrompt = (): useSelectPromptType => {
         ),
         ...inputs,
       ];
-      data.nodeParam.llmId = value?.llmId;
-      data.nodeParam.domain = value?.domain;
-      data.nodeParam.serviceId = value?.serviceId;
-      data.nodeParam.patchId = value?.patchId;
-      data.nodeParam.url = value?.url;
-      data.nodeParam.modelId = value?.id;
-      data.nodeParam.isThink = value?.isThink;
       data.nodeParam.maxLoopCount = currentTemplate?.maxLoopCount;
-      if (value.llmSource === 0) {
-        data.nodeParam.source = 'openai';
-      } else {
-        delete data.nodeParam.source;
+      if (
+        currentTemplate?.adaptationModelStatus !== 'requires_current_selection'
+      ) {
+        data.nodeParam.llmId = value?.llmId;
+        data.nodeParam.domain = value?.domain;
+        data.nodeParam.serviceId = value?.serviceId;
+        data.nodeParam.patchId = value?.patchId;
+        data.nodeParam.url = value?.url;
+        data.nodeParam.modelId = value?.id;
+        data.nodeParam.isThink = value?.isThink;
+        if (value.llmSource === 0) data.nodeParam.source = 'openai';
+        else delete data.nodeParam.source;
       }
       return {
         ...cloneDeep(old),
       };
     });
+    if (
+      currentTemplate?.adaptationModelStatus === 'requires_current_selection'
+    ) {
+      message.info('模板正文已应用，请核对并选择当前可用模型');
+    }
     updateNodeRef(selectAgentPromptModalInfo?.nodeId);
     setSelectAgentPromptModalInfo({
       open: false,

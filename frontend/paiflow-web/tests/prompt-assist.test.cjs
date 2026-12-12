@@ -1,0 +1,13 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');const vm = require('node:vm');const ts = require('typescript');const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '../src/utils/prompt-assist.ts'), 'utf8');
+function fixture() { let token='actor-seven';let sequence=0;const state={spaceId:'42',spaceType:'personal',enterpriseId:''};let events;let reported=[];const loaded={};
+vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:loaded,AbortController,JSON,Error,require:name=>{
+if(name==='uuid')return {v4:()=>`request-${++sequence}`};if(name==='antd')return {message:{error:value=>reported.push(value)}};if(name==='@/components/workflow/utils')return {getAuthorization:()=>token};if(name==='@/store/space-store')return {default:{getState:()=>state}};if(name==='@microsoft/fetch-event-source')return {fetchEventSource:async(url,options)=>{events=options;await options.onopen({ok:true,headers:{get:()=> 'text/event-stream'}});options.onmessage({data:JSON.stringify({header:{status:2,code:0},runState:'COMPLETED'})});options.onclose();}};throw Error(name);
+}});return {loaded,state,reported,changeToken:()=>token='actor-eight',events:()=>events};}
+test('辅助请求未知结果保留同一编号，终态后允许新请求',()=>{const f=fixture();const a=f.loaded.assistRequest('enhance','body');assert.equal(a.headers['X-PaiFlow-Request-Key'],f.loaded.assistRequest('enhance','body').headers['X-PaiFlow-Request-Key']);a.complete();assert.notEqual(a.headers['X-PaiFlow-Request-Key'],f.loaded.assistRequest('enhance','body').headers['X-PaiFlow-Request-Key']);});
+test('相同请求正文跨用户或空间不复用',()=>{const f=fixture();const a=f.loaded.assistRequest('enhance','body');f.state.spaceId='43';assert.equal(a.valid(),false);const b=f.loaded.assistRequest('enhance','body');assert.equal(b.headers['space-id'],'43');assert.notEqual(a.headers['X-PaiFlow-Request-Key'],b.headers['X-PaiFlow-Request-Key']);f.changeToken();assert.equal(b.valid(),false);});
+test('原SSE辅助组件携当前空间/幂等编号并消费真实终态',async()=>{const f=fixture();let messages=0;await f.loaded.fetchPromptAssist('/prompt/enhance',{body:'body',onmessage:()=>messages++});assert.equal(messages,1);assert.equal(f.events().headers['space-id'],'42');assert.equal(f.reported.length,0);});
+
+test('待核对请求达到上限时提示并结束等待，不在后台重新派发',async()=>{const f=fixture();for(let i=0;i<128;i++)f.loaded.assistRequest('enhance',String(i));let closed=0;await f.loaded.fetchPromptAssist('/prompt/enhance',{body:'new-body',onclose:()=>closed++});assert.equal(closed,1);assert.equal(f.events(),undefined);assert.equal(f.reported.length,1);});

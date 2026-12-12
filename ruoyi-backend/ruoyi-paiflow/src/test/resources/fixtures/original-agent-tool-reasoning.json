@@ -1,0 +1,24 @@
+{
+  "source": "workflow/engine/nodes/util/frame_processor.py:extract_tool_calls_content",
+  "calls": [
+    {
+      "type": "tool",
+      "reason": "原工具推理",
+      "function": {
+        "name": "查询",
+        "arguments": "{\"query\":\"原查询\"}",
+        "response": "{\"header\": {\"code\": 0}, \"payload\": {\"text\": {\"text\": \"{\\\"answer\\\": \\\"原答案\\\", \\\"nested\\\": [1, null, true]}\"}}}"
+      }
+    },
+    {
+      "type": "knowledge",
+      "reason": "原知识推理",
+      "function": {
+        "name": "知识",
+        "arguments": "原问题",
+        "response": "{\"metadata_list\": [{\"content\": \"原片段\", \"score\": 0.5}]}"
+      }
+    }
+  ],
+  "expected": "**Reasoning tool tool**\n> 原工具推理\n\n```json\n{\n    \"arguments\": \"{\\\"query\\\":\\\"原查询\\\"}\",\n    \"name\": \"查询\",\n    \"response\": {\n        \"answer\": \"原答案\",\n        \"nested\": [\n            1,\n            null,\n            true\n        ]\n    }\n}\n```\n---\n**Reasoning tool knowledge**\n> 原知识推理\n\n```json\n{\n    \"arguments\": \"原问题\",\n    \"name\": \"知识\",\n    \"response\": [\n        {\n            \"content\": \"原片段\",\n            \"score\": 0.5\n        }\n    ]\n}\n```\n---"
+}

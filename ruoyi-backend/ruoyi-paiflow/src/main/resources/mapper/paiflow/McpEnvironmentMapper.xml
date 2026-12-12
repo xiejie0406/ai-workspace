@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.McpEnvironmentMapper">
+ <resultMap id="operation" type="java.util.LinkedHashMap"><result column="id" property="id"/><result column="request_hash" property="requestHash"/><result column="profile_hash" property="profileHash"/><result column="state" property="state"/><result column="published_server_id" property="publishedServerId"/><result column="completed_stage" property="completedStage"/><result column="shorten_receipt_hash" property="shortenReceiptHash"/><result column="register_receipt_hash" property="registerReceiptHash"/><result column="authorize_receipt_hash" property="authorizeReceiptHash"/></resultMap>
+ <select id="request" resultMap="operation" useCache="false">SELECT * FROM paiflow_mcp_environment_operation WHERE space_id=#{space} AND owner_user_id=#{owner} AND request_key=#{key}</select>
+ <insert id="insert">INSERT INTO paiflow_mcp_environment_operation(id,space_id,owner_user_id,server_id,request_key,request_hash,profile_hash,state,create_time,update_time) VALUES(#{id},#{spaceId},#{ownerUserId},#{serverId},#{requestKey},#{requestHash},#{profileHash},'DISPATCHING',UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="checkpoint">UPDATE paiflow_mcp_environment_operation SET completed_stage=#{completedStage},published_server_id=COALESCE(#{publishedServerId},published_server_id),
+  shorten_receipt_hash=CASE WHEN #{completedStage}='SHORTENED' THEN #{receiptHash} ELSE shorten_receipt_hash END,
+  register_receipt_hash=CASE WHEN #{completedStage}='REGISTERED' THEN #{receiptHash} ELSE register_receipt_hash END,
+  authorize_receipt_hash=CASE WHEN #{completedStage}='AUTHORIZED' THEN #{receiptHash} ELSE authorize_receipt_hash END,
+  update_time=UTC_TIMESTAMP() WHERE id=#{id} AND state='DISPATCHING' AND
+  ((completed_stage='NONE' AND #{completedStage}='SHORTENED') OR (completed_stage='SHORTENED' AND #{completedStage}='REGISTERED') OR (completed_stage='REGISTERED' AND #{completedStage}='AUTHORIZED'))</update>
+ <update id="finish">UPDATE paiflow_mcp_environment_operation SET state=#{state},published_server_id=COALESCE(#{publishedServerId},published_server_id),
+  completed_stage=COALESCE(#{completedStage},completed_stage),
+  shorten_receipt_hash=CASE WHEN #{completedStage}='SHORTENED' THEN #{receiptHash} ELSE shorten_receipt_hash END,
+  register_receipt_hash=CASE WHEN #{completedStage}='REGISTERED' THEN #{receiptHash} ELSE register_receipt_hash END,
+  authorize_receipt_hash=CASE WHEN #{completedStage}='AUTHORIZED' THEN #{receiptHash} ELSE authorize_receipt_hash END,
+  update_time=UTC_TIMESTAMP() WHERE id=#{id} AND state='DISPATCHING'</update>
+</mapper>

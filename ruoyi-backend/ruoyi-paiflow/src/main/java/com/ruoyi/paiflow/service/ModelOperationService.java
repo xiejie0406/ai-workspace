@@ -34,6 +34,8 @@ public class ModelOperationService implements ProducerCallbacks {
     private final ModelRuntimeCatalog catalog;
     private final Clock clock;
     private CompletedOutputSources completedSources;
+    private ObjectProvider<ModelImageSources> imageSources;
+    @Autowired public void useModelImages(ObjectProvider<ModelImageSources> value){imageSources=value;}
     @Autowired public void useCompletedSources(CompletedOutputSources value){completedSources=Objects.requireNonNull(value);}
     private ObjectProvider<RunHistoryService> histories;
     @Autowired public void useHistory(ObjectProvider<RunHistoryService> value){histories=value;}
@@ -74,7 +76,7 @@ public class ModelOperationService implements ProducerCallbacks {
     }
     private static RunCandidate candidate(String id,long owner,long space,long version,String hash,JSONObject input,JSONObject resources,JSONObject dsl,Instant deadline,String engine){
         if(!Set.of("python","java").contains(engine))throw error("模型运行引擎无效",409);
-        var base=new RunCandidate(id,owner,space,version,hash,canonical(input,REQUEST_BYTES),canonical(resources,REQUEST_BYTES),ModelOperationJson.canonicalWorkflow(dsl,REQUEST_BYTES),deadline,engine,null);
+        var base=new RunCandidate(id,owner,space,version,hash,canonical(input,REQUEST_BYTES),ModelOperationJson.canonicalWorkflow(resources,REQUEST_BYTES),ModelOperationJson.canonicalWorkflow(dsl,REQUEST_BYTES),deadline,engine,null);
         return new RunCandidate(id,owner,space,version,hash,base.inputJson(),base.resourcesJson(),base.executionJson(),deadline,engine,fingerprint(runFacts(base)));
     }
     private static RunCandidate runCandidate(RunRecord run){var t=task(run);return candidate(run.getId(),run.getOwnerUserId(),run.getSpaceId(),run.getWorkflowVersionId(),t.getString("dslHash"),t.getJSONObject("input"),t.getJSONObject("resourceSnapshots"),t.getJSONObject("dsl"),instant(run.getDeadline()),run.getEngineProfile());}
@@ -89,6 +91,12 @@ public class ModelOperationService implements ProducerCallbacks {
         return admit(runId,owner,space,version,hash,input,resources,dsl,deadline,"python");
     }
     public JSONObject admit(String runId,long owner,long space,long version,String hash,JSONObject input,JSONObject resources,JSONObject dsl,Instant deadline,String engine){
+        Set<String> used=validateBindings(owner,space,resources,dsl,engine);
+        return approveAdmission(runId,owner,space,version,hash,input,resources,dsl,deadline,engine,used);
+    }
+    /** 发布时只核当前资源、用途和真实生产端口，不签发运行许可、创建账本或调用供应商。 */
+    public void preflight(long owner,long space,JSONObject resources,JSONObject dsl,String engine){validateBindings(owner,space,resources,dsl,engine);}
+    private Set<String> validateBindings(long owner,long space,JSONObject resources,JSONObject dsl,String engine){
         if(!Set.of("python","java").contains(engine))throw error("模型运行引擎无效",409);
         if("java".equals(engine))JavaToolGraphPolicy.validate(dsl);
         if(resources==null || resources.isEmpty())throw unavailable();
@@ -96,7 +104,7 @@ public class ModelOperationService implements ProducerCallbacks {
         for(Object raw:dsl.getJSONArray("nodes")){
             var n=(JSONObject)raw;String id=n.getString("id"),type=id.split("::",2)[0];
             // 数据和工具由RunService分别调用对应中心准入；模型许可不授予这些节点的副作用。
-            if(Set.of("node-start","node-end","if-else","text-joiner","message","database","plugin","node-variable").contains(type))continue;
+            if(Set.of("node-start","node-end","if-else","text-joiner","message","database","plugin","knowledge-base","flow","node-variable","ifly-code","rpa","agent","knowledge-pro-base").contains(type)||ScopedIterationPolicy.contains(dsl)&&Set.of("iteration","iteration-node-start","iteration-node-end").contains(type))continue;
             if("question-answer".equals(type) && !WorkflowModelCompiler.isModelNode(n)){StaticQuestionAnswerOptions.effective(n.getJSONObject("data").getJSONObject("nodeParam"));continue;}
             if(!WorkflowModelCompiler.isModelNode(n) || n.getJSONObject("data")==null)throw unavailable();
             var param=n.getJSONObject("data").getJSONObject("nodeParam");ModelOperationOptions.forNode(n,engine);
@@ -104,7 +112,10 @@ public class ModelOperationService implements ProducerCallbacks {
             var f=catalog.resolvePinned(space,owner,resource,descriptor(resources,resource));if("java".equals(engine)&&(!"openai".equals(f.provider())||!f.capabilities().contains("chat")))throw error("Java固定模型未批准原OpenAI chat能力",503);if("python".equals(engine)&&"function_call".equals(ModelNodeSemantics.mode(n)) && !f.capabilities().contains("function_call"))throw error("固定模型未批准FunctionCall能力",503);ports(f);used.add(resource);
         }
         var modelKeys=resources.keySet().stream().filter(key->key.startsWith("model:")).collect(java.util.stream.Collectors.toSet());
-        if(used.isEmpty() || !used.equals(modelKeys))throw error("模型快照与固定节点引用不一致",409);
+        var ordinaryAndDelegated=new HashSet<String>(used);for(Object raw:dsl.getJSONArray("nodes")){var n=(JSONObject)raw;String type=ModelNodeSemantics.type(n);if(!Set.of("agent","knowledge-pro-base").contains(type))continue;var param=n.getJSONObject("data").getJSONObject("nodeParam");String resource=param.getString("modelResourceId");WorkflowModelCompiler.validateDescriptor(resource,descriptor(resources,resource));ordinaryAndDelegated.add(resource);}if(used.isEmpty()||!ordinaryAndDelegated.equals(modelKeys))throw error("模型快照与固定节点引用不一致",409);
+        return used;
+    }
+    private JSONObject approveAdmission(String runId,long owner,long space,long version,String hash,JSONObject input,JSONObject resources,JSONObject dsl,Instant deadline,String engine,Set<String> used){
         var c=candidate(runId,owner,space,version,hash,input,resources,dsl,deadline,engine);var p=local(()->policy().approveRun(c));
         if(p==null || !Objects.equals(c.fingerprint(),p.fingerprint()) || p.expiresAt()==null || !p.expiresAt().isAfter(now()) || p.expiresAt().isAfter(deadline))throw error("未取得准确模型运行许可",403);
         text(p.approvalRef(),255,"approvalRef");if(!local(()->policy().currentRun(c,p)))throw error("模型运行许可已撤销",403);
@@ -122,13 +133,13 @@ public class ModelOperationService implements ProducerCallbacks {
     }
     private void callable(RunRecord run){if(!"RUNNING".equals(run.getState()))throw error("运行不能继续模型调用",410);currentRun(run);}
     private void save(ModelOperationRecord row){if(operations.update(row)!=1)throw error("模型操作版本已变化",409);row.setRevision(row.getRevision()+1);}
-    private static JSONObject binding(ModelOperationRecord row){return JSONObject.of("runId",row.getRunId(),"leaseId",row.getLeaseId(),"attempt",row.getAttempt(),"nodeId",row.getNodeId(),"iterationId",row.getIterationId(),"workflowVersionId",row.getWorkflowVersionId().toString(),"dslHash",row.getDslHash(),"operationId",row.getId(),"resourceId",row.getResourceId(),"resourceVersion",row.getResourceVersion(),"provider",row.getProvider());}
+    private static JSONObject binding(ModelOperationRecord row){var value=JSONObject.of("runId",row.getRunId(),"leaseId",row.getLeaseId(),"attempt",row.getAttempt(),"nodeId",row.getNodeId(),"iterationId",row.getIterationId(),"workflowVersionId",row.getWorkflowVersionId().toString(),"dslHash",row.getDslHash(),"operationId",row.getId(),"resourceId",row.getResourceId(),"resourceVersion",row.getResourceVersion(),"provider",row.getProvider());NodeRetryPolicy.bind(value,ModelNodeAttempts.ordinal(row));return value;}
     private static JSONObject startAck(ModelOperationRecord row){var result=binding(row);result.put("state","RUNNING");return result;}
     private ModelOperationRecord owned(String operation,RunRecord run){var row=operations.lock(operation);if(row==null || !Objects.equals(row.getRunId(),run.getId()) || !Objects.equals(row.getLeaseId(),run.getLeaseId()) || !Objects.equals(row.getAttempt(),run.getAttempt()) || !Objects.equals(row.getOwnerUserId(),run.getOwnerUserId()) || !Objects.equals(row.getWorkflowVersionId(),run.getWorkflowVersionId()) || !Objects.equals(row.getDslHash(),task(run).getString("dslHash")))throw error("模型操作不属于当前运行租约",409);return row;}
-    private static JSONObject callFacts(CallCandidate c){var facts=JSONObject.of("runId",c.runId(),"leaseId",c.leaseId(),"attempt",c.attempt(),"ownerUserId",c.ownerUserId(),"spaceId",c.spaceId(),"workflowVersionId",c.workflowVersionId(),"dslHash",c.dslHash(),"nodeId",c.nodeId(),"iterationId",c.iterationId(),"resourceId",c.resourceId(),"resourceVersion",c.resourceVersion(),"provider",c.provider(),"parametersJson",c.parametersJson(),"parametersHash",c.parametersHash(),"inputJson",c.inputJson(),"nodeJson",c.nodeJson(),"eventsJson",c.eventsJson(),"runApprovalRef",c.runApprovalRef(),"deadline",c.deadline().toString());if(!"[]".equals(c.checkpointSourcesJson()))facts.put("checkpointSourcesJson",c.checkpointSourcesJson());if(c.verifiedInputsJson()!=null)facts.put("verifiedInputsJson",c.verifiedInputsJson());if(c.javaHistoryJson()!=null)facts.put("javaHistoryJson",c.javaHistoryJson());if(c.pythonHistoryJson()!=null)facts.put("pythonHistoryJson",c.pythonHistoryJson());if(!"python".equals(c.engineProfile()))facts.put("engineProfile",c.engineProfile());return facts;}
+    private static JSONObject callFacts(CallCandidate c){var facts=JSONObject.of("runId",c.runId(),"leaseId",c.leaseId(),"attempt",c.attempt(),"ownerUserId",c.ownerUserId(),"spaceId",c.spaceId(),"workflowVersionId",c.workflowVersionId(),"dslHash",c.dslHash(),"nodeId",c.nodeId(),"iterationId",c.iterationId(),"resourceId",c.resourceId(),"resourceVersion",c.resourceVersion(),"provider",c.provider(),"parametersJson",c.parametersJson(),"parametersHash",c.parametersHash(),"inputJson",c.inputJson(),"nodeJson",c.nodeJson(),"eventsJson",c.eventsJson(),"runApprovalRef",c.runApprovalRef(),"deadline",c.deadline().toString());if(!"[]".equals(c.checkpointSourcesJson()))facts.put("checkpointSourcesJson",c.checkpointSourcesJson());if(c.verifiedInputsJson()!=null)facts.put("verifiedInputsJson",c.verifiedInputsJson());if(c.javaHistoryJson()!=null)facts.put("javaHistoryJson",c.javaHistoryJson());if(c.pythonHistoryJson()!=null)facts.put("pythonHistoryJson",c.pythonHistoryJson());if(c.imageSourcesJson()!=null)facts.put("imageSourcesJson",c.imageSourcesJson());if(!"python".equals(c.engineProfile()))facts.put("engineProfile",c.engineProfile());return facts;}
     private static CallCandidate callCandidate(JSONObject facts){
         String engine=facts.getString("engineProfile");if(engine==null)engine="python";if(!Set.of("python","java").contains(engine))throw error("模型私有候选引擎无效",403);
-        var c=new CallCandidate(facts.getString("runId"),facts.getString("leaseId"),facts.getIntValue("attempt"),facts.getLongValue("ownerUserId"),facts.getLongValue("spaceId"),facts.getLongValue("workflowVersionId"),facts.getString("dslHash"),facts.getString("nodeId"),facts.getString("iterationId"),facts.getString("resourceId"),facts.getString("resourceVersion"),facts.getString("provider"),facts.getString("parametersJson"),facts.getString("parametersHash"),facts.getString("inputJson"),facts.getString("nodeJson"),facts.getString("eventsJson"),facts.getString("runApprovalRef"),Instant.parse(facts.getString("deadline")),facts.getString("checkpointSourcesJson")==null?"[]":facts.getString("checkpointSourcesJson"),facts.getString("verifiedInputsJson"),facts.getString("javaHistoryJson"),facts.getString("pythonHistoryJson"),engine,fingerprint(facts));return c;
+        var c=new CallCandidate(facts.getString("runId"),facts.getString("leaseId"),facts.getIntValue("attempt"),facts.getLongValue("ownerUserId"),facts.getLongValue("spaceId"),facts.getLongValue("workflowVersionId"),facts.getString("dslHash"),facts.getString("nodeId"),facts.getString("iterationId"),facts.getString("resourceId"),facts.getString("resourceVersion"),facts.getString("provider"),facts.getString("parametersJson"),facts.getString("parametersHash"),facts.getString("inputJson"),facts.getString("nodeJson"),facts.getString("eventsJson"),facts.getString("runApprovalRef"),Instant.parse(facts.getString("deadline")),facts.getString("checkpointSourcesJson")==null?"[]":facts.getString("checkpointSourcesJson"),facts.getString("verifiedInputsJson"),facts.getString("javaHistoryJson"),facts.getString("pythonHistoryJson"),engine,fingerprint(facts),facts.getString("imageSourcesJson"));return c;
     }
     private void currentCall(ModelOperationRecord row){
         var json=JSON.parseObject(row.getApprovalJson());var c=callCandidate(json.getJSONObject("candidate"));var p=new CallPermit(json.getString("fingerprint"),json.getString("approvalRef"),Instant.parse(json.getString("expiresAt")));
@@ -167,10 +178,11 @@ public class ModelOperationService implements ProducerCallbacks {
     }
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public ModelOperationRecord prepare(String id,WorkerIdentityService.Principal worker,JSONObject request){
-        RunJsonBoundary.fields(request,Set.of("leaseId","attempt","nodeId","iterationId","operation","parameters","idempotencyKey"),Set.of());canonical(request,REQUEST_BYTES);
+        RunJsonBoundary.fields(request,Set.of("leaseId","attempt","nodeId","iterationId","operation","parameters","idempotencyKey"),Set.of("nodeAttempt"));canonical(request,REQUEST_BYTES);
         String lease=text(request.get("leaseId"),64,"leaseId"),nodeId=text(request.get("nodeId"),255,"nodeId"),key=text(request.get("idempotencyKey"),4096,"idempotencyKey");
         if(key.getBytes(StandardCharsets.UTF_8).length>16384)throw error("模型幂等标识超出字节范围",400);
-        if(request.get("iterationId")!=null || !"model.invoke".equals(request.get("operation")) || !(request.get("parameters") instanceof JSONObject params))throw error("当前模型操作或迭代范围不支持",503);
+        String iteration=IterationOperationScope.read(request.get("iterationId"));int nodeAttempt=NodeRetryPolicy.ordinal(request.get("nodeAttempt"));
+        if(!"model.invoke".equals(request.get("operation")) || !(request.get("parameters") instanceof JSONObject params))throw error("当前模型操作或迭代范围不支持",503);
         var run=workerRun(id,worker,lease,RunLeaseService.attempt(request),true);callable(run);
         String engine=run.getEngineProfile();if(!Set.of("python","java").contains(engine))throw unavailable();
         var n=node(task(run).getJSONObject("dsl"),nodeId);if(!WorkflowModelCompiler.isModelNode(n) || !nodeId.startsWith("spark-llm::") && !DslCodec.V4.equals(task(run).getString("executionCodec")))throw unavailable();if("java".equals(engine)&&!DslCodec.V2.equals(task(run).getOrDefault("executionCodec",DslCodec.V2)))throw unavailable();ModelOperationOptions.validateRequest(params,n,engine);
@@ -178,27 +190,38 @@ public class ModelOperationService implements ProducerCallbacks {
         if(!Objects.equals(resource,n.getJSONObject("data").getJSONObject("nodeParam").getString("modelResourceId")) || !Objects.equals(params.get("resourceVersion"),String.valueOf(f.modelVersionId())) || !Objects.equals(params.get("provider"),f.provider()) || !Objects.equals(params.get("modelName"),f.domain()))throw error("模型调用未绑定固定版本",409);
         String requestHash=fingerprint(request),keyHash=sha(key);var old=operations.byRequest(id,run.getAttempt(),keyHash);
         if(old!=null){old=owned(old.getId(),run);if(!Objects.equals(key,old.getRequestKey()) || !Objects.equals(requestHash,old.getRequestHash()))throw error("模型幂等标识已用于不同请求",409);currentCall(old);workerRun(id,worker,lease,run.getAttempt(),true);return old;}
-        var rows=runs.eventsThrough(id,0,run.getLastEventSeq(),1001);if(rows.size()>1000)throw error("模型消息来源事件超出当前批准范围",503);
+        int eventLimit=ScopedIterationPolicy.contains(task(run).getJSONObject("dsl"))?32768:1000;var rows=runs.eventsThrough(id,0,run.getLastEventSeq(),eventLimit+1);if(rows.size()>eventLimit)throw error("模型消息来源事件超出当前批准范围",503);
         var events=new JSONArray();for(var row:rows){var event=ModelMessageSources.sourceObject(row.eventJson());if(!Objects.equals(id,event.get("runId"))||event.getLongValue("seq")!=row.seq())throw error("模型来源事件偏离当前中心行事实",403);if(!Objects.equals(run.getAttempt(),event.getInteger("attempt")))continue;events.add(event);}
         if(completedSources==null)throw error("模型完成输出来源校核未装配",503);
-        var verifiedInputs=completedSources.values(run,task(run).getJSONObject("dsl"),n,events);
+        var verifiedInputs=completedSources.values(run,task(run).getJSONObject("dsl"),n,events,iteration);
+        if(!"question-answer".equals(ModelNodeSemantics.type(n))){
+            var prior=ModelNodeAttempts.rows(operations,run,n,iteration);var config="java".equals(engine)?JavaRetrySemantics.config(n):NodeRetryPolicy.python(n);
+            NodeAttemptLedger.requireNext(config,nodeAttempt,ModelNodeAttempts.facts(operations,run,n,prior));
+            if(prior.stream().anyMatch(row->ModelNodeAttempts.ordinal(row)==nodeAttempt))throw error("同一节点尝试不能换编号重复派发",409);
+        }else if(nodeAttempt!=0)throw error("原问答节点使用检查点轮次，不能声明节点重试",403);
         JSONObject javaHistory=null,pythonHistory=null;
         if("java".equals(engine)){
             var history=history();
-            if(history!=null&&history.executionContext(run)!=null){javaHistory=history.javaSnapshot(run,n,verifiedInputs);if(!ToolSchema.same(javaHistory.get("messages"),params.get("messages")))throw error("Java模型消息偏离中心冻结历史",403);}
+            if(history!=null&&history.executionContext(run)!=null){javaHistory=history.javaSnapshot(run,n,verifiedInputs,nodeAttempt);if(!ToolSchema.same(javaHistory.get("messages"),params.get("messages")))throw error("Java模型消息偏离中心冻结历史",403);}
             else if(JavaModelSemantics.historyLimit(n)!=0)throw error("Java模型运行未绑定中心历史上下文",503);
-        }else if(PythonModelHistorySemantics.legacy(n)){
-            PythonModelHistorySemantics.requireLegacy(n);var history=history();
+        }else if(PythonModelHistorySemantics.enabled(n)){
+            PythonModelHistorySemantics.requireSnapshot(n);var history=history();
             if(history==null || history.executionContext(run)==null)throw error("Python模型运行未绑定中心历史上下文",503);
-            pythonHistory=history.pythonSnapshot(run,n);
+            pythonHistory=history.pythonSnapshot(run,n,iteration);
         }
         String parameters=canonical(params,REQUEST_BYTES);var t=task(run);
-        var base=new CallCandidate(id,lease,run.getAttempt(),run.getOwnerUserId(),run.getSpaceId(),run.getWorkflowVersionId(),t.getString("dslHash"),nodeId,null,resource,String.valueOf(f.modelVersionId()),f.provider(),parameters,sha(parameters),canonical(t.getJSONObject("input"),REQUEST_BYTES),ModelOperationJson.canonicalNode(n,REQUEST_BYTES),canonical(events,REQUEST_BYTES),runPermit(run).approvalRef(),instant(run.getDeadline()),null);
-        var facts=callFacts(base);if(!"python".equals(engine))facts.put("engineProfile",engine);if(javaHistory!=null)facts.put("javaHistoryJson",RunJsonBoundary.canonicalFull(javaHistory));if(pythonHistory!=null)facts.put("pythonHistoryJson",RunJsonBoundary.canonicalFull(pythonHistory));facts.put("verifiedInputsJson",ModelMessageSources.verifiedInputsJson(verifiedInputs));if("question-answer".equals(ModelNodeSemantics.type(n)))facts.put("checkpointSourcesJson",canonical(qaSources(run,n,params),REQUEST_BYTES));var c=callCandidate(facts);var p=local(()->policy().approveCall(c));
+        var base=new CallCandidate(id,lease,run.getAttempt(),run.getOwnerUserId(),run.getSpaceId(),run.getWorkflowVersionId(),t.getString("dslHash"),nodeId,iteration,resource,String.valueOf(f.modelVersionId()),f.provider(),parameters,sha(parameters),canonical(t.getJSONObject("input"),REQUEST_BYTES),ModelOperationJson.canonicalNode(n,REQUEST_BYTES),canonical(events,REQUEST_BYTES),runPermit(run).approvalRef(),instant(run.getDeadline()),null);
+        var facts=callFacts(base);if(!"python".equals(engine))facts.put("engineProfile",engine);if(javaHistory!=null)facts.put("javaHistoryJson",RunJsonBoundary.canonicalFull(javaHistory));if(pythonHistory!=null)facts.put("pythonHistoryJson",RunJsonBoundary.canonicalFull(pythonHistory));facts.put("verifiedInputsJson",ModelMessageSources.verifiedInputsJson(verifiedInputs));if("question-answer".equals(ModelNodeSemantics.type(n)))facts.put("checkpointSourcesJson",canonical(qaSources(run,n,params),REQUEST_BYTES));
+        if("python".equals(engine)&&ModelImageSources.imageNode(n)&&ModelImageSources.hasImages(params)){
+            var source=imageSources==null?null:imageSources.getIfAvailable();if(source==null)throw error("图片逐次固定来源端口未装配",503);
+            facts.put("imageSourcesJson",RunJsonBoundary.canonicalFull(source.freezeCall(run,n,verifiedInputs,base.iterationId())));
+        }
+        NodeRetryPolicy.bind(facts,nodeAttempt);
+        var c=callCandidate(facts);var p=local(()->policy().approveCall(c));
         if(p==null || !Objects.equals(c.fingerprint(),p.fingerprint()) || p.expiresAt()==null || !p.expiresAt().isAfter(now()) || p.expiresAt().isAfter(c.deadline()) || p.expiresAt().isAfter(runPermit(run).expiresAt()))throw error("未取得准确模型逐次调用许可",403);
         text(p.approvalRef(),255,"approvalRef");if(!local(()->policy().currentCall(c,p)))throw error("模型逐次调用许可已撤销",403);callable(run);fixed(run,resource);workerRun(id,worker,lease,run.getAttempt(),true);
         var approval=JSONObject.of("candidate",facts,"fingerprint",p.fingerprint(),"approvalRef",p.approvalRef(),"expiresAt",p.expiresAt().toString(),"requestHash",requestHash);
-        var row=new ModelOperationRecord();row.setId(UUID.randomUUID().toString());row.setRunId(id);row.setLeaseId(lease);row.setWorkerId(worker.id());row.setAttempt(run.getAttempt());row.setNodeId(nodeId);row.setIterationId(null);row.setWorkflowVersionId(run.getWorkflowVersionId());row.setSpaceId(run.getSpaceId());row.setOwnerUserId(run.getOwnerUserId());row.setDslHash(c.dslHash());row.setResourceId(resource);row.setResourceVersion(c.resourceVersion());row.setProvider(f.provider());row.setRequestKey(key);row.setRequestKeyHash(keyHash);row.setRequestHash(requestHash);row.setParametersJson(parameters);row.setApprovalJson(canonical(approval,REQUEST_BYTES));row.setApprovalRef(p.approvalRef());row.setApprovalExpiresAt(date(p.expiresAt()));row.setDeadline(run.getDeadline());row.setState("PREPARED");row.setLastSeq(0L);row.setResponseBytes(0L);row.setRevision(0L);row.setDispatchStarted(0);row.setGrantAcquired(0);row.setStopConfirmed(0);
+        var row=new ModelOperationRecord();row.setId(UUID.randomUUID().toString());row.setRunId(id);row.setLeaseId(lease);row.setWorkerId(worker.id());row.setAttempt(run.getAttempt());row.setNodeId(nodeId);row.setIterationId(iteration);row.setWorkflowVersionId(run.getWorkflowVersionId());row.setSpaceId(run.getSpaceId());row.setOwnerUserId(run.getOwnerUserId());row.setDslHash(c.dslHash());row.setResourceId(resource);row.setResourceVersion(c.resourceVersion());row.setProvider(f.provider());row.setRequestKey(key);row.setRequestKeyHash(keyHash);row.setRequestHash(requestHash);row.setParametersJson(parameters);row.setApprovalJson(canonical(approval,REQUEST_BYTES));row.setApprovalRef(p.approvalRef());row.setApprovalExpiresAt(date(p.expiresAt()));row.setDeadline(run.getDeadline());row.setState("PREPARED");row.setLastSeq(0L);row.setResponseBytes(0L);row.setRevision(0L);row.setDispatchStarted(0);row.setGrantAcquired(0);row.setStopConfirmed(0);
         if(!p.expiresAt().isAfter(now()))throw error("模型逐次调用许可已过期",403);if(operations.insert(row)!=1)throw error("模型操作保存失败",500);return row;
     }
     public JSONObject start(String id,WorkerIdentityService.Principal worker,JSONObject request){
@@ -302,14 +325,14 @@ public class ModelOperationService implements ProducerCallbacks {
             var history=history();var candidate=JSON.parseObject(row.getApprovalJson()).getJSONObject("candidate");
             if(history!=null&&history.executionContext(run)!=null&&candidate.containsKey("javaHistoryJson")){
                 // 回调已提交终态但尚未回填时，读帧完成回执先同步修复同次半轮，不重派Provider。
-                if(history.isJavaRoundOpen(run,row.getNodeId()))history.completeJava(run.getId(),row.getNodeId(),row.getId());
+                if(history.isJavaRoundOpen(run,row.getNodeId(),ModelNodeAttempts.ordinal(row)))history.completeJava(run.getId(),row.getNodeId(),row.getId());
                 history.requireCompletedJava(run,row.getNodeId(),row.getId());
             }
         }
         var frames=new JSONArray();long cursor=after;int bytes=0;
         for(var item:operations.frames(operation,after,limit)){if(item.getSeq()!=cursor+1 || !Objects.equals(item.getFrameHash(),sha(item.getFrameJson())))throw error("模型流原始事实校验失败",500);if(bytes+item.getFrameBytes()>1500*1024)break;frames.add(JSON.parseObject(item.getFrameJson()));bytes+=item.getFrameBytes();cursor=item.getSeq();}
         currentRun(run);fixed(run,row.getResourceId());workerRun(id,worker,row.getLeaseId(),row.getAttempt(),true);if(!runPermit(run).expiresAt().isAfter(now()) || !instant(row.getApprovalExpiresAt()).isAfter(now()) || !instant(row.getDeadline()).isAfter(now()))throw error("模型读取许可已过期",403);
-        boolean done=TERMINAL.contains(row.getState()) && cursor==row.getLastSeq();var result=binding(row);result.put("state",done?row.getState():"RUNNING");result.put("operationState",row.getState());result.put("frames",frames);result.put("nextCursor",cursor);result.put("done",done);result.put("lastSeq",row.getLastSeq());result.put("finishSeq",row.getFinishSeq());result.put("failureKind",row.getFailureKind());canonical(result,REQUEST_BYTES);return result;
+        boolean done=TERMINAL.contains(row.getState()) && cursor==row.getLastSeq();var result=binding(row);result.put("state",done?row.getState():"RUNNING");result.put("operationState",row.getState());result.put("frames",frames);result.put("nextCursor",cursor);result.put("done",done);result.put("lastSeq",row.getLastSeq());result.put("finishSeq",row.getFinishSeq());result.put("failureKind",row.getFailureKind());var fixedNode=ModelMessageSources.sourceObject(JSON.parseObject(row.getApprovalJson()).getJSONObject("candidate").getString("nodeJson"));var retry="java".equals(run.getEngineProfile())?JavaRetrySemantics.config(fixedNode):NodeRetryPolicy.python(fixedNode);if(retry.enabled()){result.put("stopped",Integer.valueOf(1).equals(row.getStopConfirmed())&&row.getStopProofId()!=null&&TERMINAL.contains(row.getState()));result.put("proofId",row.getStopProofId());if("python".equals(run.getEngineProfile())&&Boolean.TRUE.equals(result.get("stopped"))&&Set.of("FAILED","CANCELLED").contains(row.getState())&&Set.of("transport","deadline").contains(row.getFailureKind()==null?"":row.getFailureKind()))result.put("nodeFailure",PythonNodeFailureOutputs.controlled(fixedNode,row.getFailureKind()));}canonical(result,REQUEST_BYTES);return result;
     }
     private static JSONObject cancelAck(ModelOperationRecord row){var value=binding(row);value.put("state",row.getState());value.put("stopped",row.getStopConfirmed()==1 && row.getStopProofId()!=null && TERMINAL.contains(row.getState()));value.put("proofId",row.getStopProofId());return value;}
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)

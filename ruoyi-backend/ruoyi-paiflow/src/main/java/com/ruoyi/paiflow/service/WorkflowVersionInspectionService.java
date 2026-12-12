@@ -1,0 +1,23 @@
+package com.ruoyi.paiflow.service;
+import com.alibaba.fastjson2.*;
+import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.paiflow.adapter.legacy.LegacyWorkflowScopeFacade;
+import com.ruoyi.paiflow.domain.WorkflowRecord;
+import com.ruoyi.paiflow.mapper.*;
+import java.util.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+/** 原版本查询只读适配；渠道结果由真实发布台账回读，不能由浏览器写成Success。 */
+@Service @ConditionalOnProperty(prefix="paiflow",name="enabled",havingValue="true")
+public class WorkflowVersionInspectionService {
+ private final WorkflowService workflows;private final WorkflowMapper mapper;private final WorkflowPublicationMapper publications;private final AgentService agents;private final LegacyWorkflowScopeFacade legacy;private final PublicationManagementService management;private final ResourceAccessService access;
+ public WorkflowVersionInspectionService(WorkflowService workflows,WorkflowMapper mapper,WorkflowPublicationMapper publications,AgentService agents,LegacyWorkflowScopeFacade legacy,PublicationManagementService management,ResourceAccessService access){this.workflows=workflows;this.mapper=mapper;this.publications=publications;this.agents=agents;this.legacy=legacy;this.management=management;this.access=access;}
+ public WorkflowService.VersionPage byBot(long bot,String header,int page,int size){return management.versions(bot,header,page,size);}
+ private WorkflowRecord source(JSONObject body,String header,boolean byBot){if(body==null)throw new ServiceException("版本查询不能为空",400);WorkflowRecord flow;if(byBot){long bot=DataResourceService.id(body.get("botId"));agents.legacyDetail(bot,header);var agent=agents.detail(bot,null);Long workflow=agent.getLong("workflowId");if(workflow==null)throw new ServiceException("智能体没有工作流版本",404);flow=workflows.require(workflow,agent.getLong("spaceId"),"paiflow:workflow:query",3,false);if(body.get("flowId")!=null&&!Objects.equals(body.get("flowId"),flow.getFlowId()))throw new ServiceException("版本查询工作流与智能体不一致",409);}else{String id=DataResourceService.text(body.get("flowId"),128,"工作流标识");flow=mapper.findByFlowId(id);if(flow==null)throw new ServiceException("工作流不存在",404);legacy.detail(flow.getId(),header,null);flow=workflows.require(flow.getId(),flow.getSpaceId(),"paiflow:workflow:query",3,false);}return flow;}
+ private JSONObject fixed(JSONObject body,String header,boolean byBot){var flow=source(body,header,byBot);String name=DataResourceService.text(body.get("name"),128,"版本名称");var version=mapper.versionByName(flow.getId(),name);if(version==null)throw new ServiceException("固定版本不存在",404);var detail=workflows.versionDetail(version.getId());if(!Objects.equals(detail.getLong("workflowId"),flow.getId())||!Objects.equals(detail.getLong("spaceId"),flow.getSpaceId()))throw new ServiceException("版本来源不一致",409);return detail;}
+ public JSONObject systemData(JSONObject body,String header){var version=fixed(body,header,true);return JSONObject.of("sysData",version.get("sysData"));}
+ public JSONObject hasSystemData(JSONObject body,String header){var version=fixed(body,header,false);boolean published=published(version).stream().anyMatch(row->number(row,"versionId")==version.getLongValue("id"));return JSONObject.of("haveSysData",!published);}
+ private List<Map<String,Object>> published(JSONObject version){var rows=publications.published(version.getLongValue("workflowId"),version.getLongValue("spaceId"));if(rows.size()>1000)throw new ServiceException("渠道回执超过读取预算",413);return rows;}
+ public JSONObject reconcile(JSONObject body,String header){if(body==null)throw new ServiceException("渠道结果查询不能为空",400);long id=DataResourceService.id(body.get("id"));var version=workflows.versionDetail(id);legacy.detail(version.getLongValue("workflowId"),header,null);access.requireSpace(version.getLongValue("spaceId"),"paiflow:publication:query",3,false);var rows=published(version).stream().filter(row->number(row,"versionId")==id).toList();Integer channel=body.getInteger("publishChannel");if(channel!=null)rows=rows.stream().filter(row->number(row,"publishChannel")==channel).toList();boolean success=!rows.isEmpty();String expected=body.getString("publishResult");if(expected!=null&&!(success&&Set.of("Success","success","成功").contains(expected)))throw new ServiceException("浏览器不能更改渠道结果；请通过正式发布操作并回读真实回执",409);return JSONObject.of("id",id,"publishResult",success?"Success":null,"channelResults",rows.stream().map(row->JSONObject.of("publishChannel",number(row,"publishChannel"),"publishResult","Success")).toList());}
+ private static long number(Map<String,Object> row,String key){return ((Number)row.get(key)).longValue();}
+}

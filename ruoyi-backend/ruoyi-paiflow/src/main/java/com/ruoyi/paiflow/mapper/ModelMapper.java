@@ -4,6 +4,7 @@ import com.ruoyi.paiflow.domain.ModelVersionRecord;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
 public interface ModelMapper {
+    List<ModelRecord> selectable(@Param("spaceId")long spaceId);
     ModelRecord find(@Param("id")long id);
     ModelRecord lock(@Param("id")long id);
     long count(@Param("spaceId")long spaceId,@Param("search")String search,@Param("type")Integer type);

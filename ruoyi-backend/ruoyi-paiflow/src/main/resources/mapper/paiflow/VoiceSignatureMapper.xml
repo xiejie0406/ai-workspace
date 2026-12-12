@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.VoiceSignatureMapper">
+<resultMap id="signature" type="java.util.LinkedHashMap"><id column="id" property="id"/><result column="space_id" property="spaceId"/><result column="owner_user_id" property="ownerUserId"/><result column="profile_hash" property="profileHash"/><result column="secret_version" property="secretVersion"/><result column="signature_timestamp" property="timestamp"/></resultMap>
+<select id="request" resultMap="signature">SELECT * FROM paiflow_voice_signature WHERE space_id=#{space} AND owner_user_id=#{owner} AND request_key=#{key}</select>
+<select id="issuedToday" resultType="long">SELECT COUNT(*) FROM paiflow_voice_signature WHERE space_id=#{space} AND owner_user_id=#{owner} AND create_time &gt;= UTC_DATE()</select>
+<insert id="insert">INSERT INTO paiflow_voice_signature(id,space_id,owner_user_id,request_key,profile_hash,secret_version,signature_timestamp,create_time) VALUES(#{id},#{spaceId},#{ownerUserId},#{requestKey},#{profileHash},#{secretVersion},#{timestamp},UTC_TIMESTAMP())</insert>
+</mapper>

@@ -666,6 +666,7 @@ const useToolDebugger = ({
   requestOutputSample: () => Promise<unknown>;
 } => {
   const { t } = useTranslation();
+  const debugInFlight = useRef(false);
 
   const checkDebuggerParmasTable = useCallback(() => {
     const { validatedData, flag } =
@@ -717,14 +718,16 @@ const useToolDebugger = ({
   }, []);
 
   const handleDebuggerTool = useCallback(() => {
+    if (debugInFlight.current) return;
     const flag = checkDebuggerParmasTable();
     if (!flag) {
       message.warning(t('plugin.requiredParameterNotFilled'));
       return;
     }
+    debugInFlight.current = true;
     setDebugLoading(true);
     const params = buildDebugParams(debuggerParamsData);
-    debugTool(params)
+    debugTool(params, uuid())
       .then(result => {
         setCanPublish(true);
         setDebuggerJsonData(JSON.stringify(result, null, 2));
@@ -749,7 +752,10 @@ const useToolDebugger = ({
             : t('serverWrong')
         );
       })
-      .finally(() => setDebugLoading(false));
+      .finally(() => {
+        debugInFlight.current = false;
+        setDebugLoading(false);
+      });
   }, [
     checkDebuggerParmasTable,
     t,
@@ -762,6 +768,7 @@ const useToolDebugger = ({
   ]);
 
   const requestOutputSample = useCallback(async () => {
+    if (debugInFlight.current) throw new Error('已有工具调试正在进行');
     const requestInput = parmasTableSetDefault(cloneDeep(inputParamsData));
     const { validatedData, flag } =
       validateDebuggerTransformedData(requestInput);
@@ -775,8 +782,12 @@ const useToolDebugger = ({
       key: 'request-output-sample',
       duration: 0,
     });
+    debugInFlight.current = true;
     try {
-      const result = await debugTool(buildDebugParams(validatedData, []));
+      const result = await debugTool(
+        buildDebugParams(validatedData, []),
+        uuid()
+      );
       message.success({
         content: t('plugin.outputSampleFetched'),
         key: 'request-output-sample',
@@ -792,6 +803,8 @@ const useToolDebugger = ({
           : t('serverWrong');
       message.error({ content: errorMessage, key: 'request-output-sample' });
       throw error;
+    } finally {
+      debugInFlight.current = false;
     }
   }, [
     buildDebugParams,

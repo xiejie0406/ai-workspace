@@ -45,6 +45,7 @@ public final class RunJsonBoundary {
     static Scope childScope(Map<?,?> parent,String key,Scope current,Domain domain,String path,Map<?,?> node) {
         if(current==Scope.PUBLIC) {
             if(domain==Domain.WORKFLOW && path.matches("/(?:dsl/|data/|flowData/|canvas/|execution/)?nodes/[0-9]+/data/nodeParam") && nodeSchema(node,key))return Scope.SCHEMA;
+            if(domain==Domain.WORKFLOW&&path.matches("/(?:resourceSnapshots/)?mcp:[a-f0-9]{64}/tools/[0-9]+")&&Set.of("inputSchema","outputSchema").contains(key))return Scope.SCHEMA;
             if(domain==Domain.MODEL && path.matches("/(?:parameters/)?functions/[0-9]+") && "parameters".equals(key) && parent.get("name") instanceof String)return Scope.SCHEMA;
             if(domain==Domain.SPARK_WIRE && path.matches("/payload/functions/text/[0-9]+") && "parameters".equals(key) && parent.get("name") instanceof String)return Scope.SCHEMA;
         }

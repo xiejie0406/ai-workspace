@@ -1,0 +1,9 @@
+package com.ruoyi.paiflow.service;
+import com.alibaba.fastjson2.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class AgentStepModelNormalizationTest {
+ @Test void originalSparkHeaderStatusAndFirstTextArePreserved(){var frame=JSONObject.of("header",JSONObject.of("code",0,"status",2,"sid","actual"),"payload",JSONObject.of("choices",JSONObject.of("text",JSONArray.of(JSONObject.of("content","answer","reasoning_content","thought"))),"usage",JSONObject.of("text",JSONObject.of("prompt_tokens",3,"completion_tokens",4,"total_tokens",7))));var normalized=AgentStepModelProducer.normalize("xinghuo",frame,"fixed");assertEquals("stop",normalized.getJSONArray("choices").getJSONObject(0).getString("finish_reason"));assertEquals("answer",normalized.getJSONArray("choices").getJSONObject(0).getJSONObject("delta").getString("content"));assertEquals(7,normalized.getJSONObject("usage").getIntValue("total_tokens"));assertFalse(frame.getJSONObject("payload").getJSONObject("choices").containsKey("status"));}
+ @Test void originalOpenAiFrameIsNotRewritten(){var frame=JSONObject.of("choices",JSONArray.of(JSONObject.of("delta",JSONObject.of("content","原答"))),"usage",null);assertSame(frame,AgentStepModelProducer.normalize("openai",frame,"fixed"));}
+ @Test void rawAndOriginalCotActionUnicodeCredentialEchoIsRejected(){var material=new ModelOperationPorts.PrivateMaterial("private-ref","fixed","https://private.invalid","distinct-model-key");assertTrue(AgentStepModelProducer.privateContent(JSONObject.of("content","distinct-model-key"),material));assertTrue(AgentStepModelProducer.privateContent(JSONObject.of("content","Action Input: {\"query\":\"\\u0064istinct-model-key\"}"),material));assertFalse(AgentStepModelProducer.privateContent(JSONObject.of("content","ordinary answer"),material));}
+}

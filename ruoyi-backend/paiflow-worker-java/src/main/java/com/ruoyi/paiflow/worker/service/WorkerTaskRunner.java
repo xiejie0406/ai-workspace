@@ -330,6 +330,8 @@ public final class WorkerTaskRunner implements AutoCloseable {
             // 固定包装区分原Java帧与既有Map生命周期事实，snapshot明确保全nullable原字段。
             Object payload = data instanceof LLMGenerate frame ? Map.of("legacyFrame", originalFrameMapper.valueToTree(frame))
                     : data instanceof String delta ? Map.of("delta", delta) : data;
+            int nodeAttempt=data instanceof LLMGenerate frame?frame.getCenterNodeAttempt():JavaNodeAttemptScope.currentOrdinal();
+            if(nodeAttempt>0&&payload instanceof Map<?,?> values){var tagged=new java.util.LinkedHashMap<String,Object>();values.forEach((k,v)->tagged.put(k.toString(),v));tagged.put("nodeAttempt",nodeAttempt);payload=tagged;}
             try {
                 center.event(new Event("paiflow.events.v1", assignment.runId(), assignment.leaseId(), assignment.attempt(),
                         ++seq, nodeId, null, type, clock.instant(), payload));

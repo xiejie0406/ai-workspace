@@ -20,10 +20,19 @@ class Ws {
   constructor({ handlemessage, tokenParam }) {
     this.handlemessage = handlemessage;
     this.tokenParam = tokenParam;
+    this.expiresAt =
+      Date.now() + Math.min(60, Number(tokenParam.expiresIn) || 60) * 1000;
   }
 
   // 生成握手参数
   assembleRequestUrl() {
+    if (
+      this.tokenParam.url !== 'wss://rtasr.xfyun.cn/v1/ws' ||
+      !/^[A-Za-z0-9_-]{1,64}$/.test(this.tokenParam.appid) ||
+      !/^[0-9]{1,12}$/.test(this.tokenParam.ts) ||
+      !/^[A-Za-z0-9%+_=.-]+$/.test(this.tokenParam.signa)
+    )
+      throw new Error('语音握手参数不属于批准协议');
     return (
       `${this.tokenParam.url}` +
       '?appid=' +
@@ -56,7 +65,6 @@ class Ws {
   // 监听成功
   onopen() {
     this.ws.onopen = () => {
-      console.log(this.ws, 'onopen');
       // 发送成功连接之前所发送失败的消息
       this.errorStack.forEach(message => {
         this.send(message);
@@ -99,18 +107,23 @@ class Ws {
 
   // 重连
   reconnection() {
+    if (this.isCustomClose || Date.now() >= this.expiresAt) {
+      this.close();
+      return;
+    }
     // 防止重复
     if (this.isReconnectionLoading) return;
 
     this.isReconnectionLoading = true;
     clearTimeout(this.timeId);
     this.timeId = setTimeout(() => {
-      this.createWs();
+      if (!this.isCustomClose && Date.now() < this.expiresAt) this.createWs();
     }, 3000);
   }
 
   // 发送消息
   send(message) {
+    if (this.isCustomClose) return;
     // 连接失败时的处理
     if (this.ws?.readyState !== 1) {
       this.errorStack.push(message);
@@ -123,6 +136,10 @@ class Ws {
   // 手动关闭
   close() {
     this.isCustomClose = true;
+    clearTimeout(this.timeId);
+    this.timeId = null;
+    this.isReconnectionLoading = false;
+    this.errorStack = [];
     this.ws?.close();
   }
 

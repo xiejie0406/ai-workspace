@@ -6,6 +6,10 @@
     <name>RuoYi :: PaiFlow</name>
     <description>PaiFlow正式业务中心；复用若依身份，保留原React前端和独立执行器</description>
     <dependencies>
+        <!-- 原Java Qwen TTS的参数及声线枚举；仅复用请求编码，网络仍走中心固定出口。 -->
+        <dependency><groupId>com.alibaba</groupId><artifactId>dashscope-sdk-java</artifactId><version>2.22.3</version><exclusions><exclusion><groupId>org.slf4j</groupId><artifactId>slf4j-simple</artifactId></exclusion></exclusions></dependency>
+        <!-- 原画布在线心跳；沿用平台HTTP握手认证及共享Redis，不另建账号或启动容器。 -->
+        <dependency><groupId>org.springframework</groupId><artifactId>spring-websocket</artifactId></dependency>
         <dependency><groupId>com.networknt</groupId><artifactId>json-schema-validator</artifactId><version>1.5.9</version></dependency>
         <dependency><groupId>com.ruoyi</groupId><artifactId>ruoyi-common</artifactId></dependency>
         <dependency><groupId>com.ruoyi</groupId><artifactId>ruoyi-framework</artifactId></dependency>
@@ -18,5 +22,26 @@
         <!-- 仅离线内存Mapper验证，缓存已有；不作为正式业务数据库。 -->
         <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><version>2.4.240</version><scope>test</scope></dependency>
     </dependencies>
-    <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin></plugins></build>
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes><exclude>sql/**</exclude></excludes>
+                <filtering>false</filtering>
+            </resource>
+            <!-- SQL 正文唯一维护于模块 sql/；完整打包供显式迁移使用，不自动执行。 -->
+            <resource>
+                <directory>sql</directory>
+                <targetPath>sql</targetPath>
+                <filtering>false</filtering>
+            </resource>
+            <resource>
+                <directory>.</directory>
+                <targetPath>META-INF/paiflow-upstream</targetPath>
+                <includes><include>LICENSE</include><include>NOTICE</include></includes>
+                <filtering>false</filtering>
+            </resource>
+        </resources>
+        <plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin></plugins>
+    </build>
 </project>

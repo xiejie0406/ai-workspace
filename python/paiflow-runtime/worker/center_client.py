@@ -165,7 +165,7 @@ class CenterClient:
         from .node_context import CURRENT_ITERATION_ID
         if (task.run_id != run_id or task.lease_id != lease_id or type(attempt) is not int or task.attempt != attempt
                 or task.execution_codec != 'paiflow.execution.v4'
-                or CURRENT_ITERATION_ID.get() is not None or not isinstance(node_id, str) or node_id not in context.node_ids
+                or not isinstance(node_id, str) or node_id not in context.node_ids
                 or not node_id.startswith('plugin::') or operation not in {'tools.read', 'tools.invoke'}
                 or operation not in task.effect_policy['allowedOperations']
                 or task.effect_policy['mode'] == 'read_only' and operation != 'tools.read'
@@ -188,8 +188,10 @@ class CenterClient:
                 or (operation == 'tools.read') != (descriptor['effectClass'] == 'read')):
             raise WorkerError('VERSION_CONFLICT', '工具调用与节点固定资源/版本不一致')
         check_parameters(parameters, descriptor)
+        from .scoped_iteration import require_current_scope
+        require_current_scope(context, node_id)
         expected = {'runId': run_id, 'leaseId': lease_id, 'attempt': attempt, 'workflowVersionId': task.version_id,
-            'dslHash': task.hash, 'nodeId': node_id, 'iterationId': None, 'idempotencyKey': key, 'operation': operation,
+            'dslHash': task.hash, 'nodeId': node_id, 'iterationId': CURRENT_ITERATION_ID.get(), 'idempotencyKey': key, 'operation': operation,
             'kind': 'tool', 'provider': 'spark-link', 'resourceId': parameters['resourceId'],
             'resourceVersion': parameters['resourceVersion'], 'resourceBindings': {}}
         if operation_id is not None:
@@ -197,7 +199,8 @@ class CenterClient:
             if not isinstance(operation_id, str) or not OPERATION_PATTERN.fullmatch(operation_id):
                 raise WorkerError('DSL_INVALID', '工具操作标识无效')
             expected['operationId'] = operation_id
-        return expected
+        from .node_context import bind_node_attempt
+        return bind_node_attempt(expected)
 
     async def tool_status(self, run_id, lease_id, attempt, operation_id, *, node_id, operation, parameters, key):
         from .tool_contract import check_ack
@@ -225,9 +228,10 @@ class CenterClient:
         if task.run_id != run_id or task.lease_id != lease_id or type(attempt) is not int or task.attempt != attempt:
             raise WorkerError('VERSION_CONFLICT', '模型请求与当前运行租约不一致')
         from .node_context import CURRENT_ITERATION_ID
-        return {'runId': run_id, 'leaseId': lease_id, 'attempt': attempt,
+        from .node_context import bind_node_attempt
+        return bind_node_attempt({'runId': run_id, 'leaseId': lease_id, 'attempt': attempt,
                 'workflowVersionId': task.version_id, 'dslHash': task.hash,
-                'iterationId': CURRENT_ITERATION_ID.get(), **fields}
+                'iterationId': CURRENT_ITERATION_ID.get(), **fields})
 
     @staticmethod
     def _check_model_resource(data, *, stopping=False):
@@ -254,10 +258,12 @@ class CenterClient:
         body = {
             "leaseId": lease_id, "attempt": attempt, "nodeId": node_id,
             "operation": operation, "parameters": parameters, "idempotencyKey": idempotency_key}
+        from .node_context import bind_node_attempt
+        bind_node_attempt(body)
         from .tool_contract import formal_tool, check_ack
         if operation in {'tools.read', 'tools.invoke'} and isinstance(parameters, dict) and formal_tool(parameters.get('resourceId')):
             expected = self._tool_binding(run_id, lease_id, attempt, node_id, operation, parameters, idempotency_key)
-            body['iterationId'] = None
+            body['iterationId'] = expected['iterationId']
             from .events import _validate_payload
             _validate_payload(body)
             if len(json_bytes(body)) > 2 * 1024 * 1024:
@@ -265,6 +271,9 @@ class CenterClient:
             data = await self._request('POST', self._run(run_id) + '/operations', body, strict_json=True)
             return check_ack(data, expected)
         if operation != 'model.invoke':
+            from .node_context import CURRENT_ITERATION_ID
+            if CURRENT_ITERATION_ID.get() is not None:
+                body['iterationId'] = CURRENT_ITERATION_ID.get()
             return await self._request('POST', self._run(run_id) + '/operations', body)
         from .node_context import CURRENT_ITERATION_ID
         from .task_runner import current_context
@@ -272,7 +281,7 @@ class CenterClient:
         kind = node_id.split('::', 1)[0] if isinstance(node_id, str) else None
         dynamic = kind in {'extractor-parameter', 'decision-making', 'question-answer'}
         if (kind != 'spark-llm' and not (dynamic and context.assignment.execution_codec == 'paiflow.execution.v4')
-                or CURRENT_ITERATION_ID.get() is not None
+                or CURRENT_ITERATION_ID.get() is not None and context.assignment.execution_codec != 'paiflow.execution.v4'
                 or not isinstance(parameters, dict) or parameters.get('provider') not in {'openai', 'xinghuo'}
                 or parameters.get('mode') not in ({'chat', 'function_call'} if dynamic else {'chat'})):
             raise WorkerError('ENGINE_UNSUPPORTED', '模型类型或原调用模式不受支持')
@@ -292,10 +301,22 @@ class CenterClient:
         messages = parameters['messages']
         from .python_history import check_model_messages
         check_model_messages(context, node_id, messages)
+        from .python_history import v2_nodes
+        v2 = node_id in v2_nodes(context)
+        image = kind == 'spark-llm' and parameters['provider'] == 'xinghuo' and parameters['modelName'] in {'image', 'imagev3'}
         if (not isinstance(messages, list) or not messages or any(not isinstance(m, dict)
-                or set(m) != {'role', 'content'} or m['role'] not in {'user', 'system'}
-                or not isinstance(m['content'], str) for m in messages)):
+                or set(m) not in ({'role', 'content'}, {'role', 'content', 'content_type'})
+                or m.get('role') not in ({'user', 'system', 'assistant'} if v2 else {'user', 'system'})
+                or not isinstance(m.get('content'), str)
+                or 'content_type' in m and m['content_type'] not in ({'text', 'image'} if image else {'text'})
+                for m in messages)):
             raise WorkerError('DSL_INVALID', '原模型消息结构无效')
+        image_messages = [(index, m) for index, m in enumerate(messages) if m.get('content_type') == 'image']
+        if image_messages:
+            import re
+            if (len(image_messages) != 1 or image_messages[0][0] != 0 or image_messages[0][1]['role'] != 'user'
+                    or re.fullmatch(r'paiflow-file:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', image_messages[0][1]['content']) is None):
+                raise WorkerError('DSL_INVALID', '模型图片必须是唯一当前私有对象引用')
         if parameters['mode'] == 'function_call' and (parameters['provider'] != 'xinghuo'
                 or not isinstance(parameters.get('functions'), list) or not parameters['functions']
                 or any(not isinstance(function, dict) or set(function) != {'name', 'description', 'parameters'}
@@ -375,7 +396,7 @@ class CenterClient:
         return data
 
     async def legacy_frames(self, run_id, lease_id, attempt, operation_id, after_cursor, limit=64):
-        """原Agent/专业RAG/RPA协议草案；尚无正式Producer端点。"""
+        """原Agent/专业RAG/RPA帧；各域仅使用实际装配的中心Producer。"""
         if type(after_cursor) is not int or not 0 <= after_cursor <= 10000 or type(limit) is not int or not 1 <= limit <= 64:
             raise WorkerError("DSL_INVALID", "原能力游标/批次无效")
         data = await self._request("POST", self._run(run_id) + "/operations/" + self._id(operation_id) + "/frames",
@@ -392,6 +413,10 @@ class CenterClient:
                 or data["state"] == "FAILED" and data.get("failureKind") is None):
             raise CenterUnavailable()
         return data
+
+    async def sandbox_status(self, run_id, lease_id, attempt, operation_id):
+        return await self._request("POST", self._run(run_id) + "/operations/" + self._id(operation_id) + "/status",
+            {"leaseId": lease_id, "attempt": attempt}, strict_json=True)
 
     async def cancel_operation(self, run_id, lease_id, attempt, operation_id):
         data = await self._request("POST", self._run(run_id) + "/operations/" + self._id(operation_id) + "/cancel",
@@ -486,6 +511,11 @@ class CenterClient:
                 "idempotencyKey": f"{run_id}:{attempt}:{node_id}:{iteration_id or '-'}:history"}
         if iteration_id is not None:
             body["iterationId"] = iteration_id
+        from .node_context import bind_node_attempt, CURRENT_NODE_ATTEMPT
+        ordinal = CURRENT_NODE_ATTEMPT.get()
+        if ordinal:
+            body["idempotencyKey"] += f":node-attempt:{ordinal}"
+        bind_node_attempt(body)
         data = await self._request("POST", self._run(run_id) + "/history", body)
         if (not isinstance(data, dict) or data.get("stored") is not True
                 or type(data.get("revision")) is not int or data["revision"] < 1):

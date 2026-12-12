@@ -1,5 +1,16 @@
 /** ## release-management module */
 import http from '../utils/http';
+import useSpaceStore from '@/store/space-store';
+import { PublicationPreparationTransport } from '@/utils/publication-preparation';
+
+const preparations = new PublicationPreparationTransport();
+function synchronizePreparationScope(): string | null {
+  const token = localStorage.getItem('accessToken');
+  const space = useSpaceStore.getState();
+  const scope = token ? `${token}\u0000${space.spaceType}\u0000${space.enterpriseId || ''}\u0000${space.spaceId || ''}` : null;
+  preparations.setScope(scope);
+  return scope;
+}
 
 /** ## get agent detail */
 export const getAgentDetail = async (botId: number): Promise<unknown> => {
@@ -21,6 +32,8 @@ export type PublishAction = 'PUBLISH' | 'OFFLINE';
 
 /** ## 市场发布数据 */
 export interface MarketPublishData {
+  preparationId?: string;
+  allowCopy?: boolean;
   category?: string;
   tags?: string[];
   visibility?: 'PUBLIC' | 'PRIVATE';
@@ -54,6 +67,7 @@ export interface FeishuPublishData {
 
 /** ## API发布数据 */
 export interface APIPublishData {
+  preparationId?: string;
   apiName?: string;
   description?: string;
   rateLimitPerMinute?: number;
@@ -87,7 +101,21 @@ export const handleAgentStatus = async (
   botId: number,
   params: PublishRequest
 ): Promise<void> => {
-  return await http.post(`/publish/bots/${botId}`, params);
+  const scope = synchronizePreparationScope();
+  let request = params;
+  if (params.action === 'PUBLISH' && ['API', 'MARKET'].includes(params.publishType)) {
+    const data = params.publishData as MarketPublishData | APIPublishData;
+    const preparationId = preparations.preparePublish(botId, params.publishType, data.preparationId);
+    if (params.publishType === 'API') {
+      const api = data as APIPublishData;
+      if (api.enableAuth !== true || api.authType !== 'X-PaiFlow-API-Key') throw new Error('API发布必须启用X-PaiFlow-API-Key认证');
+    }
+    request = { ...params, publishData: { ...data, preparationId } };
+  }
+  const result = await http.post<void, void>(`/publish/bots/${botId}`, request);
+  if (synchronizePreparationScope() !== scope) throw new Error('登录或空间已变化，请重新读取发布结果');
+  preparations.completed(botId, params.publishType);
+  return result;
 };
 
 /** ## Agent input parameter type */
@@ -128,8 +156,13 @@ export const getAgentSummaryData = async (botId: number): Promise<void> => {
 export const getPreparationData = async (
   botId: number,
   type = 'MARKET'
-): Promise<void> => {
-  return await http.get(`/publish/bots/${botId}/prepare?type=${type}`);
+): Promise<unknown> => {
+  synchronizePreparationScope();
+  const ticket = ['API', 'MARKET'].includes(type) ? preparations.begin(botId, type) : null;
+  const result: unknown = await http.get(`/publish/bots/${botId}/prepare?type=${encodeURIComponent(type)}`);
+  synchronizePreparationScope();
+  if (ticket) preparations.commit(ticket, result);
+  return result;
 };
 
 /** ## bind Wechat */

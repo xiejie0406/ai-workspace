@@ -38,7 +38,7 @@ export const ModalForm = forwardRef<
     form.resetFields();
   };
   const handleSave = async () => {
-    const { platformId, assistantName, icon, id, remarks, ...values } =
+    const { platformId, assistantName, icon, id, remarks, revision, ...values } =
       await form.validateFields();
 
     (type === 'create'
@@ -50,6 +50,7 @@ export const ModalForm = forwardRef<
           platformId,
           remarks,
           replaceFields: true,
+          revision,
         })
     )
       .then(() => {
@@ -58,9 +59,6 @@ export const ModalForm = forwardRef<
             ? t('rpa.createRpaSuccess')
             : t('rpa.editRpaSuccess')
         );
-        refresh?.();
-      })
-      .finally(() => {
         handleReset();
         refresh?.();
       });
@@ -76,6 +74,9 @@ export const ModalForm = forwardRef<
       >
         <div className="pt-[24px]">
           <Form.Item name="id" label="id" hidden>
+            <Input />
+          </Form.Item>
+          <Form.Item name="revision" hidden>
             <Input />
           </Form.Item>
           <Form.Item name="icon" label="icon" hidden>

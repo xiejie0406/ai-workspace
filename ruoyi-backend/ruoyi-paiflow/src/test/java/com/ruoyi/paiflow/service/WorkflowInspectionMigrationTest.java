@@ -1,0 +1,10 @@
+package com.ruoyi.paiflow.service;
+import com.alibaba.fastjson2.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class WorkflowInspectionMigrationTest {
+ @Test void originalSimpleIoRejectsObjectOrArrayOnEitherEndpoint(){var graph=graph();assertTrue(WorkflowInspectionService.simpleGraph(graph));WorkflowInspectionService.endpoint(graph,"node-end").getJSONArray("inputs").getJSONObject(0).getJSONObject("schema").put("type","array-string");assertFalse(WorkflowInspectionService.simpleGraph(graph));}
+ @Test void originalTrainingChoicesKeepModelsBeforeDecisionsAndExcludeExtractor(){var graph=graph();var nodes=graph.getJSONArray("nodes");for(String type:new String[]{"decision-making","extractor-parameter","spark-llm"})nodes.add(JSONObject.of("id",type+"::n","data",JSONObject.of("label",type,"nodeParam",JSONObject.of("domain","fixed-domain"))));var result=WorkflowInspectionService.trainableGraph(graph);assertEquals(2,result.size());assertEquals("spark-llm::n",result.get(0).getString("nodeId"));assertEquals("decision-making::n",result.get(1).getString("nodeId"));}
+ @Test void originalConverterPreservesFilePriorityNestedObjectAndBooleanValue(){String fields="[{\"name\":\"file\",\"allowedFileType\":[\"pdf\"],\"schema\":{\"type\":\"string\"}},{\"name\":\"flag\",\"schema\":{\"type\":\"boolean\"}},{\"name\":\"nested\",\"schema\":{\"type\":\"object\",\"properties\":[{\"name\":\"number\",\"type\":\"integer\"}]}}]";var values=WorkflowInputTemplateConverter.flowInputTemplateConvert(fields);assertEquals("pdf",values.getString("file"));assertTrue(values.getBooleanValue("flag"));assertEquals(0,values.getJSONObject("nested").getIntValue("number"));assertEquals("boolean",WorkflowInputTemplateConverter.flowInputTypeConvert(fields).getString("flag"));}
+ static JSONObject graph(){var field=JSONObject.of("name","text","schema",JSONObject.of("type","string"));return JSONObject.of("nodes",JSONArray.of(JSONObject.of("id","node-end::end","data",JSONObject.of("inputs",JSONArray.of(field))),JSONObject.of("id","node-start::start","data",JSONObject.of("outputs",JSONArray.of(field)))));}
+}

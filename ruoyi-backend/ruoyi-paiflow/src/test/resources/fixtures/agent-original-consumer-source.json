@@ -1,0 +1,174 @@
+{
+  "dsl": {
+    "nodes": [
+      {
+        "id": "node-start::s",
+        "data": {
+          "nodeMeta": {
+            "nodeType": "node-start",
+            "aliasName": "node-start::s"
+          },
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "question",
+              "schema": {
+                "type": "string"
+              },
+              "required": true
+            },
+            {
+              "name": "bundle",
+              "schema": {
+                "type": "object"
+              },
+              "required": true
+            }
+          ],
+          "nodeParam": {}
+        }
+      },
+      {
+        "id": "agent::cap",
+        "data": {
+          "nodeMeta": {
+            "nodeType": "agent",
+            "aliasName": "agent::cap"
+          },
+          "inputs": [
+            {
+              "id": "",
+              "name": "question",
+              "schema": {
+                "type": "string",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "node-start::s",
+                    "name": "question"
+                  }
+                }
+              }
+            },
+            {
+              "id": "",
+              "name": "bundle",
+              "schema": {
+                "type": "object",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "node-start::s",
+                    "name": "bundle"
+                  }
+                }
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "answer",
+              "schema": {
+                "type": "string"
+              },
+              "required": true
+            },
+            {
+              "name": "REASONING_CONTENT",
+              "schema": {
+                "type": "string"
+              },
+              "required": true
+            }
+          ],
+          "nodeParam": {
+            "agentResourceId": "capability",
+            "modelResourceId": "model",
+            "modelConfig": {
+              "domain": "fixed-model",
+              "agentStrategy": 1
+            },
+            "instruction": {
+              "reasoning": "思考{{question}}",
+              "answer": "回答{{question}}",
+              "query": "查询{{question}}"
+            },
+            "plugin": {
+              "tools": [],
+              "mcpServerIds": [],
+              "mcpServerUrls": [],
+              "workflowIds": [],
+              "knowledge": []
+            },
+            "maxLoopCount": 4
+          }
+        }
+      },
+      {
+        "id": "node-end::e",
+        "data": {
+          "nodeMeta": {
+            "nodeType": "node-end",
+            "aliasName": "node-end::e"
+          },
+          "inputs": [
+            {
+              "id": "",
+              "name": "answer",
+              "schema": {
+                "type": "string",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "agent::cap",
+                    "name": "answer"
+                  }
+                }
+              }
+            },
+            {
+              "id": "",
+              "name": "REASONING_CONTENT",
+              "schema": {
+                "type": "string",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "agent::cap",
+                    "name": "REASONING_CONTENT"
+                  }
+                }
+              }
+            }
+          ],
+          "outputs": [],
+          "nodeParam": {
+            "outputMode": 0
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeId": "node-start::s",
+        "targetNodeId": "agent::cap",
+        "sourceHandle": ""
+      },
+      {
+        "sourceNodeId": "agent::cap",
+        "targetNodeId": "node-end::e",
+        "sourceHandle": ""
+      }
+    ]
+  },
+  "input": {
+    "question": "原查询",
+    "bundle": {
+      "nested": [
+        {
+          "business": "原透传"
+        }
+      ]
+    }
+  }
+}

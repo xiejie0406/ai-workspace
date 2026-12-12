@@ -31,6 +31,34 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** 原Java执行器和实际HttpCenterClient；Exchange仅为离线中心回执，不代表当前Java已获中心准入。 */
 class JavaToolConsumerTest {
+    @Test @SuppressWarnings("unchecked") void knownStoppedAuthorizationDenialCannotEnterRetryOrConfiguredFallback()throws Exception {
+        for(String control:List.of("authorization","budget","lease","cancelled")){
+            var f=new Fixture();var graph=f.assignment.dsl();var rawNode=(Map<String,Object>)((List<?>)graph.get("nodes")).get(1);((Map<String,Object>)rawNode.get("data")).put("retryConfig",Map.of("shouldRetry",true,"maxRetries",2,"errorStrategy",1,"customOutput",Map.of("answer","forbidden fallback")));f.assignment=task(graph,f.assignment.input(),f.assignment.resourceSnapshots());
+            var client=new HttpCenterClient(URI.create("https://center.invalid"),"offline-java-worker",mapper,request->{var original=f.exchange(request);if(!request.uri().getRawPath().endsWith("/operations"))return original;ObjectNode envelope=(ObjectNode)mapper.readTree(original.body());var data=(ObjectNode)envelope.get("data");data.put("state","FAILED").put("failureKind",control).put("stopped",true).put("proofId","not-dispatched:"+OPERATION).putNull("legacyResponse");return new HttpCenterClient.WireResponse(200,mapper.writeValueAsBytes(envelope));});
+            List<NodeExecutor> executors=List.of(new StartNodeExecutor(),plugin(),new EndNodeExecutor());var parallel=new ParallelWorkflowEngine(executors);
+            try(var runner=new WorkerTaskRunner(client,new WorkflowEngine(executors),parallel,CLOCK,30,60,mapper)){var result=runner.execute(new Lease(f.assignment.runId(),f.assignment.leaseId(),1));assertEquals("FAILED",result.state(),control);assertEquals(1,f.starts.get());assertFalse(f.events.stream().anyMatch(e->"plugin::2".equals(e.path("nodeId").asText())&&"node.completed".equals(e.path("eventType").asText())));}
+            finally{parallel.close();}
+        }
+    }
+    @Test @SuppressWarnings("unchecked") void originalTtsConsumerUsesCentreRunTrackingSidAndOnlyVerifiedTtsInputs()throws Exception {
+        var f=new Fixture();var graph=f.assignment.dsl();
+        var rawNode=(Map<String,Object>)((List<?>)graph.get("nodes")).get(1);
+        var params=(Map<String,Object>)((Map<?,?>)rawNode.get("data")).get("nodeParam");params.put("pluginId","tool@8b2262bef821000");
+        var resource=f.assignment.resourceSnapshots().get(RESOURCE);resource.put("pluginId","tool@8b2262bef821000");
+        f.assignment=task(graph,f.assignment.input(),Map.of(RESOURCE,resource));
+        f.outputJson="{\"code\":0,\"message\":\"Success\",\"sid\":\"tool-op:physical\",\"data\":{\"voice_url\":\"paiflow-file:123\"}}";
+        try(var scope=new ExecutionScope(f.client,f.assignment,CLOCK)) {
+            scope.bind();com.iflytek.astron.workflow.engine.context.EngineContextHolder.initContext("original-java-flow","java-chat",null);
+            assertEquals(f.assignment.runId(),com.iflytek.astron.workflow.engine.context.EngineContextHolder.get().getSid());
+            Node node=mapper.convertValue(rawNode,Node.class);node.init();
+            var output=CenterJavaTtsConsumer.call(new NodeState(node,new VariablePool(),null),Map.of("text","实际文本","vcn","voice","speed",42.9));
+            assertEquals(f.assignment.runId(),output.get("sid"));assertEquals("paiflow-file:123",((Map<?,?>)output.get("data")).get("voice_url"));
+            assertEquals(mapper.readTree("{\"ttsInputs\":{\"text\":\"实际文本\",\"vcn\":\"voice\",\"speed\":42}}"),f.registered.path("parameters").path("legacyPayload"));
+            assertEquals(1,f.starts.get());
+        }finally{com.iflytek.astron.workflow.engine.context.EngineContextHolder.remove();}
+        String first=com.iflytek.astron.workflow.engine.util.FlowUtil.genSid(),second=com.iflytek.astron.workflow.engine.util.FlowUtil.genSid();
+        assertNotEquals(first,second);assertEquals(first,UUID.fromString(first).toString());
+    }
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private static final String RESOURCE = "tool:1:version:2:operation:ZWNobw";
     private static final String OPERATION = "tool-op:e34337c2-0a20-4b15-8eba-5148f71e72f2";

@@ -93,7 +93,7 @@ public class WorkflowDefaultScopePersistenceTest {
         assertEquals(404,error(()->legacy.save(body("id",id,"description","wrong scope"),"",0L)));
         assertEquals(404,error(()->legacy.delete(id,"",null,0L)));assertEquals(404,error(()->legacy.clone(id,"")));
         assertEquals(1,count("paiflow_space"));assertEquals(0,count("paiflow_membership_scope_lock"));assertEquals(0L,mapper.find(id).getRevision());
-        assertEquals(400,error(()->legacy.list("",null,0,10,null,null,2,null)));assertEquals(503,error(()->legacy.list("",null,1,10,null,null,2,1)));
+        assertEquals(400,error(()->legacy.list("",null,0,10,null,null,2,null)));assertEquals(503,error(()->legacy.list("",null,1,10,null,null,2,1)));var publicationMapper=mock(com.ruoyi.paiflow.mapper.WorkflowPublishedListingMapper.class);workflows.usePublishedListing(publicationMapper);assertEquals(0,legacy.list("",null,1,10,null,null,2,1).totalCount());verifyNoInteractions(publicationMapper);assertEquals(1,count("paiflow_space"));
     }
     @Test void defaultCreateSaveVersionRestoreAndDeleteUseOnePhysicalScopeAndLegacyNull() throws Exception {
         var created=legacy.create(body("name","Default workflow","spaceId",null),"");long id=created.getLongValue("id"),space=mapper.find(id).getSpaceId();

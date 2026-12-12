@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.ConversationMessageMapper">
+ <resultMap id="message" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="chat_id" property="chatId"/><result column="space_id" property="spaceId"/><result column="owner_user_id" property="ownerUserId"/>
+  <result column="application_id" property="applicationId"/><result column="application_revision" property="applicationRevision"/>
+  <result column="workflow_version_id" property="workflowVersionId"/><result column="run_id" property="runId"/>
+  <result column="request_key" property="requestKey"/><result column="request_hash" property="requestHash"/>
+  <result column="question_hash" property="questionHash"/><result column="reanswer_of" property="reanswerOf"/><result column="create_time" property="createTime"/>
+ </resultMap>
+ <resultMap id="branch" type="java.util.LinkedHashMap"><id column="id" property="id"/><result column="root_chat_id" property="rootChatId"/></resultMap>
+ <select id="find" resultMap="message">SELECT * FROM paiflow_conversation_message WHERE id=#{id}</select>
+ <select id="request" resultMap="message">SELECT * FROM paiflow_conversation_message WHERE chat_id=#{chat} AND request_key=#{key}</select>
+ <insert id="insert" useGeneratedKeys="true" keyProperty="id">INSERT INTO paiflow_conversation_message(chat_id,space_id,owner_user_id,application_id,application_revision,workflow_version_id,run_id,request_key,request_hash,question_hash,reanswer_of,create_time) VALUES(#{chatId},#{spaceId},#{ownerUserId},#{applicationId},#{applicationRevision},#{workflowVersionId},#{runId},#{requestKey},#{requestHash},#{questionHash},#{reanswerOf},UTC_TIMESTAMP())</insert>
+ <select id="branches" resultMap="branch">SELECT id,root_chat_id FROM paiflow_conversation WHERE root_chat_id=#{root} AND space_id=#{space} AND owner_user_id=#{owner} AND deleted=0 ORDER BY id LIMIT 1001</select>
+ <select id="list" resultMap="message">SELECT * FROM paiflow_conversation_message WHERE chat_id=#{chat} AND space_id=#{space} AND owner_user_id=#{owner} ORDER BY id LIMIT 1001</select>
+ <select id="unrepresented" resultType="long">SELECT COUNT(*) FROM paiflow_conversation_run r LEFT JOIN paiflow_conversation_message m ON m.run_id=r.run_id WHERE r.chat_id=#{chat} AND r.space_id=#{space} AND r.owner_user_id=#{owner} AND m.id IS NULL</select>
+</mapper>

@@ -138,6 +138,8 @@ def validate_assignment(assignment):
                 or operation == 'tools.invoke' and assignment.effect_policy['mode'] != 'approved_write'):
             raise WorkerError('TOOL_POLICY_DENIED', '固定工具费用/写入未获运行批准')
         used.add(reference)
+    from .agent_contract import assignment_dependencies
+    used.update(identifier for identifier in assignment_dependencies(assignment) if formal_tool(identifier))
     if used != identifiers:
         raise WorkerError('VERSION_CONFLICT', '正式工具固定快照与节点引用不一致')
 
@@ -189,6 +191,8 @@ def check_parameters(parameters, descriptor):
 
 def check_ack(data, expected, *, cancel=False):
     fields = BINDING_FIELDS | {'state', 'failureKind', 'legacyResponse', 'stopped', 'proofId'}
+    if expected.get('nodeAttempt', 0):
+        fields |= {'nodeAttempt'}
     if not isinstance(data, dict) or set(data) != fields:
         raise CenterUnavailable()
     for name in BINDING_FIELDS - {'attempt', 'iterationId', 'resourceBindings'}:
@@ -196,7 +200,8 @@ def check_ack(data, expected, *, cancel=False):
                 4096 if name == 'idempotencyKey' else 1024 if name == 'resourceId' else 256):
             raise CenterUnavailable()
     if (type(data['attempt']) is not int or data['attempt'] < 1
-            or data['iterationId'] is not None
+            or data['iterationId'] is not None and (not isinstance(data['iterationId'], str) or not 1 <= len(data['iterationId']) <= 2048)
+            or 'nodeAttempt' in data and (type(data['nodeAttempt']) is not int or data['nodeAttempt'] < 1)
             or not re.fullmatch(r'[a-f0-9]{64}', data['dslHash'])
             or not OPERATION_PATTERN.fullmatch(data['operationId'])
             or not RESOURCE_PATTERN.fullmatch(data['resourceId'])

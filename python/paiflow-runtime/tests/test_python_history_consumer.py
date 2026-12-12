@@ -90,6 +90,80 @@ def context(center, value):
 
 
 class PythonHistoryConsumerTest(unittest.IsolatedAsyncioTestCase):
+    async def test_original_decision_legacy_fc_appends_raw_first_question_and_function_name(self):
+        from tests.test_controlled_nodes import OriginalModelNodeTest
+        identifier = 'decision-making::model'
+        class DecisionCenter(HistoryCenter):
+            async def read_python_history(self, *args):
+                self.history_reads.append(args)
+                pairs = [message for pair in self.records[-10:] for message in pair]
+                return payload(self.raw, [{'nodeID': identifier, 'chat_history': pairs}] if pairs else [])
+        value = OriginalModelNodeTest().decision_raw(enableChatHistory=True)
+        value['workflowVersionId'] = '51';refresh_test_canonical(value)
+        center = DecisionCenter(value, [spark_frame(function_call={'name': 'accept', 'arguments': '{"next_inputs":"value"}'})],
+                                [[{'role': 'user', 'content': '旧问'}, {'role': 'assistant', 'content': '旧答'}]])
+        await create_task_runner(center, heartbeat_seconds=.02).run(value)
+        result = center.results[-1]
+        self.assertEqual(result['state'], 'COMPLETED', result)
+        self.assertEqual(center.operations[0][5]['messages'], [{'role': 'user', 'content': 'classify 真实算法输入'}])
+        self.assertEqual(center.history_writes[0][4:6], ({'role': 'user', 'content': '真实算法输入'}, {'role': 'assistant', 'content': 'accept'}))
+
+    async def test_original_decision_v2_chat_paths_use_history_while_fc_keeps_original_current_prompt(self):
+        from tests.test_controlled_nodes import OriginalModelNodeTest
+        records = [{'role': 'user', 'content': '原分类问', 'content_type': 'text'},
+                   {'role': 'assistant', 'content': '原分类答', 'content_type': 'text'}]
+        class V2Center(HistoryCenter):
+            async def read_python_history(self, *args):
+                self.history_reads.append(args)
+                ack = payload(self.raw)
+                ack['historyV2'] = copy.deepcopy(records);ack['snapshot']['historyV2'] = copy.deepcopy(records)
+                ack['historyHash'] = snapshot_hash(ack['snapshot'])
+                return ack
+        cases = [({'reasonMode': 1}, spark_frame('{"category_name":"accept"}'), True),
+                 ({'useFunctionCall': False}, spark_frame('{"destination":"accept","next_inputs":"value"}'), True),
+                 ({}, spark_frame(function_call={'name': 'accept', 'arguments': '{"next_inputs":"value"}'}), False)]
+        for mode, frame, uses_v2 in cases:
+            with self.subTest(mode=mode):
+                value = OriginalModelNodeTest().decision_raw(**mode, enableChatHistoryV2={'isEnabled': True, 'rounds': 1}, maxTokens=10000)
+                value['workflowVersionId'] = '51';refresh_test_canonical(value)
+                center = V2Center(value, [frame])
+                await create_task_runner(center, heartbeat_seconds=.02).run(value)
+                result = center.results[-1]
+                self.assertEqual(result['state'], 'COMPLETED', result)
+                self.assertEqual(result['output']['outputs'], {'chosen': 'selected', 'fallback': ''})
+                messages = center.operations[0][5]['messages']
+                self.assertEqual([item['role'] for item in messages], ['user', 'assistant', 'user'] if uses_v2 else ['user'])
+                if uses_v2:self.assertEqual(messages[:2], records)
+
+    async def test_real_original_llm_v2_uses_frozen_text_window_and_rejects_changed_projection(self):
+        class V2Center(HistoryCenter):
+            async def read_python_history(self, *args):
+                self.history_reads.append(args)
+                ack = payload(self.raw)
+                records = [{'role': role, 'content': text, 'content_type': 'text'} for role, text in
+                           [('user', '旧问一'), ('assistant', '旧答一'), ('user', '旧问二'), ('assistant', '旧答二')]]
+                ack['historyV2'] = records
+                ack['snapshot']['historyV2'] = copy.deepcopy(records)
+                ack['historyHash'] = snapshot_hash(ack['snapshot'])
+                return ack
+        for source, frames in [('xinghuo', [spark_frame('原V2答')]), ('openai', [openai_frame('原V2答')])]:
+            with self.subTest(source=source):
+                value = model_raw(source=source, node_params={'enableChatHistory': False,
+                        'enableChatHistoryV2': {'isEnabled': True, 'rounds': '1'}, 'maxTokens': '10000'})
+                value['workflowVersionId'] = '51';refresh_test_canonical(value)
+                center = V2Center(value, frames)
+                await create_task_runner(center, heartbeat_seconds=.02).run(value)
+                result = center.results[-1]
+                self.assertEqual(result['state'], 'COMPLETED', result)
+                self.assertEqual(result['output']['outputs'], {'answer': '原V2答'})
+                self.assertEqual(center.operations[0][5]['messages'], [
+                    {'role': 'system', 'content': 'original system'},
+                    {'role': 'user', 'content': '旧问二', 'content_type': 'text'},
+                    {'role': 'assistant', 'content': '旧答二', 'content_type': 'text'},
+                    {'role': 'user', 'content': 'ask=真实算法输入'}])
+                self.assertEqual(len(center.history_reads), 1)
+                self.assertEqual(center.history_writes, [])
+
     async def test_formal_read_posts_only_lease_and_attempt_and_retains_unicode_snapshot(self):
         value = raw()
         ack = payload(value, history('换行\n😀', '原答'))

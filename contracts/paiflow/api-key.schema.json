@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:paiflow:api-key:1",
+  "title": "中心受限应用调用密钥",
+  "type": "object",
+  "required": [
+    "id",
+    "keyId",
+    "key",
+    "state",
+    "revision",
+    "scope"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "keyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "desc": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500
+    },
+    "key": {
+      "type": "string",
+      "description": "只含前缀的掩码，不能用于认证"
+    },
+    "token": {
+      "type": "string",
+      "pattern": "^pf_[A-Za-z0-9_-]{43}$",
+      "description": "仅创建或显式轮换返回一次"
+    },
+    "state": {
+      "enum": [
+        "ACTIVE",
+        "REVOKED"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "requestLimit": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "usedRequests": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "windowSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 31536000
+    },
+    "windowStartedAt": {},
+    "expiresAt": {},
+    "createTime": {},
+    "credentialDisclosure": {
+      "enum": [
+        "once",
+        "masked"
+      ]
+    },
+    "scope": {
+      "const": "application.invoke"
+    }
+  },
+  "additionalProperties": false,
+  "x-authentication": {
+    "route": "POST /paiflow/public/applications/{applicationId}/invoke",
+    "credentialHeader": "X-PaiFlow-API-Key",
+    "idempotencyHeader": "X-Request-Key",
+    "principal": "按密钥固定ownerUserId读取当前平台有效账号，经平台createLoginUser工厂加载当前权限；仅局部请求上下文有效，finally恢复",
+    "scope": "仅绑定的单一应用及不可变版本，不作为通用平台Bearer",
+    "storage": "256位随机token，只存SHA256；明文仅创建/轮换时披露一次",
+    "admission": "每次核密钥启用/未到期、固定应用版本、独立ACTIVE API渠道登记、平台权限、空间成员和Run资源准入",
+    "quota": "按密钥窗口的请求次数及API渠道每分钟请求次数同时限制；源建议默认每分钟100；初始key requestLimit=0，配置后才允许；重放同Run不重扣两类额度；model token用量不能用请求次数冒充",
+    "idempotency": "相同key+请求键+正文回读同Run，不重扣请求额度；不同正文409；预留、Run和关联同中心事务",
+    "publication": "发布准备不是正式发布；显式API发布重新执行无副作用资源预检并保存ACTIVE登记，回读确认；下线后拒绝新调用"
+  }
+}

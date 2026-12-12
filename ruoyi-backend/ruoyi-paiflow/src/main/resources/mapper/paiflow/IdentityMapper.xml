@@ -18,4 +18,12 @@
       revision = CASE WHEN user_agreement = 1 AND deleted = 0 THEN revision ELSE revision + 1 END,
       user_agreement = 1, deleted = 0, update_by = #{actor}, update_time = UTC_TIMESTAMP()
   </insert>
+  <select id="enterpriseServiceType" resultType="java.lang.Integer">
+    SELECT enterprise_service_type FROM paiflow_user_preference WHERE user_id=#{userId} AND deleted=0
+  </select>
+  <insert id="chooseEnterpriseEdition">
+    INSERT INTO paiflow_user_preference(user_id,user_agreement,enterprise_service_type,revision,deleted,create_by,update_by,create_time,update_time)
+    VALUES(#{userId},0,2,0,0,#{actor},#{actor},UTC_TIMESTAMP(),UTC_TIMESTAMP())
+    ON DUPLICATE KEY UPDATE enterprise_service_type=2,revision=revision+1,deleted=0,update_by=#{actor},update_time=UTC_TIMESTAMP()
+  </insert>
 </mapper>

@@ -128,7 +128,10 @@ export type ReferenceType = {
 };
 
 // 模板输入的字面值只有 id/label；引用输入继续保留原递归变量信息。
-export type TemplateVariableOption = Omit<ReferenceType, 'value' | 'children' | 'references'> & {
+export type TemplateVariableOption = Omit<
+  ReferenceType,
+  'value' | 'children' | 'references'
+> & {
   value?: string;
   children?: TemplateVariableOption[];
   references?: TemplateVariableOption[];
@@ -138,10 +141,17 @@ export type TemplateReplaceOffset = { offsetLeft: number; offsetRight: number };
 
 export interface UseFlowTemplateEditorProps {
   currentSelection: React.MutableRefObject<Range | null>;
-  willInertInfo: React.MutableRefObject<{ cursorPosition: number; offset: TemplateReplaceOffset }>;
+  willInertInfo: React.MutableRefObject<{
+    cursorPosition: number;
+    offset: TemplateReplaceOffset;
+  }>;
   setShowDropdown: React.Dispatch<React.SetStateAction<boolean>>;
-  setDropdownPosition: React.Dispatch<React.SetStateAction<{ top: number; left: number }>>;
-  setMatchingInformation: React.Dispatch<React.SetStateAction<{ keyWord: string; matchingKeyWord: string }>>;
+  setDropdownPosition: React.Dispatch<
+    React.SetStateAction<{ top: number; left: number }>
+  >;
+  setMatchingInformation: React.Dispatch<
+    React.SetStateAction<{ keyWord: string; matchingKeyWord: string }>
+  >;
   zoom: number;
   references: ReferenceType[];
   inputs: InputType[];
@@ -164,6 +174,7 @@ export type targetHandleType = {
 };
 
 export type FlowType = {
+  revision?: number | string;
   name?: string | undefined;
   flowId?: string;
   appId?: string;

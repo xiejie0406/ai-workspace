@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { message, Modal, Input, Form, Button, Space } from 'antd';
 import { ExclamationCircleOutlined, CopyOutlined } from '@ant-design/icons';
-import { createKey, deleteKey, searchKeys, updateKey } from '@/services/api-key';
+import {
+  createKey,
+  deleteKey,
+  searchKeys,
+  updateKey,
+} from '@/services/api-key';
 
 import styles from './index.module.scss';
 
@@ -10,7 +15,10 @@ interface formValue {
   desc: string;
 }
 export interface keyListType {
-  id: number;
+  id: string | number;
+  keyId?: string;
+  revision: number;
+  desc?: string;
   spaceId: number | null;
   createUid: number;
   name: string;
@@ -32,30 +40,37 @@ const CreateKeyModal: React.FC<{
   onOk: () => void;
 }> = ({ isEdit, createKeyVisible, rowData, onCancel, onOk }) => {
   const [form] = Form.useForm();
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (isEdit) {
       form.setFieldsValue({
         name: rowData?.name,
-        desc: rowData?.description,
+        desc: rowData?.desc ?? rowData?.description,
       });
     }
   }, [isEdit, rowData]);
 
   // 弹窗表单提交
-  const handleCreateKey = (values: formValue) => {
-    if (isEdit) {
-      updateKey({
-        ...rowData,
-        name: values.name,
-        desc: values.desc,
-        description: values.desc,
-      }).then(res => {
+  const handleCreateKey = async (values: formValue) => {
+    if (submitting) return;
+    if (isEdit && (!rowData || !Number.isSafeInteger(rowData.revision))) {
+      message.error('请先重新读取调用密钥及其版本');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      if (isEdit) {
+        await updateKey({
+          id: rowData!.id,
+          keyId: rowData!.keyId,
+          revision: rowData!.revision,
+          name: values.name,
+          desc: values.desc,
+        });
         message.success('更新成功');
-        onCancel();
-      });
-    } else {
-      createKey({ ...values }).then((res: any) => {
+      } else {
+        const res = await createKey({ ...values });
         Modal.info({
           title: '创建新Key',
           icon: null,
@@ -94,12 +109,18 @@ const CreateKeyModal: React.FC<{
             onOk();
           },
         });
-      });
-    }
-    onCancel();
+      }
+      onCancel();
 
-    // 重置表单
-    form.resetFields();
+      // 重置表单
+      form.resetFields();
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : '调用密钥操作失败，请重试'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
   return (
     <Modal
@@ -149,7 +170,7 @@ const CreateKeyModal: React.FC<{
         <Form.Item>
           <Space className="float-right">
             <Button onClick={onCancel}>取消</Button>
-            <Button type="primary" htmlType="submit">
+            <Button type="primary" htmlType="submit" loading={submitting}>
               {isEdit ? '更新' : '创建'}
             </Button>
           </Space>

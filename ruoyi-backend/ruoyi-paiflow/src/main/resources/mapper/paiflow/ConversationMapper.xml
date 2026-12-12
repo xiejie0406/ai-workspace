@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.ConversationMapper">
+ <resultMap id="chat" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="space_id" property="spaceId"/>
+  <result column="owner_user_id" property="ownerUserId"/><result column="agent_id" property="agentId"/>
+  <result column="root_chat_id" property="rootChatId"/><result column="parent_chat_id" property="parentChatId"/>
+  <result column="title" property="title"/><result column="enabled" property="enabled"/>
+  <result column="deleted" property="deleted"/><result column="sticky" property="sticky"/><result column="revision" property="revision"/>
+  <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
+ </resultMap>
+ <resultMap id="run" type="java.util.LinkedHashMap">
+  <id column="run_id" property="runId"/><result column="chat_id" property="chatId"/>
+  <result column="space_id" property="spaceId"/><result column="owner_user_id" property="ownerUserId"/>
+  <result column="application_id" property="applicationId"/><result column="workflow_version_id" property="workflowVersionId"/>
+  <result column="request_key" property="requestKey"/><result column="request_hash" property="requestHash"/>
+ </resultMap>
+ <select id="find" resultMap="chat">SELECT * FROM paiflow_conversation WHERE id=#{id}</select>
+ <select id="lock" resultMap="chat">SELECT * FROM paiflow_conversation WHERE id=#{id} FOR UPDATE</select>
+ <select id="latestRoot" resultMap="chat">SELECT * FROM paiflow_conversation WHERE space_id=#{space} AND owner_user_id=#{owner} AND agent_id=#{agent} AND root_chat_id=id AND enabled=1 ORDER BY id DESC LIMIT 1</select>
+ <select id="latestBranch" resultMap="chat">SELECT * FROM paiflow_conversation WHERE root_chat_id=#{root} AND owner_user_id=#{owner} AND deleted=0 ORDER BY id DESC LIMIT 1</select>
+ <select id="list" resultMap="chat">SELECT * FROM paiflow_conversation WHERE space_id=#{space} AND owner_user_id=#{owner} AND root_chat_id=id AND deleted=0 ORDER BY sticky DESC,update_time DESC,id DESC LIMIT 1001</select>
+ <insert id="insert" useGeneratedKeys="true" keyProperty="id">INSERT INTO paiflow_conversation(space_id,owner_user_id,agent_id,root_chat_id,parent_chat_id,title,enabled,deleted,sticky,revision,create_time,update_time) VALUES(#{spaceId},#{ownerUserId},#{agentId},#{rootChatId},#{parentChatId},#{title},1,0,#{sticky},0,UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="setRoot">UPDATE paiflow_conversation SET root_chat_id=id WHERE id=#{id} AND root_chat_id IS NULL</update>
+ <update id="restore">UPDATE paiflow_conversation SET deleted=0,revision=revision+1,update_time=UTC_TIMESTAMP() WHERE root_chat_id=#{root} AND owner_user_id=#{owner} AND deleted=1 AND enabled=1</update>
+ <update id="deleteTree">UPDATE paiflow_conversation SET deleted=1,revision=revision+1,update_time=UTC_TIMESTAMP() WHERE root_chat_id=#{root} AND owner_user_id=#{owner} AND deleted=0</update>
+ <select id="countRuns" resultType="long">SELECT COUNT(*) FROM paiflow_conversation_run WHERE chat_id=#{chat} AND owner_user_id=#{owner}</select>
+ <select id="request" resultMap="run">SELECT * FROM paiflow_conversation_run WHERE chat_id=#{chat} AND request_key=#{key}</select>
+ <select id="byRun" resultMap="run">SELECT * FROM paiflow_conversation_run WHERE run_id=#{run}</select>
+ <insert id="link">INSERT INTO paiflow_conversation_run(chat_id,run_id,space_id,owner_user_id,application_id,workflow_version_id,request_key,request_hash,create_time) VALUES(#{chatId},#{runId},#{spaceId},#{ownerUserId},#{applicationId},#{workflowVersionId},#{requestKey},#{requestHash},UTC_TIMESTAMP())</insert>
+ <update id="touch">UPDATE paiflow_conversation SET update_time=UTC_TIMESTAMP(),revision=revision+1 WHERE id=#{id} AND deleted=0</update>
+</mapper>

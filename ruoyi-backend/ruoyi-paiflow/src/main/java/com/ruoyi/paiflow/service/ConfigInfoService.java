@@ -115,6 +115,7 @@ public class ConfigInfoService {
         if(JSON.toJSONString(result).getBytes(StandardCharsets.UTF_8).length>MAX_RESPONSE_BYTES)throw new ServiceException("公开配置结果超出允许大小",413);
         return result;
     }
+    static void requirePublicValue(String text){publicContent(text);}
     private static void publicContent(String text) {
         if(text==null)return;if(text.getBytes(StandardCharsets.UTF_8).length>MAX_RESPONSE_BYTES)throw new ServiceException("公开配置内容超出允许大小",413);
         String stripped=text.stripLeading();

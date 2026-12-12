@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:paiflow:catalog:1",
+  "title": "广场公开展示与收藏合同",
+  "description": "仅包含已显式公开的展示元数据。公开展示、收藏均不授予源空间、模型、文件、正式聊天或运行权限。",
+  "type": "object",
+  "required": [
+    "botId",
+    "marketBotId",
+    "botName",
+    "isFavorite",
+    "catalogStatus",
+    "invocationStatus"
+  ],
+  "properties": {
+    "botId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "marketBotId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "botName": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "botDesc": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000
+    },
+    "avatar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2560
+    },
+    "botType": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "version": {
+      "enum": [
+        1,
+        3
+      ]
+    },
+    "isFavorite": {
+      "type": "boolean"
+    },
+    "creatorName": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "allowCopy": {
+      "type": "boolean",
+      "description": "公开者显式允许复制固定画布；不授予源资源权限"
+    },
+    "chatId": {
+      "type": "null"
+    },
+    "catalogStatus": {
+      "const": "listed"
+    },
+    "invocationStatus": {
+      "const": "requires_channel_publication"
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "visibility": {
+      "enum": [
+        "PUBLIC",
+        "PRIVATE"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "x-lifecycle": {
+    "source": "本人有效的MARKET发布准备和其固定应用版本",
+    "activate": "显式POST /paiflow/catalog/preparations/{id}，要求当前平台发布权限和空间成员关系",
+    "withdraw": "DELETE /paiflow/catalog/{id}?revision={revision}，仅拥有者且revision相符",
+    "read": "平台agent查询权限；仅ACTIVE目录、有效准备、未删除智能体和READY应用同固定版本",
+    "favorite": "当前平台用户与catalog_id唯一绑定；重复收藏幂等；下架后仍允许本人取消收藏",
+    "copy": "仅allowCopy=true，从固定版本复制到有创建权限的目标空间；清理节点发起者UID，资源引用不继承授权",
+    "notGranted": [
+      "源空间访问",
+      "画布或提示词下载",
+      "资源调用",
+      "正式聊天",
+      "外部渠道发布"
+    ]
+  }
+}

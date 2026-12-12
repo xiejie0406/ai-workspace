@@ -120,12 +120,20 @@ public final class JavaToolSemantics {
         String version = string(params.get("version"));
         if (version == null || version.isEmpty()) version = "V1.0";
         if (plugin == null || plugin.isEmpty() || operation == null || operation.isEmpty() || app == null || app.isEmpty()) throw error("Java 原工具身份缺失",422);
-        if (TTS.equals(plugin)) throw error("Java TTS 尚未接通普通工具生产端",422);
         if (!"tool".equals(descriptor.get("kind")) || !"spark-link".equals(descriptor.get("provider"))
                 || !Objects.equals(plugin,descriptor.get("pluginId")) || !Objects.equals(operation,descriptor.get("operationId"))
                 || !Objects.equals(app,descriptor.get("legacyAppId")) || !Objects.equals(version,descriptor.get("legacyVersion"))) throw error("Java 工具节点与固定快照不一致",409);
         var fixed = ToolSchema.operations(descriptor.getJSONObject("openApiSchema")).get(operation);
         if (fixed == null) throw error("Java 固定工具 operation 不存在",409);
+        if (TTS.equals(plugin)) {
+            String text = string(verifiedInputs.get("text")), vcn = string(verifiedInputs.get("vcn"));
+            if (text == null || text.isEmpty() || vcn == null || vcn.isEmpty()) throw error("Java TTS原输入text/vcn不能为空",422);
+            Object raw = verifiedInputs.get("speed"); int speed = 50;
+            if (raw instanceof Number number) speed = number.intValue();
+            else if (raw instanceof String value) try { speed = Integer.parseInt(value); } catch (NumberFormatException ignored) { }
+            if (speed < 0 || speed > 100) throw error("Java TTS speed超出受控范围",422);
+            return JSONObject.of("ttsInputs",JSONObject.of("text",text,"vcn",vcn,"speed",speed));
+        }
         var action = new HashMap<>(verifiedInputs);
         var business = business(action,params.get("businessInput"));
         var positions = new LinkedHashMap<String,Map<String,Object>>();
@@ -199,6 +207,39 @@ public final class JavaToolSemantics {
         if (!(decodedProviderOutput instanceof Map<?,?>)) throw error("Java 工具原输出必须为对象",409);
         RunJsonBoundary.check(decodedProviderOutput,ModelOperationJson.REQUEST_BYTES);
         return JSON.parseObject(JSON.toJSONString(decodedProviderOutput,JSONWriter.Feature.WriteMapNullValue));
+    }
+
+    /** 特殊TTS仍由同一固定工具和账本授权；不允许把私有接口参数当普通Link载荷。 */
+    public static void comparePayload(JSONObject actual,JSONObject expected) {
+        if (!expected.containsKey("ttsInputs")) { ToolSchema.comparePayload(actual,expected); return; }
+        RunJsonBoundary.fields(actual,Set.of("ttsInputs"),Set.of());
+        var values=actual.getJSONObject("ttsInputs");
+        RunJsonBoundary.fields(values,Set.of("text","vcn","speed"),Set.of());
+        RunJsonBoundary.check(values,ModelOperationJson.REQUEST_BYTES);
+        if (!ToolSchema.same(actual,expected)) throw error("Java TTS载荷偏离中心核实输入",409);
+    }
+
+    /** 原Java TTS的sid来自EngineContext Run，而物理回执的sid保留在操作账本中。 */
+    public static JSONObject projectForNode(RunRecord run,JSONObject node,Object decodedProviderOutput) {
+        var output=project(decodedProviderOutput);
+        var params=data(node).getJSONObject("nodeParam");
+        if (params!=null && TTS.equals(params.get("pluginId"))) {
+            if (run==null || run.getId()==null) throw error("Java TTS缺少固定Run",403);
+            output.put("sid",run.getId());
+        }
+        return output;
+    }
+
+    /** 实际已保存Link回执的节点结果；HTTP成功的非对象JSON在原Java Tool仍会失败。 */
+    public static boolean nodeFailed(JSONObject node,JSONObject legacyResponse) {
+        if(!"plugin".equals(type(node))||legacyResponse==null)throw error("Java工具失败推导缺少实际原回执",403);
+        var header=legacyResponse.getJSONObject("header");
+        if(header==null||!(header.get("code") instanceof Number code))throw error("Java工具原回执没有错误码",409);
+        if(code.intValue()!=0)return true;
+        var payload=legacyResponse.getJSONObject("payload");
+        var text=payload==null?null:payload.getJSONObject("text");
+        if(text==null||!(text.get("text") instanceof String value))return true;
+        try{return !(JSON.parse(value) instanceof Map<?,?>);}catch(RuntimeException invalid){return true;}
     }
 
     /** 仅提取当前已接受 Java 完成事件；调用方还须将其与真实账本/固定输入重建结果比较。 */

@@ -1,0 +1,173 @@
+{
+  "dsl": {
+    "nodes": [
+      {
+        "id": "node-start::s",
+        "data": {
+          "nodeMeta": {
+            "nodeType": "node-start",
+            "aliasName": "node-start::s"
+          },
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "question",
+              "schema": {
+                "type": "string"
+              },
+              "required": true
+            },
+            {
+              "name": "bundle",
+              "schema": {
+                "type": "object"
+              },
+              "required": true
+            }
+          ],
+          "nodeParam": {}
+        }
+      },
+      {
+        "id": "knowledge-pro-base::cap",
+        "data": {
+          "nodeMeta": {
+            "nodeType": "knowledge-pro-base",
+            "aliasName": "knowledge-pro-base::cap"
+          },
+          "inputs": [
+            {
+              "id": "",
+              "name": "question",
+              "schema": {
+                "type": "string",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "node-start::s",
+                    "name": "question"
+                  }
+                }
+              }
+            },
+            {
+              "id": "",
+              "name": "bundle",
+              "schema": {
+                "type": "object",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "node-start::s",
+                    "name": "bundle"
+                  }
+                }
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "output",
+              "schema": {
+                "type": "string"
+              },
+              "required": true
+            },
+            {
+              "name": "result",
+              "schema": {
+                "type": "array"
+              },
+              "required": true
+            }
+          ],
+          "nodeParam": {
+            "knowledgeResourceId": "capability",
+            "modelResourceId": "model",
+            "model": "legacy-model-label",
+            "domain": "fixed-model",
+            "temperature": 0.5,
+            "maxTokens": 100,
+            "topK": 2,
+            "ragType": 1,
+            "repoType": 2,
+            "repoIds": [
+              "repo"
+            ],
+            "docIds": [
+              "doc"
+            ],
+            "repoTopK": 3,
+            "score": 0.2,
+            "answerRole": "原专业提示"
+          }
+        }
+      },
+      {
+        "id": "node-end::e",
+        "data": {
+          "nodeMeta": {
+            "nodeType": "node-end",
+            "aliasName": "node-end::e"
+          },
+          "inputs": [
+            {
+              "id": "",
+              "name": "output",
+              "schema": {
+                "type": "string",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "knowledge-pro-base::cap",
+                    "name": "output"
+                  }
+                }
+              }
+            },
+            {
+              "id": "",
+              "name": "result",
+              "schema": {
+                "type": "array",
+                "value": {
+                  "type": "ref",
+                  "content": {
+                    "nodeId": "knowledge-pro-base::cap",
+                    "name": "result"
+                  }
+                }
+              }
+            }
+          ],
+          "outputs": [],
+          "nodeParam": {
+            "outputMode": 0
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeId": "node-start::s",
+        "targetNodeId": "knowledge-pro-base::cap",
+        "sourceHandle": ""
+      },
+      {
+        "sourceNodeId": "knowledge-pro-base::cap",
+        "targetNodeId": "node-end::e",
+        "sourceHandle": ""
+      }
+    ]
+  },
+  "input": {
+    "question": "原查询",
+    "bundle": {
+      "nested": [
+        {
+          "business": "原透传"
+        }
+      ]
+    }
+  }
+}

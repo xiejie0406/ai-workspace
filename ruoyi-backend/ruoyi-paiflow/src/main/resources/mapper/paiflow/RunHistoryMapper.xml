@@ -115,7 +115,7 @@
   <resultMap id="javaHistoryRow" type="java.util.HashMap">
     <id column="id" property="id"/><result column="run_id" property="runId"/>
     <result column="lease_id" property="leaseId"/><result column="attempt" property="attempt"/>
-    <result column="node_id" property="nodeId"/><result column="workflow_version_id" property="workflowVersionId"/>
+    <result column="node_id" property="nodeId"/><result column="node_attempt" property="nodeAttempt"/><result column="workflow_version_id" property="workflowVersionId"/>
     <result column="dsl_hash" property="dslHash"/><result column="input_hash" property="inputHash"/>
     <result column="snapshot_json" property="snapshotJson"/><result column="snapshot_hash" property="snapshotHash"/>
     <result column="item_json" property="itemJson"/><result column="item_hash" property="itemHash"/>
@@ -123,7 +123,10 @@
     <result column="revision" property="revision"/>
   </resultMap>
   <select id="javaRound" resultMap="javaHistoryRow">
-    SELECT * FROM paiflow_java_node_history WHERE run_id=#{run} AND attempt=#{attempt} AND node_id=#{node}
+    SELECT * FROM paiflow_java_node_history WHERE run_id=#{run} AND attempt=#{attempt} AND node_id=#{node} AND node_attempt=0
+  </select>
+  <select id="javaAttemptRound" resultMap="javaHistoryRow">
+    SELECT * FROM paiflow_java_node_history WHERE run_id=#{run} AND attempt=#{attempt} AND node_id=#{node} AND node_attempt=#{nodeAttempt}
   </select>
   <select id="javaRecent" resultMap="javaHistoryRow">
     SELECT h.* FROM paiflow_java_node_history h INNER JOIN paiflow_run_context c ON c.run_id=h.run_id
@@ -139,6 +142,16 @@
   <update id="completeJava">
     UPDATE paiflow_java_node_history SET item_json=#{item},item_hash=#{itemHash},model_operation_id=#{operation},
       state='COMPLETED',revision=revision+1
-    WHERE run_id=#{run} AND attempt=#{attempt} AND node_id=#{node} AND state='OPEN' AND revision=#{revision}
+    WHERE run_id=#{run} AND attempt=#{attempt} AND node_id=#{node} AND node_attempt=0 AND state='OPEN' AND revision=#{revision}
+  </update>
+  <insert id="openJavaAttempt">
+    INSERT INTO paiflow_java_node_history(run_id,lease_id,attempt,node_id,workflow_version_id,dsl_hash,input_hash,
+      snapshot_json,snapshot_hash,item_json,item_hash,state,revision,node_attempt)
+    VALUES(#{run},#{lease},#{attempt},#{node},#{version},#{dslHash},#{inputHash},#{snapshot},#{snapshotHash},#{item},#{itemHash},'OPEN',1,#{nodeAttempt})
+  </insert>
+  <update id="completeJavaAttempt">
+    UPDATE paiflow_java_node_history SET item_json=#{item},item_hash=#{itemHash},model_operation_id=#{operation},
+      state='COMPLETED',revision=revision+1
+    WHERE run_id=#{run} AND attempt=#{attempt} AND node_id=#{node} AND node_attempt=#{nodeAttempt} AND state='OPEN' AND revision=#{revision}
   </update>
 </mapper>

@@ -1,3 +1,8 @@
+import {
+  OwnedAudio,
+  OwnedAudioSource,
+  ownedAudioUrl,
+} from '@/components/markdown-render/owned-audio';
 import React, { useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeRaw from 'rehype-raw';
@@ -121,6 +126,7 @@ function index({ content, isSending = false }): React.ReactElement {
     >
       <ReactMarkdown
         skipHtml={false}
+        urlTransform={ownedAudioUrl}
         className="global-markdown"
         remarkPlugins={[remarkMath]}
         rehypePlugins={[
@@ -130,6 +136,8 @@ function index({ content, isSending = false }): React.ReactElement {
           customFootnotePlugin,
         ]}
         components={{
+          audio: OwnedAudio,
+          source: OwnedAudioSource,
           a: MyLink,
           image: ImageRenderer,
           code(props) {

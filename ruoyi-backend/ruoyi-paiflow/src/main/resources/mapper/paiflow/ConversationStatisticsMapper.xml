@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.ConversationStatisticsMapper">
+ <resultMap id="facts" type="java.util.LinkedHashMap">
+  <result column="message_id" property="messageId"/><result column="chat_id" property="chatId"/><result column="owner_user_id" property="ownerUserId"/>
+  <result column="create_time" property="createTime" javaType="java.time.LocalDateTime"/><result column="run_state" property="runState"/>
+  <result column="operation_id" property="operationId"/><result column="operation_state" property="operationState"/><result column="usage_json" property="usageJson" javaType="java.lang.String"/>
+  <result column="pending_children" property="pendingChildren"/>
+  <result column="billing_time" property="billingTime" javaType="java.time.LocalDateTime"/>
+  <result column="raw_frame_json" property="rawFrameJson" javaType="java.lang.String"/><result column="frame_seq" property="frameSeq"/>
+  <result column="usage_source" property="usageSource"/>
+ </resultMap>
+ <sql id="billingTime">(SELECT MIN(bm.create_time) FROM paiflow_conversation_message bm WHERE bm.run_id=m.run_id AND bm.space_id=m.space_id AND bm.owner_user_id=m.owner_user_id AND bm.chat_id=m.chat_id AND bm.workflow_version_id=m.workflow_version_id)</sql>
+ <select id="facts" resultMap="facts">SELECT m.id message_id,m.chat_id,m.owner_user_id,m.create_time,r.state run_state,o.id operation_id,o.state operation_state,o.usage_json,<include refid="billingTime"/> billing_time,NULL raw_frame_json,NULL frame_seq,'MODEL_OPERATION' usage_source,
+  (SELECT COUNT(*) FROM paiflow_subworkflow_operation s JOIN paiflow_run child ON child.id=s.child_run_id AND child.space_id=r.space_id AND child.owner_user_id=r.owner_user_id WHERE s.root_run_id=r.id AND child.state NOT IN('COMPLETED','FAILED','CANCELLED')) pending_children
+  FROM paiflow_conversation_message m
+  JOIN paiflow_conversation c ON c.id=m.chat_id AND c.agent_id=#{agent} AND c.space_id=#{space} AND c.space_id=m.space_id AND c.owner_user_id=m.owner_user_id
+  JOIN paiflow_run r ON r.id=m.run_id AND r.space_id=m.space_id AND r.owner_user_id=m.owner_user_id AND r.workflow_version_id=m.workflow_version_id
+  LEFT JOIN paiflow_model_operation o ON (o.run_id=r.id OR EXISTS(SELECT 1 FROM paiflow_subworkflow_operation s WHERE s.root_run_id=r.id AND s.child_run_id=o.run_id))
+   AND o.space_id=r.space_id AND o.owner_user_id=r.owner_user_id AND o.dispatch_started=1
+   AND EXISTS(SELECT 1 FROM paiflow_run billed WHERE billed.id=o.run_id AND billed.space_id=o.space_id AND billed.owner_user_id=o.owner_user_id AND billed.workflow_version_id=o.workflow_version_id)
+  WHERE m.space_id=#{space}<if test="since != null"> AND m.create_time&gt;=#{since}</if>
+  ORDER BY m.id,o.id LIMIT 100001</select>
+ <select id="agentFacts" resultMap="facts">SELECT m.id message_id,m.chat_id,m.owner_user_id,m.create_time,r.state run_state,
+  CASE WHEN s.step_id IS NULL THEN CONCAT('agent-unaccounted:',a.id) ELSE CONCAT('agent-step:',s.step_id) END operation_id,
+  CASE WHEN a.state NOT IN('COMPLETED','FAILED','CANCELLED') THEN a.state ELSE COALESCE(s.state,a.state) END operation_state,
+  COALESCE(JSON_EXTRACT(f.raw_json,'$.usage'),JSON_EXTRACT(f.raw_json,'$.payload.usage.text')) usage_json,<include refid="billingTime"/> billing_time,NULL raw_frame_json,f.sequence_no frame_seq,'AGENT_STEP_MODEL' usage_source,
+  (SELECT COUNT(*) FROM paiflow_subworkflow_operation sw JOIN paiflow_run child ON child.id=sw.child_run_id AND child.space_id=r.space_id AND child.owner_user_id=r.owner_user_id WHERE sw.root_run_id=r.id AND child.state NOT IN('COMPLETED','FAILED','CANCELLED')) pending_children
+  FROM paiflow_conversation_message m
+  JOIN paiflow_conversation c ON c.id=m.chat_id AND c.agent_id=#{agent} AND c.space_id=#{space} AND c.space_id=m.space_id AND c.owner_user_id=m.owner_user_id
+  JOIN paiflow_run r ON r.id=m.run_id AND r.space_id=m.space_id AND r.owner_user_id=m.owner_user_id AND r.workflow_version_id=m.workflow_version_id
+  JOIN paiflow_agent_operation a ON (a.run_id=r.id OR EXISTS(SELECT 1 FROM paiflow_subworkflow_operation sw WHERE sw.root_run_id=r.id AND sw.child_run_id=a.run_id)) AND a.space_id=r.space_id AND a.owner_user_id=r.owner_user_id AND a.dispatch_started=1
+  JOIN paiflow_run billed ON billed.id=a.run_id AND billed.space_id=a.space_id AND billed.owner_user_id=a.owner_user_id
+  LEFT JOIN paiflow_agent_step s ON s.operation_id=a.id AND s.kind='MODEL' AND NOT(s.state='FAILED' AND s.failure_kind='NOT_DISPATCHED')
+  LEFT JOIN paiflow_agent_step_frame f ON f.step_id=s.step_id AND f.sequence_no=(SELECT MAX(ff.sequence_no) FROM paiflow_agent_step_frame ff WHERE ff.step_id=s.step_id AND ff.raw_json LIKE '%"usage":{%' )
+  WHERE m.space_id=#{space}<if test="since != null"> AND m.create_time&gt;=#{since}</if>
+  ORDER BY m.id,a.id,s.ordinal_no,f.sequence_no LIMIT 100001
+ </select>
+</mapper>

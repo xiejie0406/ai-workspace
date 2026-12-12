@@ -1,5 +1,7 @@
+import { v4 as uuid } from 'uuid';
 import {
   useState,
+  useEffect,
   useRef,
   useImperativeHandle,
   forwardRef,
@@ -30,6 +32,9 @@ let timer: NodeJS.Timeout | null = null;
 const RecorderCom = forwardRef<RecorderRef, RecorderProps>(
   ({ send, disabled = false }, ref) => {
     const [status, setStatus] = useState<RecorderStatus>('ready');
+    const signingKey = useRef<string | null>(null);
+    const starting = useRef(false);
+    const mounted = useRef(true);
     const record = useRef<any>(
       new (Media as any)({ resetText: (text: any) => handleRecord(text) })
     );
@@ -45,18 +50,27 @@ const RecorderCom = forwardRef<RecorderRef, RecorderProps>(
 
     // 开始录音事件处理
     const handleStartRecord = useCallback(async (): Promise<void> => {
-      if (disabled || (status !== 'ready' && status !== 'end')) {
+      if (
+        starting.current ||
+        disabled ||
+        (status !== 'ready' && status !== 'end')
+      ) {
         return;
       }
 
+      starting.current = true;
       try {
-        const tokenResponse = await getRtasrToken();
+        signingKey.current ||= uuid();
+        const tokenResponse = await getRtasrToken(signingKey.current);
 
+        if (!mounted.current) return;
         if (!record.current) {
           throw new Error('录音器未初始化');
         }
 
         await record.current.recStart(tokenResponse);
+        signingKey.current = null;
+        starting.current = false;
         setStatus('start');
 
         // 设置60秒超时
@@ -64,6 +78,15 @@ const RecorderCom = forwardRef<RecorderRef, RecorderProps>(
           stopAudio();
         }, 60 * 1000);
       } catch (error) {
+        starting.current = false;
+        if (
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === 410
+        )
+          signingKey.current = null;
+        if (!mounted.current) return;
         console.warn('录音启动失败:', error);
 
         // 类型安全的错误处理
@@ -98,6 +121,18 @@ const RecorderCom = forwardRef<RecorderRef, RecorderProps>(
       } catch (error) {
         console.warn('停止录音失败:', error);
       }
+    }, []);
+
+    useEffect(() => {
+      mounted.current = true;
+      return () => {
+        mounted.current = false;
+        record.current?.recStop();
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
     }, []);
 
     // 暴露给父组件的方法

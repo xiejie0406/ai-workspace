@@ -5,7 +5,8 @@
  * @LastEditTime: 2025-09-23 10:07:09
  * @Description: MCPDetail组件(MCP工具详情)
  */
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { v4 as uuid } from 'uuid';
 import { Input, Button, InputNumber, Select, message } from 'antd';
 import { cloneDeep } from 'lodash';
 import dayjs from 'dayjs';
@@ -79,6 +80,7 @@ const useMCPDetail = ({
   currentToolId,
 }): UseMcpDetailProps => {
   const { t } = useTranslation();
+  const debugRequests = useRef(new Map<string, { body: string; key: string }>());
   const handleInputParamsChange = (
     toolIndex: number,
     argIndex: number,
@@ -101,7 +103,7 @@ const useMCPDetail = ({
   ): void => {
     e.stopPropagation();
     const tool = tools?.find((_, index) => index === toolIndex);
-    if (!tool) return;
+    if (!tool || tool.loading) return;
 
     const toolArgs: Record<string, unknown> = {};
     for (const item of tool.args || []) {
@@ -111,12 +113,19 @@ const useMCPDetail = ({
           : item.value;
     }
     const params = {
-      mcpServerId: '',
+      mcpServerId: currentToolId,
       mcpServerUrl: currentMcp.serverUrl,
       toolName: tool.name,
       toolId: currentToolId,
       toolArgs,
     };
+    const requestSlot = `${currentToolId}:${tool.name}`;
+    const requestBody = JSON.stringify(params);
+    let request = debugRequests.current.get(requestSlot);
+    if (!request || request.body !== requestBody) {
+      request = { body: requestBody, key: uuid() };
+      debugRequests.current.set(requestSlot, request);
+    }
     setCurrentMcp(mcp => {
       const tool = mcp?.tools?.find((_, index) => index === toolIndex);
       if (tool) {
@@ -124,8 +133,9 @@ const useMCPDetail = ({
       }
       return cloneDeep(mcp);
     });
-    debugServerToolAPI(params)
+    debugServerToolAPI(params, request.key)
       .then(data => {
+        debugRequests.current.delete(requestSlot);
         setCurrentMcp(mcp => {
           const tool = mcp?.tools?.find((_, index) => index === toolIndex);
           if (tool && data?.content) {

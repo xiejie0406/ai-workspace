@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { fetchEventSource } from '@microsoft/fetch-event-source';
+import { fetchPromptAssist } from '@/utils/prompt-assist';
 import { isJSON } from '@/utils';
 import { Button, Spin, Input } from 'antd';
 import { getFixedUrl, getAuthorization } from '@/components/workflow/utils';
@@ -15,6 +15,8 @@ function OpeningRemarksModal({
   isFlow = false,
 }): React.ReactElement {
   const textQueue = useRef<string[]>([]);
+  const activeHelper = useRef<AbortController | null>(null);
+  useEffect(() => () => activeHelper.current?.abort(), []);
   const wsMessageStatus = useRef<string>('end');
   const [optimizationOpeningRemarks, setOptimizationOpeningRemarks] =
     useState('');
@@ -28,8 +30,11 @@ function OpeningRemarksModal({
     setOptimizationOpeningRemarks(() => '');
     wsMessageStatus.current = 'start';
     setIsReciving(true);
+    activeHelper.current?.abort();
+    textQueue.current = [];
     const controller = new AbortController();
-    fetchEventSource(getFixedUrl('/prompt/ai-generate'), {
+    activeHelper.current = controller;
+    fetchPromptAssist(getFixedUrl('/prompt/ai-generate'), {
       openWhenHidden: true,
       method: 'POST',
       headers: {

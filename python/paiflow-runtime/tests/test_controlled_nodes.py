@@ -2,6 +2,7 @@
 import asyncio
 import copy
 import json
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -14,23 +15,57 @@ from tests.test_original_engine import node, output, ref, edge, raw_workflow
 
 
 def code_raw(code="def main(value):\n    return {'answer': value}", output_type="string"):
-    return raw_workflow([
+    raw = raw_workflow([
         node("node-start::s", outputs=[output("value")]),
         node("ifly-code::c", inputs=[ref("value", "node-start::s", "value")], outputs=[output("answer", output_type)],
              code=code, appId="legacy-app-label", uid="legacy-user-label"),
         node("node-end::e", inputs=[ref("answer", "ifly-code::c", "answer", output_type)],
              outputs=[output("answer", output_type)], outputMode=0)],
         [edge("node-start::s", "ifly-code::c"), edge("ifly-code::c", "node-end::e")], {"value": "参数引号'与换行\n中文"})
+    bind_sandbox(raw, "ifly-code::c")
+    return raw
+
+
+def bind_sandbox(raw, node_id):
+    version = "b" * 64
+    identifier = "sandbox:" + version
+    next(item for item in raw["dsl"]["nodes"] if item["id"] == node_id)["data"].setdefault("nodeParam", {})["sandboxResourceId"] = identifier
+    raw["resourceSnapshots"][identifier] = {"kind": "sandbox", "provider": "isolated-docker", "version": version,
+        "configHash": "c" * 64, "enabled": True, "limits": {"timeoutSeconds": 60, "maxOutputBytes": 262144}}
+    refresh_test_canonical(raw)
 
 
 class SandboxCenter(RecordingCenter):
     output = '{"answer":"中心沙箱输出"}'
+    def ack(self, state="completed", stopped=True):
+        node_id = next(item["id"] for item in self.raw["dsl"]["nodes"] if item["id"].startswith("ifly-code::"))
+        resource = next(value for value in self.raw["resourceSnapshots"].values() if value.get("kind") == "sandbox")
+        return {"kind": "sandbox", "provider": "isolated-docker", "runId": self.raw["runId"],
+            "workflowVersionId": self.raw["workflowVersionId"], "dslHash": self.raw["dslHash"], "nodeId": node_id,
+            "resourceId": "sandbox:" + resource["version"], "resourceVersion": resource["version"], "configHash": resource["configHash"],
+            "operationId": "sandbox-op:12345678-1234-4234-8234-123456789012", "state": state, "stopped": stopped,
+            "output": self.output if state == "completed" else None,
+            "outputHash": hashlib.sha256(self.output.encode()).hexdigest() if state == "completed" else None}
+    async def resource(self, *args):
+        self.resource_calls.append(args)
+        return copy.deepcopy(self.raw["resourceSnapshots"][args[-1]])
     async def operation(self, *args):
         self.operations.append(copy.deepcopy(args))
-        return {"state": "completed", "output": self.output}
+        return self.ack()
+    async def sandbox_status(self, *args):
+        return self.ack()
+    async def cancel_operation(self, *args):
+        return self.ack("cancelled")
 
 
 class OriginalCodeNodeTest(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        # 只把SDK冷导入放入夹具初始化；原执行仍限8秒，不改业务截止。
+        from workflow.engine import dsl_engine
+        from workflow.engine.callbacks import callback_handler
+        super().setUpClass()
+
     async def test_real_code_node_preserves_parameter_injection_and_json_output(self):
         raw = code_raw()
         center = SandboxCenter(raw)
@@ -43,6 +78,63 @@ class OriginalCodeNodeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(operation[5]["language"], "python")
         self.assertNotIn("uid", operation[5])
         self.assertNotIn("appId", operation[5])
+
+    async def test_pending_job_is_polled_and_fixed_output_proof_is_required(self):
+        class PendingCenter(SandboxCenter):
+            polls = 0
+            async def operation(self, *args):
+                self.operations.append(copy.deepcopy(args))
+                return self.ack("running", False)
+            async def sandbox_status(self, *args):
+                self.polls += 1
+                return self.ack()
+        raw = code_raw()
+        center = PendingCenter(raw)
+        await asyncio.wait_for(create_task_runner(center).run(raw), 8)
+        self.assertEqual(center.results[-1]["state"], "COMPLETED")
+        self.assertEqual(center.polls, 1)
+        class WrongProof(SandboxCenter):
+            cancelled = False
+            async def cancel_operation(self, *args):
+                self.cancelled = True
+                return self.ack("cancelled")
+            async def operation(self, *args):
+                self.operations.append(copy.deepcopy(args))
+                return {**self.ack(), "outputHash": "0" * 64}
+        center = WrongProof(code_raw())
+        await asyncio.wait_for(create_task_runner(center).run(center.raw), 8)
+        self.assertEqual(center.results[-1]["state"], "EFFECT_UNKNOWN")
+        self.assertTrue(center.cancelled)
+
+    async def test_known_failed_job_keeps_original_code_node_error_and_unknown_never_becomes_cancelled(self):
+        from workflow.exception.errors.err_code import CodeEnum
+        class FailedCenter(SandboxCenter):
+            async def operation(self, *args):
+                self.operations.append(copy.deepcopy(args))
+                return self.ack("failed", True)
+        center = FailedCenter(code_raw())
+        await asyncio.wait_for(create_task_runner(center).run(center.raw), 8)
+        self.assertEqual(center.results[-1]["state"], "FAILED")
+        failed = [event for event in center.events if event["eventType"] == "node.failed"]
+        self.assertEqual(failed[-1]["payload"]["legacyFrame"]["code"], CodeEnum.CODE_EXECUTION_ERROR.code)
+        class UnknownCenter(FailedCenter):
+            async def operation(self, *args):
+                self.operations.append(copy.deepcopy(args))
+                return self.ack("unknown", False)
+            async def cancel_operation(self, *args):
+                return self.ack("unknown", False)
+        center = UnknownCenter(code_raw())
+        await asyncio.wait_for(create_task_runner(center).run(center.raw), 8)
+        self.assertEqual(center.results[-1]["state"], "EFFECT_UNKNOWN")
+
+    async def test_original_variable_pool_still_rejects_boolean_for_integer_after_code_check(self):
+        raw = code_raw(output_type="integer")
+        center = SandboxCenter(raw)
+        center.output = '{"answer":true}'
+        await asyncio.wait_for(create_task_runner(center).run(raw), 8)
+        self.assertEqual(center.results[-1]["state"], "FAILED")
+        self.assertTrue(any(event["eventType"] == "node.failed" and
+            event["payload"]["legacyFrame"]["code"] == 20601 for event in center.events))
 
     async def test_original_non_json_fallback_and_wrong_type_failure(self):
         raw = code_raw()
@@ -66,10 +158,10 @@ class OriginalCodeNodeTest(unittest.IsolatedAsyncioTestCase):
                     self.operations.append(copy.deepcopy(args))
                     raise CenterUnavailable()
             center = UnavailableCenter(raw)
-            with self.assertRaises(CenterUnavailable):
-                await asyncio.wait_for(create_task_runner(center).run(raw), 8)
+            # 正式Job请求发出但没有标识/停止证明：中心只接收未知，绝不伪造代码完成。
+            await asyncio.wait_for(create_task_runner(center).run(raw), 8)
+            self.assertEqual(center.results[-1]["state"], "EFFECT_UNKNOWN")
             self.assertFalse(target.exists())
-            self.assertEqual(center.results, [])
 
     async def test_sandbox_cancel_before_execution_ack_keeps_unknown(self):
         raw = code_raw()

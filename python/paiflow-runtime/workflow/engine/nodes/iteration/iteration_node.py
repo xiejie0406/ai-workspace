@@ -70,6 +70,7 @@ class IterationNode(BaseNode):
                 "node_run_status", {}
             )
             node_run_status[self.node_id].processing.set()
+            inputs: dict[str, Any] = {}
             try:
                 iteration_one_engine = kwargs.get("iteration_engine", {})[
                     self.IterationStartNodeId
@@ -185,6 +186,7 @@ class IterationNode(BaseNode):
         new_variable_pool = copy.deepcopy(temp_variable_pool)
         iteration_chains = copy.deepcopy(source_iteration_chains)
 
+        original_chains = iteration_one_engine.engine_ctx.chains
         iteration_one_engine.engine_ctx.variable_pool = new_variable_pool
         iteration_one_engine.engine_ctx.chains = iteration_chains
 
@@ -198,14 +200,18 @@ class IterationNode(BaseNode):
         history_v2 = []
         if variable_pool.history_v2:
             history_v2 = variable_pool.history_v2.origin_history
-        res = await iteration_one_engine.async_run(
-            inputs=cur_batch_data_dict,
-            span=span,
-            callback=callbacks,
-            history=history,
-            history_v2=history_v2,
-            event_log_trace=event_log_trace,
-        )
+        try:
+            res = await iteration_one_engine.async_run(
+                inputs=cur_batch_data_dict,
+                span=span,
+                callback=callbacks,
+                history=history,
+                history_v2=history_v2,
+                event_log_trace=event_log_trace,
+            )
+        finally:
+            # 引擎在外层后续batch继续复用；恢复Factory固定的嵌套目录，避免自身子图覆盖目录。
+            iteration_one_engine.engine_ctx.chains = original_chains
 
         # Reset node running status after each iteration execution
         self._init_iteration_node(

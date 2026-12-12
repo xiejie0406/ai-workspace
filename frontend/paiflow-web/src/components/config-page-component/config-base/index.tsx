@@ -30,7 +30,10 @@ import InputBox from '@/components/prompt-try/input-box';
 import WxModal from '@/components/wx-modal';
 
 import { configListRepos } from '@/services/knowledge';
-import { handleAgentStatus } from '@/services/release-management';
+import {
+  handleAgentStatus,
+  getPreparationData,
+} from '@/services/release-management';
 import {
   getBotInfo,
   getBotType,
@@ -470,79 +473,55 @@ const BaseConfig: React.FC<ChatProps> = ({
     return;
   };
 
-  // 发布
-  const releaseFn = (e: any) => {
+  // 发布始终回传本页先前读取的准确固定准备，不按最新草稿自动换版。
+  const releaseFn = async (_e: unknown): Promise<void> => {
     if (!coverUrl) {
-      return message.warning(t('configBase.defaultAvatar'));
+      message.warning(t('configBase.defaultAvatar'));
+      return;
     }
     if (!baseinfo?.botName || !baseinfo?.botType || !baseinfo?.botDesc) {
-      return message.warning(t('configBase.requiredInfoNotFilled'));
+      message.warning(t('configBase.requiredInfoNotFilled'));
+      return;
     }
-    closeModal();
-    setPublishModalShow(true);
-    const botId = searchParams.get('botId');
-
-    if (botId) {
+    const botId = Number(searchParams.get('botId'));
+    if (!Number.isSafeInteger(botId) || botId < 1) {
+      message.warning('请先保存智能体，完成固定版本调试及发布准备后再发布。');
+      return;
+    }
+    try {
+      const preparation = (await getPreparationData(botId, 'MARKET')) as {
+        success?: boolean;
+        errorMessage?: string;
+        data?: { success?: boolean; preparationId?: string | null };
+      };
       if (
-        detailInfo.botStatus === 1 ||
-        detailInfo.botStatus === 2 ||
-        detailInfo.botStatus === 4
+        preparation.success !== true ||
+        preparation.data?.success !== true ||
+        !preparation.data.preparationId
       ) {
-        const isRag = selectSource[0]?.tag === 'SparkDesk-RAG';
-        const obj = buildRequestObject(isRag, false, true); // 第三个参数表示用于发布
-        handleApiCall(
-          obj,
-          updateBot,
-          t('configBase.updatePublishSuccess'),
-          true
-        ); // 第四个参数为 true 表示导航到 /space/agent
-      } else {
-        const isRag = selectSource[0]?.tag === 'SparkDesk-RAG';
-        const obj = buildRequestObject(isRag, true, true);
-        updateBot(obj)
-          .then(() => {
-            handleAgentStatus(Number(botId), {
-              action: 'PUBLISH',
-              publishType: 'MARKET',
-              publishData: {},
-            })
-              .then(() => {
-                message.success(t('configBase.publishSuccess'));
-                navigate('/space/agent');
-              })
-              .catch(err => {
-                message.error(err?.msg);
-              });
-          })
-          .catch(err => {
-            message.error(err?.msg);
-          });
+        throw new Error(
+          preparation.errorMessage ||
+            '请先形成并选择此渠道唯一有效的固定版本发布准备。'
+        );
       }
-
-      return;
-    } else {
+      closeModal();
+      setPublishModalShow(true);
       const isRag = selectSource[0]?.tag === 'SparkDesk-RAG';
-      const obj = buildRequestObject(isRag, false, true);
-      insertBot(obj)
-        .then((res: any) => {
-          handleAgentStatus(Number(res.botId), {
-            action: 'PUBLISH',
-            publishType: 'MARKET',
-            publishData: {},
-          })
-            .then(() => {
-              message.success(t('configBase.publishSuccess'));
-              navigate('/space/agent');
-            })
-            .catch(err => {
-              //
-            });
-        })
-        .catch(err => {
-          message.error(err.msg);
-        });
-
-      return;
+      await updateBot(buildRequestObject(isRag, true, true));
+      await handleAgentStatus(botId, {
+        action: 'PUBLISH',
+        publishType: 'MARKET',
+        publishData: { preparationId: preparation.data.preparationId },
+      });
+      message.success(t('configBase.publishSuccess'));
+      navigate('/space/agent');
+    } catch (error) {
+      const failure = error as { message?: string; msg?: string };
+      message.error(
+        failure.message ||
+          failure.msg ||
+          '发布未成功，请核对固定版本和发布准备。'
+      );
     }
   };
 
@@ -810,17 +789,24 @@ const BaseConfig: React.FC<ChatProps> = ({
       return message.warning('设定不能为空！');
     }
     setLoadingPrompt(true);
-    quickCreateBot(prompt).then((res: any) => {
-      let promptStr = '';
-      res.promptStructList?.forEach(
-        (item: { promptKey: string; promptValue: string }, index: number) => {
-          promptStr =
-            promptStr + item.promptKey + `\n` + item.promptValue + '\n';
-        }
-      );
-      setPrompt(promptStr);
-      setLoadingPrompt(false);
-    });
+    quickCreateBot(prompt)
+      .then((res: any) => {
+        let promptStr = '';
+        res.promptStructList?.forEach(
+          (item: { promptKey: string; promptValue: string }, index: number) => {
+            promptStr =
+              promptStr + item.promptKey + `\n` + item.promptValue + '\n';
+          }
+        );
+        setPrompt(promptStr);
+        setLoadingPrompt(false);
+      })
+      .catch((error: unknown) => {
+        setLoadingPrompt(false);
+        message.error(
+          error instanceof Error ? error.message : '助手生成结果待核对'
+        );
+      });
 
     return;
   };

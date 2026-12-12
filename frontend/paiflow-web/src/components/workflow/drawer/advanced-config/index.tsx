@@ -1,3 +1,4 @@
+import { uploadOwnedImage } from '@/utils/owned-image-upload';
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Drawer, Switch, Input, Upload, message } from 'antd';
 import type { UploadProps, UploadFile } from 'antd';
@@ -458,7 +459,7 @@ const useAdvancedConfiguration = (): useAdvancedConfigurationProps => {
 
   const uploadProps: UploadProps = {
     name: 'file',
-    action: getFixedUrl('/image/upload'),
+    customRequest: uploadOwnedImage,
     showUploadList: false,
     accept: '.png,.jpg,.jpeg',
     headers: {

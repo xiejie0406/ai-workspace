@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.PromptAssistMapper">
+ <resultMap id="request" type="java.util.LinkedHashMap">
+ <id column="id" property="id"/><result column="space_id" property="spaceId"/><result column="owner_user_id" property="ownerUserId"/><result column="purpose" property="purpose"/><result column="request_hash" property="requestHash"/><result column="application_id" property="applicationId"/><result column="application_revision" property="applicationRevision"/><result column="workflow_version_id" property="workflowVersionId"/><result column="profile_hash" property="profileHash"/><result column="prompt_hash" property="promptHash"/><result column="run_id" property="runId"/>
+ </resultMap>
+ <select id="templates" resultType="java.util.LinkedHashMap">SELECT template_text AS templateText FROM paiflow_assist_template WHERE category='PROMPT' AND code=#{code} AND enabled=1<if test="name != null"> AND name=#{name}</if> ORDER BY id LIMIT 2</select>
+ <select id="request" resultMap="request">SELECT * FROM paiflow_assist_request WHERE space_id=#{space} AND owner_user_id=#{owner} AND purpose=#{purpose} AND request_key=#{key}</select>
+ <select id="find" resultMap="request">SELECT * FROM paiflow_assist_request WHERE id=#{id}</select>
+ <insert id="insert">INSERT INTO paiflow_assist_request(id,space_id,owner_user_id,purpose,request_key,request_hash,application_id,application_revision,workflow_version_id,profile_hash,prompt_hash,run_id,create_time) VALUES(#{id},#{spaceId},#{ownerUserId},#{purpose},#{requestKey},#{requestHash},#{applicationId},#{applicationRevision},#{workflowVersionId},#{profileHash},#{promptHash},#{runId},UTC_TIMESTAMP())</insert>
+</mapper>

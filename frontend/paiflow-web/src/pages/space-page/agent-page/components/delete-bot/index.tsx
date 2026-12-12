@@ -8,6 +8,8 @@ import eventBus from '@/utils/event-bus';
 
 type BotDetail = {
   botStatus?: number;
+  revision?: string | number;
+  workflowRevision?: string | number;
   botId?: string | number;
   id?: string | number;
   name?: string;
@@ -32,6 +34,10 @@ function index({
 
   async function handleOk(): Promise<void> {
     // 从智能体Tab传入Bot的删除 -- 调用星火方面接口
+    if (botDetail.revision === undefined) {
+      message.warning('请先读取当前智能体的准确revision后删除');
+      return;
+    }
     setLoading(true);
     if (botDetail?.botStatus === 2) {
       await handleAgentStatus(botDetail.botId as number, {
@@ -41,7 +47,11 @@ function index({
       });
     }
     if (type) {
-      deleteAgent({ botId: botDetail.botId })
+      deleteAgent({
+        botId: botDetail.botId,
+        revision: botDetail.revision,
+        workflowRevision: botDetail.workflowRevision,
+      })
         .then(data => {
           setDeleteModal(false);
           initData();
@@ -54,7 +64,11 @@ function index({
       return;
     }
 
-    deleteBotAPI(Number(botDetail.id as number))
+    deleteBotAPI(
+      botDetail.id as string | number,
+      botDetail.revision,
+      botDetail.workflowRevision
+    )
       .then(data => {
         setDeleteModal(false);
         initData();

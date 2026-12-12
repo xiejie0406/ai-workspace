@@ -15,6 +15,10 @@ public interface CenterClient {
     default java.util.Map<String, Object> openJavaHistory(Lease lease, String nodeId) {
         throw new com.ruoyi.paiflow.worker.service.WorkerException("RESOURCE_UNAVAILABLE", "中心Java历史端口未配置");
     }
+    default java.util.Map<String,Object> openJavaHistory(Lease lease,String nodeId,int nodeAttempt){
+        if(nodeAttempt==0)return openJavaHistory(lease,nodeId);
+        throw new com.ruoyi.paiflow.worker.service.WorkerException("RESOURCE_UNAVAILABLE","中心Java逐次历史端口未配置");
+    }
     default java.util.Map<String, Object> resource(Lease lease, String resourceId) {
         throw new com.ruoyi.paiflow.worker.service.WorkerException("RESOURCE_UNAVAILABLE", "中心资源端口未配置");
     }
@@ -23,6 +27,11 @@ public interface CenterClient {
         throw new com.ruoyi.paiflow.worker.service.WorkerException("RESOURCE_UNAVAILABLE", "中心操作端口未配置");
     }
     /** 读取已登记模型操作的原帧，不重新发起供应商调用。 */
+    default java.util.Map<String,Object> operation(Lease lease,String nodeId,String operation,
+            java.util.Map<String,Object> parameters,String idempotencyKey,int nodeAttempt) {
+        if(nodeAttempt==0)return operation(lease,nodeId,operation,parameters,idempotencyKey);
+        throw new com.ruoyi.paiflow.worker.service.WorkerException("RESOURCE_UNAVAILABLE","中心节点重试协议未配置");
+    }
     default java.util.Map<String, Object> operationFrames(Lease lease, String operationId, long afterCursor, int limit) {
         throw new com.ruoyi.paiflow.worker.service.WorkerException("RESOURCE_UNAVAILABLE", "中心模型原帧端口未配置");
     }

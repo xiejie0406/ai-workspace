@@ -69,12 +69,17 @@ public class ModelRuntimeCatalog {
     private void currentRead(){if(sessions!=null)sessions.clearCache();}
     public ModelRuntimeCatalog(ModelMapper models,SpaceMapper spaces,ResourceAccessService access,ISysUserService users,SysPermissionService permissions){this.models=models;this.spaces=spaces;this.access=access;this.users=users;this.permissions=permissions;}
     @Autowired public void useProfiles(ObjectProvider<ProfilePort> provider){profiles=provider;}
-    public FixedModel bindCurrent(long spaceId,long modelId,String declaredSource,String declaredDomain){
+    /** 专业节点/Agent的当前显式modelId选择；从当前实际版本派生公开模型事实，不使用旧llmId标签授权。 */
+    public FixedModel bindSelectedCurrent(long spaceId,long modelId){
         access.requireSpace(spaceId,"paiflow:model:query",3,false);
         var row=current(spaceId,modelId);if(row.getLatestVersionId()==null)throw unavailable();
         var fixed=resolve(spaceId,modelId,row.getLatestVersionId());
         access.requireSpace(spaceId,"paiflow:model:query",3,false);
         if(!Objects.equals(current(spaceId,modelId).getLatestVersionId(),fixed.modelVersionId()))throw new ServiceException("模型当前版本已变化，请重新编译",409);
+        return fixed;
+    }
+    public FixedModel bindCurrent(long spaceId,long modelId,String declaredSource,String declaredDomain){
+        var fixed=bindSelectedCurrent(spaceId,modelId);
         if(!Objects.equals(declaredSource,fixed.provider()) || !Objects.equals(declaredDomain,fixed.domain()))throw new ServiceException("模型节点与当前固定模型来源不匹配",409);
         return fixed;
     }

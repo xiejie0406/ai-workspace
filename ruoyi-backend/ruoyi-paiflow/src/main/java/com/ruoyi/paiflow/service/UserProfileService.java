@@ -19,7 +19,11 @@ public class UserProfileService {
     public record Profile(Long id, String uid, String username, String avatar, String nickname,
                           String mobile, int accountStatus, int userAgreement,
                           @com.fasterxml.jackson.annotation.JsonFormat(pattern="yyyy-MM-dd HH:mm:ss") LocalDateTime createTime,
-                          @com.fasterxml.jackson.annotation.JsonFormat(pattern="yyyy-MM-dd HH:mm:ss") LocalDateTime updateTime, int deleted) {}
+                          @com.fasterxml.jackson.annotation.JsonFormat(pattern="yyyy-MM-dd HH:mm:ss") LocalDateTime updateTime, int deleted,int enterpriseServiceType) {
+        public Profile(Long id,String uid,String username,String avatar,String nickname,String mobile,int accountStatus,int userAgreement,LocalDateTime createTime,LocalDateTime updateTime,int deleted) {
+            this(id,uid,username,avatar,nickname,mobile,accountStatus,userAgreement,createTime,updateTime,deleted,0);
+        }
+    }
     private final IdentityMappingService identities;
     private final IdentityMapper mapper;
     private final ISysUserService users;
@@ -31,9 +35,17 @@ public class UserProfileService {
         var login = identities.current();
         SysUser user = login.getUser();
         var agreement = mapper.findAgreement(login.getUserId());
+        Integer edition=mapper.enterpriseServiceType(login.getUserId());
         return new Profile(user.getUserId(), IdentityMappingService.legacyUid(user.getUserId()), user.getUserName(),
             user.getAvatar(), user.getNickName(), user.getPhonenumber(), 1,
-            agreement == null ? 0 : agreement.getUserAgreement(), displayTime(user.getCreateTime()), displayTime(user.getUpdateTime()), 0);
+            agreement == null ? 0 : agreement.getUserAgreement(), displayTime(user.getCreateTime()), displayTime(user.getUpdateTime()), 0,edition==null?0:edition);
+    }
+    /** 沿用原开源版入口：只切换PaiFlow展示偏好，绝不授予付费权益或平台权限。 */
+    @Transactional(rollbackFor=Exception.class)
+    public boolean chooseEnterpriseEdition() {
+        var actor=identities.current();mapper.chooseEnterpriseEdition(actor.getUserId(),actor.getUsername());
+        if(!Integer.valueOf(2).equals(mapper.enterpriseServiceType(actor.getUserId())))throw new ServiceException("版本偏好保存失败",500);
+        return true;
     }
     private static LocalDateTime displayTime(java.util.Date value) {
         return value == null ? null : LocalDateTime.ofInstant(value.toInstant(), ZoneId.of("Asia/Shanghai"));

@@ -1,3 +1,8 @@
+import useSpaceStore from '@/store/space-store';
+import {
+  captureConversationScope,
+  requireConversationScope,
+} from '@/utils/conversation-application';
 import React from 'react';
 import { Upload, message } from 'antd';
 import useFlowsManager from '@/components/workflow/store/use-flows-manager';
@@ -46,11 +51,23 @@ const FlowUpload: React.FC<FlowUploadProps> = ({
     const form = new FormData();
     form.append('files', file);
     form.append('flowId', currentFlow?.flowId || '');
+    const scope = captureConversationScope();
     const xhr = new XMLHttpRequest();
     xhr.open('post', url);
     xhr.setRequestHeader('Authorization', getAuthorization());
+    xhr.setRequestHeader('X-PaiFlow-Request-Key', fileId);
+    const spaceId = useSpaceStore.getState().spaceId;
+    if (spaceId) xhr.setRequestHeader('space-id', spaceId);
     xhr.onload = (event: ProgressEvent<EventTarget>): void => {
-      uploadComplete(event, fileId);
+      try {
+        requireConversationScope(scope);
+        const result = JSON.parse(xhr.responseText);
+        if (xhr.status < 200 || xhr.status >= 300 || result.code !== 0)
+          throw new Error(result?.message || '中心文件上传未成功');
+        uploadComplete(event, fileId);
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : '文件上传失败');
+      }
     };
     xhr.send(form);
     handleFileUpload(file, fileId);

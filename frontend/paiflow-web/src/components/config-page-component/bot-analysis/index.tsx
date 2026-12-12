@@ -24,6 +24,25 @@ import indicator from '@/assets/imgs/bot-center/indicator.svg';
 import errorTime from '@/assets/imgs/create-bot-v2/errorTime.svg';
 
 import styles from './index.module.scss';
+import useSpaceStore from '@/store/space-store';
+import {
+  displayStatistic,
+  totalReportedTokens,
+} from '@/utils/statistics-tokens';
+
+interface AnalysisSnapshot {
+  totalUsers?: number | null;
+  totalChats?: number | null;
+  totalMessages?: number | null;
+  totalTokens?: number | null;
+  tokenUsageComplete?: boolean;
+  chatMessages?: Array<{ date: string; count: number }>;
+  activityUser?: Array<{ date: string; count: number }>;
+  avgChatMessages?: Array<{ date: string; count: number }>;
+  tokenUsed?: Array<{ date: string; count: number | null }>;
+  channelChats?: unknown[];
+  channelUsers?: unknown[];
+}
 
 interface NodeErrorInfo {
   info: {
@@ -42,6 +61,10 @@ const BotAnalysis = ({
   detailInfo: any;
 }) => {
   const { t } = useTranslation();
+  const analysisGeneration = useRef(0);
+  const selectedScope = useSpaceStore(
+    state => `${state.spaceType}/${state.enterpriseId}/${state.spaceId}`
+  );
   const [webData, setWebData] = useState<any>({}); //概览数据
   const [overviewType, setOverviewType] = useState<number>(1); //概览时间选择
   const [channelType, setChannelType] = useState<number>(1); //渠道时间选择
@@ -391,6 +414,10 @@ const BotAnalysis = ({
 
   //获取全部数据
   const getAnalysisDataFn = async () => {
+    const generation = ++analysisGeneration.current;
+    const token = localStorage.getItem('accessToken');
+    const captured = useSpaceStore.getState();
+    const scope = `${captured.spaceType}/${captured.enterpriseId}/${captured.spaceId}`;
     const [result01, result02] = await Promise.allSettled([
       getAnalysisData01({
         botId,
@@ -402,11 +429,22 @@ const BotAnalysis = ({
       }),
     ]);
 
+    const latest = useSpaceStore.getState();
+    if (
+      generation !== analysisGeneration.current ||
+      token !== localStorage.getItem('accessToken') ||
+      scope !== `${latest.spaceType}/${latest.enterpriseId}/${latest.spaceId}`
+    )
+      return;
+    // 公共HTTP拦截器已经解包LegacyResult.data。
     const res01 =
       result01.status === 'fulfilled'
-        ? result01.value.data
-        : { totalUsers: 0, totalChats: 0, totalMessages: 0, totalTokens: 0 };
-    const res02 = result02.status === 'fulfilled' ? result02.value.data : {};
+        ? (result01.value as unknown as AnalysisSnapshot)
+        : {};
+    const res02 =
+      result02.status === 'fulfilled'
+        ? (result02.value as unknown as AnalysisSnapshot)
+        : {};
 
     // 处理错误信息并显示给用户
     const errors: string[] = [];
@@ -448,18 +486,15 @@ const BotAnalysis = ({
       (acc: any, curr: any) => acc + curr.count,
       0
     );
-    const dayTokenNum = res?.tokenUsed?.reduce(
-      (acc: any, curr: any) => acc + curr.count,
-      0
-    );
+    const dayTokenNum = totalReportedTokens(res?.tokenUsed);
 
     setBeforeData({ dayChatNum, dayUserNum, dayAvgChatNum, dayTokenNum });
 
     updateChartData(res);
 
     //渠道分析
-    if (res?.channelChats?.length > 0) updateChatChart(res?.channelChats);
-    if (res?.channelUsers?.length > 0) updateUserChart(res?.channelUsers);
+    if (res.channelChats?.length) updateChatChart(res.channelChats);
+    if (res.channelUsers?.length) updateUserChart(res.channelUsers);
   };
 
   useEffect(() => {
@@ -468,7 +503,7 @@ const BotAnalysis = ({
 
   useEffect(() => {
     getAnalysisDataFn();
-  }, [overviewType, channelType]);
+  }, [overviewType, channelType, botId, selectedScope]);
 
   return (
     <div className={styles.web_app_swap}>
@@ -482,28 +517,36 @@ const BotAnalysis = ({
               <div className={styles.title}>
                 {t('common.botAndFlowAnalysis.totalChats')}
               </div>
-              <div className={styles.count}>{webData?.totalMessages || 0}</div>
+              <div className={styles.count}>
+                {displayStatistic(webData?.totalChats)}
+              </div>
               <img src={indicator} alt="" />
             </div>
             <div className={styles.monitor_count}>
               <div className={styles.title}>
                 {t('common.botAndFlowAnalysis.totalUsers')}
               </div>
-              <div className={styles.count}>{webData?.totalUsers || 0}</div>
+              <div className={styles.count}>
+                {displayStatistic(webData?.totalUsers)}
+              </div>
               <img src={indicator} alt="" />
             </div>
             <div className={styles.monitor_count}>
               <div className={styles.title}>
                 {t('common.botAndFlowAnalysis.totalTokenConsumption')}
               </div>
-              <div className={styles.count}>{webData?.totalTokens || 0}</div>
+              <div className={styles.count}>
+                {displayStatistic(webData?.totalTokens)}
+              </div>
               <img src={indicator} alt="" />
             </div>
             <div className={styles.monitor_count}>
               <div className={styles.title}>
                 {t('common.botAndFlowAnalysis.totalMessages')}
               </div>
-              <div className={styles.count}>{webData?.totalMessages || 0}</div>
+              <div className={styles.count}>
+                {displayStatistic(webData?.totalMessages)}
+              </div>
               <img src={indicator} alt="" />
             </div>
           </div>
@@ -580,7 +623,7 @@ const BotAnalysis = ({
                 {dayType[overviewType]?.label}
               </div>
               <div className={styles.total_count}>
-                {beforeData?.dayTokenNum || 0}
+                {displayStatistic(beforeData?.dayTokenNum)}
               </div>
               <ReactECharts
                 option={TokenOptions}

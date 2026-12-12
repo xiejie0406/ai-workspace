@@ -15,9 +15,11 @@ from workflow.infra.providers.llm.iflytek_spark.spark_fc_llm import SparkFunctio
 from workflow.infra.providers.llm.openai.openai_chat_llm import OpenAIChatAI
 
 from .errors import CenterUnavailable, WorkerError
+from workflow.exception.e import CustomException
+from .node_failure import check_node_failure, original_node_failure
 from .events import _validate_payload
 from .model_contract import check_binding, check_cancel, check_frames, json_bytes
-from .node_context import CURRENT_ITERATION_ID
+from .node_context import CURRENT_ITERATION_ID, CURRENT_NODE_ATTEMPT, bind_node_attempt
 from .task_runner import current_context
 
 
@@ -68,10 +70,13 @@ class _BoundModel:
             fingerprint = hashlib.sha256(encoded).hexdigest()
             iteration_id = CURRENT_ITERATION_ID.get()
             key = f"{context.assignment.run_id}:{context.assignment.attempt}:{self.node_id}:{iteration_id or '-'}:{fingerprint}:model"
+            if CURRENT_NODE_ATTEMPT.get():
+                key += f":node-attempt:{CURRENT_NODE_ATTEMPT.get()}"
             binding = {'runId': context.assignment.run_id, 'leaseId': context.assignment.lease_id,
                 'attempt': context.assignment.attempt, 'nodeId': self.node_id, 'iterationId': iteration_id,
                 'workflowVersionId': context.assignment.version_id, 'dslHash': context.assignment.hash,
                 'resourceId': self.resource_id, 'resourceVersion': version, 'provider': self.provider}
+            bind_node_attempt(binding)
             invoke_dispatched = True
             ack = await context.operation(self.node_id, "model.invoke", body, key=key)
             check_binding(ack, binding, {'state'})
@@ -99,7 +104,8 @@ class _BoundModel:
                     raise WorkerError("DSL_INVALID", "模型流超过帧预算")
                 state = response["state"]
                 actual_state = response['operationState']
-                if actual_state in {'FAILED', 'CANCELLED', 'EFFECT_UNKNOWN'} and not (
+                node_failure = check_node_failure(response, 'operationState')
+                if node_failure is None and actual_state in {'FAILED', 'CANCELLED', 'EFFECT_UNKNOWN'} and not (
                         actual_state == 'FAILED' and response['failureKind'] == 'provider' and response['finishSeq'] is not None):
                     raise WorkerError('EFFECT_UNKNOWN' if actual_state == 'EFFECT_UNKNOWN' else 'MODEL_FAILED',
                                       '中心已确认非合法Provider终帧的操作失败/停止边界')
@@ -111,7 +117,7 @@ class _BoundModel:
                         raise WorkerError("DSL_INVALID", "中心 Provider 失败缺少原合法 SDK 结束错误帧")
                     completed = True  # 中心操作已 FAILED；原 DEFAULT 不改变该审计状态。
                 if state in {"FAILED", "CANCELLED", "EFFECT_UNKNOWN"}:
-                    if not provider_failed:
+                    if not provider_failed and node_failure is None:
                         raise WorkerError("EFFECT_UNKNOWN" if state == "EFFECT_UNKNOWN" else "MODEL_FAILED", "中心模型操作没有完成")
                 for index, frame in enumerate(frames):
                     if final_frame:
@@ -156,6 +162,9 @@ class _BoundModel:
                         completed = True
                     yield LLMResponse(frame)
                 if response["done"]:
+                    if node_failure is not None:
+                        completed = True
+                        raise original_node_failure(node_failure)
                     if self.provider == "openai":
                         if (openai_finish is None or type(response.get("finishSeq")) is not int
                                 or response["finishSeq"] != openai_finish_seq
@@ -177,6 +186,11 @@ class _BoundModel:
         except asyncio.CancelledError:
             if invoke_dispatched and operation_id is None:
                 context.boundary_failure = WorkerError("EFFECT_UNKNOWN", "模型已发起但未回读操作标识，停止未确认")
+            raise
+        except CustomException:
+            if not completed:
+                context.boundary_failure = WorkerError("EFFECT_UNKNOWN", "原节点异常尚无中心结束证明")
+                raise context.boundary_failure
             raise
         except WorkerError as error:
             context.boundary_failure = error

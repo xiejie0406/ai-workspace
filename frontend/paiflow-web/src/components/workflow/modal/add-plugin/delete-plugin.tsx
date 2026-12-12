@@ -12,7 +12,7 @@ function DeleteModal({
 
   function handleDelete(): void {
     setLoading(true);
-    deleteTool(currentTool.id)
+    deleteTool(currentTool)
       .then(data => {
         setDeleteModal(false);
         getPersonTools();

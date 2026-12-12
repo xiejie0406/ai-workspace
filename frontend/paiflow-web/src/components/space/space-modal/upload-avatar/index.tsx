@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { aiGenerateCover } from '@/services/spark-common';
 import { uploadFile } from '@/utils/utils';
 import { Modal, message } from 'antd';
@@ -27,6 +27,14 @@ const ImageCropUpload: React.FC<ImageCropUploadProps> = ({
 }) => {
   const [reUploadImg, setReUploadImg] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const avatarRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setLoading(false);
+    return () => {
+      avatarRequest.current?.abort();
+      avatarRequest.current = null;
+    };
+  }, [name, botDesc]);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [isUploading, setIsUploading] = useState<boolean>(false);
 
@@ -80,13 +88,30 @@ const ImageCropUpload: React.FC<ImageCropUploadProps> = ({
       message.error('请填写智能体名称、功能描述后生成');
       return;
     }
+    if (avatarRequest.current) return;
+    const controller = new AbortController();
+    avatarRequest.current = controller;
+    setLoading(true);
     try {
-      setLoading(true);
-      const avatarRes = await aiGenerateCover({ botDesc, name });
+      const avatarRes = await aiGenerateCover(
+        { botDesc, name },
+        controller.signal
+      );
+      if (avatarRequest.current !== controller || controller.signal.aborted)
+        return;
       setCoverUrl(avatarRes);
-      setLoading(false);
-    } catch (error: any) {
-      setLoading(false);
+    } catch (error) {
+      if (avatarRequest.current === controller && !controller.signal.aborted)
+        message.error(
+          error instanceof Error
+            ? error.message
+            : '头像生成未确认完成，请核对原运行'
+        );
+    } finally {
+      if (avatarRequest.current === controller) {
+        avatarRequest.current = null;
+        setLoading(false);
+      }
     }
   };
 

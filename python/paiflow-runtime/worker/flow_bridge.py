@@ -80,23 +80,22 @@ async def frames(node, inputs, timeout):
             cursor = response["nextCursor"]
             if cursor > 10000:
                 raise WorkerError("DSL_INVALID", "子流程帧超出预算")
-            if response.get("state") == "FAILED" and response.get("failureKind") == "child_run" and response.get("done") is True:
-                raw = response["frames"]
-                if (len(raw) != 1 or not isinstance(raw[0], dict) or type(raw[0].get("code")) is not int
-                        or raw[0]["code"] == 0 or not isinstance(raw[0].get("message", ""), str)):
-                    raise WorkerError("RESOURCE_UNAVAILABLE", "中心子run失败缺少合法原错误帧")
-                _validate_payload(raw[0])
-                # 中心持有FAILED；保留原FlowNode错误映射，并且不撤销已结束子run。
-                completed = True
-                yield raw[0]
-                return
-            if response.get("state") in {"FAILED", "CANCELLED", "EFFECT_UNKNOWN"}:
+            child_failure = response.get("state") == "FAILED" and response.get("failureKind") == "child_run"
+            if response.get("state") in {"FAILED", "CANCELLED", "EFFECT_UNKNOWN"} and not child_failure:
                 raise WorkerError("EFFECT_UNKNOWN" if response["state"] == "EFFECT_UNKNOWN" else "ENGINE_FAILED", "中心正式子run未完成")
             for frame in response["frames"]:
                 _validate_payload(frame)
                 byte_count += len(json.dumps(frame, ensure_ascii=False, allow_nan=False).encode("utf-8"))
                 if byte_count > 8 * 1024 * 1024:
                     raise WorkerError("DSL_INVALID", "子流程帧超出字节预算")
+                if child_failure and type(frame.get("code")) is int and frame["code"] != 0:
+                    if (response.get("done") is not True or frame is not response["frames"][-1]
+                            or not isinstance(frame.get("message", ""), str)):
+                        raise WorkerError("RESOURCE_UNAVAILABLE", "子run原失败帧不是中心稳定序列末帧")
+                    # 保留已送出的真实原End增量，再由原FlowNode处理唯一失败码。
+                    completed = True
+                    yield frame
+                    return
                 choices = frame.get("choices")
                 if (type(frame.get("code", 0)) is not int or frame.get("code", 0) != 0
                         or not isinstance(choices, list) or len(choices) > 1

@@ -1,6 +1,7 @@
 import { Node } from 'reactflow';
 export interface RpaInfo {
   id: number;
+  revision?: number;
   category: string;
   name: string;
   value: string;
@@ -53,6 +54,7 @@ export interface RpaRobot {
 
 export interface RpaDetailInfo {
   id: number;
+  revision: number;
 
   platformId: number;
 
@@ -86,10 +88,13 @@ export interface RpaDetailFormInfo {
 }
 export interface RpaFormInfo {
   platformId: string;
+  credentialRef?: string;
+  revision?: number;
   assistantName?: string;
   icon?: string;
   fields: {
     apiKey: string;
+    credentialRef?: string;
   };
   replaceFields?: boolean;
   remarks?: string;

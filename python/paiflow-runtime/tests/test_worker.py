@@ -396,7 +396,9 @@ class EventsAndBoundariesTest(unittest.IsolatedAsyncioTestCase):
             raw["dsl"]["nodes"][1]["id"] = "ifly-code::2"
             raw["dsl"]["edges"][0]["targetNodeId"] = "ifly-code::2"
             refresh_test_canonical(raw)
-            center = RecordingCenter(raw)
+            from tests.test_controlled_nodes import bind_sandbox, SandboxCenter
+            bind_sandbox(raw, "ifly-code::2")
+            center = SandboxCenter(raw)
             async def execute(task, context):
                 result = await LocalExecutor().execute("python", code, 10, node_id="ifly-code::2")
                 return {"sandboxOutput": result}

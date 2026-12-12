@@ -8,7 +8,7 @@ import { useNodeCommon } from '@/components/workflow/hooks/use-node-common';
 import { WebSocketMessage } from '@/components/workflow/types';
 import { Icons } from '@/components/workflow/icons';
 import { getFixedUrl, getAuthorization } from '@/components/workflow/utils';
-import { fetchEventSource } from '@microsoft/fetch-event-source';
+import { fetchPromptAssist } from '@/utils/prompt-assist';
 
 const { TextArea } = Input;
 
@@ -24,6 +24,8 @@ function PromptModal(): React.ReactElement {
     state => state.setUpdateNodeInputData
   );
   const textQueue = useRef<string[]>([]);
+  const activeHelper = useRef<AbortController | null>(null);
+  useEffect(() => () => activeHelper.current?.abort(), []);
   const wsMessageStatus = useRef<string>('end');
   const [optimizationPrompt, setOptimizationPrompt] = useState<string>('');
   const [isReciving, setIsReciving] = useState<boolean>(true);
@@ -43,8 +45,11 @@ function PromptModal(): React.ReactElement {
     wsMessageStatus.current = 'start';
     setIsReciving(true);
     const url = getFixedUrl('/prompt/enhance');
+    activeHelper.current?.abort();
+    textQueue.current = [];
     const controller = new AbortController();
-    fetchEventSource(url, {
+    activeHelper.current = controller;
+    fetchPromptAssist(url, {
       openWhenHidden: true,
       method: 'POST',
       headers: {

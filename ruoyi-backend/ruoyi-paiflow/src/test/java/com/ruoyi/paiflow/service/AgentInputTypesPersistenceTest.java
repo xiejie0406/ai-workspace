@@ -44,6 +44,23 @@ class AgentInputTypesPersistenceTest extends StaticQuestionAnswerTestFixture {
     JSONObject createAgent(JSONArray fields){return createAgent(fields,"输入同步fixture");}
     JSONObject createAgent(JSONArray fields,String name){var graph=WorkflowInputTypesPolicyTest.graph(fields);graph.put("future",JSONObject.of("nullValue",null,"keep",true));String raw=" \n"+graph.toJSONString(JSONWriter.Feature.WriteMapNullValue)+" \n";return agents.create(space,3,JSONObject.of("name",name,"data",raw,"futureConfig",JSONObject.of("nullValue",null,"keep",true)));}
     AgentService.InputTypesResult sync(long id){return agents.legacyInputTypes(id,Long.toString(space));}
+    @Test void sourceMetadataSyncUsesExactCentreDraftFirstThreeExamplesAndIsIdempotent(){
+        var created=createAgent(fields());long agent=created.getLongValue("id"),workflow=created.getLongValue("workflowId");
+        var prologue=JSONObject.of("prologueText","真实开场","inputExample",JSONArray.of("一","二","三","四"));
+        workflows.save(workflow,space,0L,JSONObject.of("description","真实描述","advancedConfig",JSONObject.of("prologue",prologue)));
+        long revision=workflowMapper.find(workflow).getRevision();var request=JSONObject.of("maasId",workflow,"workflowRevision",revision,"botDesc","真实描述","prologue","真实开场","inputExample",JSONArray.of("一","二","三","四"));
+        assertEquals(agent,agents.legacySynchronize(Long.toString(space),request));assertEquals(JSONArray.of("一","二","三"),config(agent).getJSONArray("inputExample"));assertEquals("真实开场",config(agent).get("prologue"));assertEquals("真实描述",agentsMapper.find(agent).getDescription());
+        long current=agentsMapper.find(agent).getRevision();assertEquals(agent,agents.legacySynchronize(Long.toString(space),request));assertEquals(current,agentsMapper.find(agent).getRevision());assertEquals(revision,workflowMapper.find(workflow).getRevision());
+    }
+    @Test void metadataSyncRejectsStaleOrForgedSourceAndCannotChangeFormalWorkflow(){
+        var created=createAgent(fields());long agent=created.getLongValue("id"),workflow=created.getLongValue("workflowId");String before=agentsMapper.find(agent).getConfigJson();
+        assertEquals(409,denied(()->agents.legacySynchronize(Long.toString(space),JSONObject.of("maasId",workflow,"workflowRevision",99))));
+        assertEquals(409,denied(()->agents.legacySynchronize(Long.toString(space),JSONObject.of("maasId",workflow,"workflowRevision",0,"botDesc","伪造"))));
+        assertEquals(before,agentsMapper.find(agent).getConfigJson());assertEquals(0,workflowMapper.find(workflow).getRevision());
+    }
+    @Test void metadataCallbackRequiresActualAgentPermission() throws Exception {
+        var created=createAgent(fields());long workflow=created.getLongValue("workflowId");revoke("paiflow:agent:edit");assertEquals(403,denied(()->agents.legacySynchronize(Long.toString(space),JSONObject.of("maasId",workflow,"workflowRevision",0))));
+    }
     JSONObject config(long id){sessions.clearCache();return JSON.parseObject(agentsMapper.find(id).getConfigJson());}
     @Test void actualOrderedResponseMetadataSourceAndRevisionAreBoundWithoutChangingCanvas() {
         var created=createAgent(fields());long id=created.getLongValue("id"),wf=created.getLongValue("workflowId");String raw=workflowMapper.find(wf).getCanvasJson();long wfRevision=workflowMapper.find(wf).getRevision();var result=sync(id);

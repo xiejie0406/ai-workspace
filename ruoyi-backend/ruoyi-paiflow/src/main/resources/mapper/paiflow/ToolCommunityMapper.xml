@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.ToolCommunityMapper">
+ <resultMap id="publication" type="java.util.LinkedHashMap">
+  <id column="tool_id" property="toolId"/><result column="version_id" property="versionId"/>
+  <result column="owner_user_id" property="ownerUserId"/><result column="space_id" property="spaceId"/>
+  <result column="state" property="state"/><result column="revision" property="revision"/>
+  <result column="public_name" property="name"/>
+ </resultMap>
+ <resultMap id="publicTool" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="plugin_id" property="pluginId"/><result column="name" property="name"/>
+  <result column="version_id" property="versionId"/><result column="legacy_version" property="version"/>
+  <result column="configuration_json" property="configurationJson"/><result column="create_time" property="createTime"/>
+  <result column="update_time" property="updateTime"/><result column="favorite_count" property="favoriteCount"/>
+ </resultMap>
+ <select id="published" resultMap="publicTool">SELECT t.id,t.plugin_id,p.public_name name,p.version_id,v.legacy_version,v.configuration_json,p.create_time,p.update_time,
+  (SELECT COUNT(*) FROM paiflow_tool_favorite f WHERE f.resource_kind='HTTP' AND f.resource_id=t.plugin_id AND f.deleted=0) favorite_count
+  FROM paiflow_tool_publication p JOIN paiflow_tool t ON t.id=p.tool_id AND t.space_id=p.space_id AND t.owner_user_id=p.owner_user_id
+  JOIN paiflow_tool_version v ON v.id=p.version_id AND v.tool_id=t.id AND v.space_id=t.space_id AND v.owner_user_id=t.owner_user_id
+  WHERE p.state='ACTIVE' AND t.deleted=0 AND t.enabled=1 ORDER BY p.create_time DESC,t.id LIMIT 1001</select>
+ <select id="publication" resultMap="publication">SELECT * FROM paiflow_tool_publication WHERE tool_id=#{tool}</select>
+ <select id="lockPublication" resultMap="publication">SELECT * FROM paiflow_tool_publication WHERE tool_id=#{tool} FOR UPDATE</select>
+ <insert id="publish">INSERT INTO paiflow_tool_publication(tool_id,version_id,owner_user_id,space_id,public_name,state,revision,create_time,update_time) VALUES(#{tool},#{version},#{owner},#{space},#{name},'ACTIVE',0,UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="updatePublication">UPDATE paiflow_tool_publication SET version_id=#{version},public_name=#{name},state=#{state},revision=revision+1,update_time=UTC_TIMESTAMP() WHERE tool_id=#{tool} AND owner_user_id=#{owner} AND revision=#{revision}</update>
+ <resultMap id="favorite" type="java.util.LinkedHashMap"><result column="resource_kind" property="kind"/><result column="resource_id" property="resource"/></resultMap>
+ <select id="favorites" resultMap="favorite">SELECT resource_kind,resource_id FROM paiflow_tool_favorite WHERE user_id=#{user} AND deleted=0 LIMIT 10001</select>
+ <resultMap id="favoriteCount" type="java.util.LinkedHashMap"><result column="resource_kind" property="kind"/><result column="resource_id" property="resource"/><result column="favorite_count" property="count"/></resultMap>
+ <select id="favoriteCounts" resultMap="favoriteCount">SELECT resource_kind,resource_id,COUNT(*) favorite_count FROM paiflow_tool_favorite WHERE deleted=0 GROUP BY resource_kind,resource_id LIMIT 10001</select>
+ <insert id="favorite">INSERT INTO paiflow_tool_favorite(user_id,resource_kind,resource_id,deleted,favorite_events,create_time,update_time) VALUES(#{user},#{kind},#{resource},0,1,UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE favorite_events=favorite_events+CASE WHEN deleted=1 THEN 1 ELSE 0 END,deleted=0,update_time=UTC_TIMESTAMP()</insert>
+ <update id="unfavorite">UPDATE paiflow_tool_favorite SET deleted=1,update_time=UTC_TIMESTAMP() WHERE user_id=#{user} AND resource_kind=#{kind} AND resource_id=#{resource} AND deleted=0</update>
+ <select id="recent" resultMap="favorite">SELECT resource_kind,resource_id,MAX(create_time) last_visit FROM paiflow_tool_visit WHERE user_id=#{user} GROUP BY resource_kind,resource_id ORDER BY last_visit DESC,resource_kind,resource_id LIMIT 10001</select>
+ <resultMap id="usage" type="java.util.LinkedHashMap"><result column="resource_id" property="resource"/><result column="uses" property="uses"/><result column="active_favorites" property="activeFavorites"/><result column="favorite_events" property="favoriteEvents"/></resultMap>
+ <select id="usage" resultMap="usage">SELECT t.plugin_id resource_id,
+  (SELECT COUNT(*) FROM paiflow_tool_operation o JOIN paiflow_conversation_message m ON m.run_id=o.run_id WHERE o.resource_id LIKE CONCAT('tool:',t.id,':version:%') AND o.dispatch_started=1) uses,
+  (SELECT COUNT(*) FROM paiflow_tool_favorite f WHERE f.resource_kind='HTTP' AND f.resource_id=t.plugin_id AND f.deleted=0) active_favorites,
+  (SELECT COALESCE(SUM(favorite_events),0) FROM paiflow_tool_favorite f WHERE f.resource_kind='HTTP' AND f.resource_id=t.plugin_id) favorite_events
+  FROM paiflow_tool_publication p JOIN paiflow_tool t ON t.id=p.tool_id WHERE p.state='ACTIVE' AND t.deleted=0 LIMIT 1001</select>
+ <insert id="visit">INSERT INTO paiflow_tool_visit(user_id,resource_kind,resource_id,create_time) VALUES(#{user},#{kind},#{resource},UTC_TIMESTAMP())</insert>
+ <insert id="feedback">INSERT INTO paiflow_tool_feedback(user_id,resource_id,name,remark,create_time) VALUES(#{user},#{resource},#{name},#{remark},UTC_TIMESTAMP())</insert>
+</mapper>

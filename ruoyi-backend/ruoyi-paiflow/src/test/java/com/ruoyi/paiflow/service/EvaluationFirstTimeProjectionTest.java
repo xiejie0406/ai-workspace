@@ -1,0 +1,5 @@
+package com.ruoyi.paiflow.service;
+import com.ruoyi.paiflow.domain.WorkflowRecord;import com.ruoyi.paiflow.mapper.*;import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;import static org.mockito.Mockito.*;
+class EvaluationFirstTimeProjectionTest {
+ @Test void userOpaqueMetadataCannotClaimFormalEvalFirstTime(){var records=mock(WorkflowMapper.class);var evaluation=mock(EvaluationMetadataMapper.class);when(evaluation.firstTime(10)).thenReturn(null);var workflows=new WorkflowService(records,mock(ResourceAccessService.class),mock(IdentityMappingService.class));workflows.useEvaluationMetadata(evaluation);var row=new WorkflowRecord();row.setId(10L);row.setSpaceId(42L);row.setOwnerUserId(7L);row.setDeleted(0);row.setRevision(0L);row.setMetadataJson("{\"evalPageFirstTime\":true}");row.setCanvasJson("{\"nodes\":[],\"edges\":[]}");row.setFlowId("flow");when(records.find(10)).thenReturn(row);assertNull(workflows.detail(10,42L).get("evalPageFirstTime"));when(evaluation.firstTime(10)).thenReturn(false);assertEquals(false,workflows.detail(10,42L).get("evalPageFirstTime"));}
+}

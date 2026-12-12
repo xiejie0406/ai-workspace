@@ -36,8 +36,12 @@ class PythonHistorySemanticsTest {
         var fields=JSONArray.of(JSONObject.of("name","answer","required",true,"schema",JSONObject.of("type","string")));
         assertEquals("[]",CompletedModelOutputs.project(node(true,2,fields),frames("[]","think")).get("answer"));
     }
-    @Test void oldHistoryPathDoesNotOpenDecisionOrV2History(){
-        var decision=node(true,0,new JSONArray());decision.put("id","decision-making::m");assertEquals(503,assertThrows(ServiceException.class,()->PythonModelHistorySemantics.requireLegacy(decision)).getCode());
-        var v2=node(true,0,new JSONArray());v2.getJSONObject("data").getJSONObject("nodeParam").getJSONObject("enableChatHistoryV2").put("isEnabled",true);assertEquals(503,assertThrows(ServiceException.class,()->PythonModelHistorySemantics.requireLegacy(v2)).getCode());
+    @Test void originalDecisionLegacyAndV2UseSameScopedSnapshotBoundary(){
+        var decision=node(true,0,new JSONArray());decision.put("id","decision-making::m");assertDoesNotThrow(()->PythonModelHistorySemantics.requireLegacy(decision));
+        var v2=node(true,0,new JSONArray());v2.getJSONObject("data").getJSONObject("nodeParam").getJSONObject("enableChatHistoryV2").put("isEnabled",true);assertDoesNotThrow(()->PythonModelHistorySemantics.requireSnapshot(v2));
+    }
+    @Test void extractorHistoryFlagsRemainOriginalIgnoredFieldsWithoutGrantingHistory() {
+        var extractor=node(true,0,new JSONArray());extractor.put("id","extractor-parameter::m");extractor.getJSONObject("data").getJSONObject("nodeParam").getJSONObject("enableChatHistoryV2").put("isEnabled",true);
+        assertFalse(PythonModelHistorySemantics.readsLegacy(extractor));assertFalse(PythonModelHistorySemantics.appendsLegacy(extractor));assertFalse(PythonModelHistorySemantics.v2(extractor));assertFalse(PythonModelHistorySemantics.enabled(extractor));
     }
 }

@@ -28,6 +28,14 @@ public class RunLeaseService {
     private static final Set<String> ACTIVE=Set.of("RUNNING","CANCEL_REQUESTED");
     private static final Set<String> TERMINAL=Set.of("COMPLETED","FAILED","CANCELLED","EFFECT_UNKNOWN");
     private static final Set<String> EVENTS=Set.of("node.started","node.completed","node.failed","text.delta","reasoning.delta","usage","artifact","checkpoint");
+    private org.springframework.beans.factory.ObjectProvider<RunChildControl> childControls;
+    @Autowired public void useChildControls(org.springframework.beans.factory.ObjectProvider<RunChildControl> provider){childControls=provider;}
+    private RunChildControl childControl(){return childControls==null?null:childControls.getIfAvailable();}
+    private org.springframework.beans.factory.ObjectProvider<RunEffectControl> effectControls;
+    @org.springframework.beans.factory.annotation.Autowired public void useEffectControls(org.springframework.beans.factory.ObjectProvider<RunEffectControl> value){effectControls=value;}
+    private void requestEffectStops(RunRecord run){if(effectControls!=null)effectControls.orderedStream().forEach(effect->effect.requestStopForRun(run));}
+    private void requireStoppedEffects(RunRecord run){if(effectControls!=null)effectControls.orderedStream().forEach(effect->effect.requireStoppedForRun(run));}
+
     private final RunMapper runs;
     private final SpaceMapper spaces;
     private final ISysUserService users;
@@ -35,6 +43,8 @@ public class RunLeaseService {
     private final Clock clock;
     private org.mybatis.spring.SqlSessionTemplate sessions;
     private org.springframework.beans.factory.ObjectProvider<RunHistoryService> histories;
+    private org.springframework.beans.factory.ObjectProvider<CompletedOutputSources> completedSources;
+    @Autowired public void useCompletedSources(org.springframework.beans.factory.ObjectProvider<CompletedOutputSources> value){completedSources=value;}
     @Autowired public void useHistories(org.springframework.beans.factory.ObjectProvider<RunHistoryService> provider){histories=provider;}
     @Autowired public void useCurrentSession(org.mybatis.spring.SqlSessionTemplate template){sessions=template;}
     @Autowired public RunLeaseService(RunMapper runs,SpaceMapper spaces,ISysUserService users,SysPermissionService permissions) {
@@ -46,6 +56,7 @@ public class RunLeaseService {
     private LocalDateTime now() { return LocalDateTime.ofInstant(clock.instant(),ZoneOffset.UTC); }
     private RunRecord lock(String id) {
         if(id==null || !id.matches("[0-9a-fA-F-]{36}")) throw new ServiceException("运行标识无效",400);
+        var children=childControl();if(children!=null)children.lockAncestors(id);
         var run=runs.lock(id);if(run==null) throw new ServiceException("运行不存在",404);RunJsonCodec.require(run);return run;
     }
     private void ownerStillAuthorized(RunRecord run) {
@@ -66,6 +77,7 @@ public class RunLeaseService {
         ownerStillAuthorized(run);
     }
     private void active(RunRecord run) {
+        var children=childControl();if(children!=null&&!children.parentsActive(run)&&"RUNNING".equals(run.getState())){run.setState("CANCEL_REQUESTED");save(run);children.stopDescendants(run);requestEffectStops(run);}
         if(!ACTIVE.contains(run.getState()) || run.getLeaseExpiresAt()==null || !run.getLeaseExpiresAt().isAfter(now()) || !run.getDeadline().isAfter(now())) throw new ServiceException("运行租约已失效",410);
     }
     /** 调用者须在同一事务中按运行→检查点顺序锁定；终态仅供停止/重复回执核对。 */
@@ -93,6 +105,7 @@ public class RunLeaseService {
             catch(ServiceException denied) {
                 finishAtCenter(run,"FAILED","AUTHORIZATION_REVOKED");continue;
             }
+            var children=childControl();if(children!=null&&!children.parentsActive(run)){finishAtCenter(run,"CANCELLED","PARENT_STOPPED_BEFORE_DISPATCH");continue;}
             run.setWorkerId(worker.id());run.setLeaseId(UUID.randomUUID().toString());run.setAttempt(run.getAttempt()+1);
             run.setState("RUNNING");run.setLeaseExpiresAt(min(now().plusSeconds(60),run.getDeadline()));save(run);
             return assignment(run);
@@ -120,7 +133,7 @@ public class RunLeaseService {
         var event=terminalEvent(run,state,clock.instant(),result);
         if(runs.insertEvent(run.getId(),run.getLastEventSeq()+1,RunJsonCodec.canonical(run,event))!=1)throw new ServiceException("中心终态事件保存失败",500);
         run.setState(state);run.setResultJson(RunJsonCodec.canonical(run,result));run.setResultHash(RunJsonCodec.hash(run,result));
-        run.setLastEventSeq(run.getLastEventSeq()+1);save(run);
+        run.setLastEventSeq(run.getLastEventSeq()+1);save(run);var children=childControl();if(children!=null)children.stopDescendants(run);requestEffectStops(run);
     }
     static JSONObject terminalEvent(RunRecord run,String state,Instant timestamp,JSONObject payload) {
         return JSONObject.of("schemaVersion","paiflow.events.v1","runId",run.getId(),"leaseId",run.getLeaseId()==null?"center":run.getLeaseId(),
@@ -197,7 +210,12 @@ public class RunLeaseService {
                 var task=JSON.parseObject(run.getAssignmentJson());
                 JSONObject execution=task.get("dsl") instanceof JSONObject value?value:null;
                 JSONObject input=task.get("input") instanceof JSONObject value?value:null;
-                PureIterationPolicy.requireEventScope(execution,input,node,iteration);
+                if(DslCodec.V4.equals(task.get("executionCodec"))&&ScopedIterationPolicy.contains(execution)) {
+                    var source=completedSources==null?null:completedSources.getIfAvailable();if(source==null)throw new ServiceException("迭代实际输入来源尚未装配",503);
+                    var rows=runs.eventsThrough(id,0,run.getLastEventSeq(),32769);if(rows.size()>32768)throw new ServiceException("迭代中心事件超过预算",413);
+                    var accepted=new com.alibaba.fastjson2.JSONArray();for(var row:rows){var packet=JSON.parseObject(row.eventJson());if(packet==null||packet.getLongValue("seq")!=row.seq())throw new ServiceException("迭代中心事件行不一致",409);accepted.add(packet);}
+                    source.requireIterationEvent(run,execution,accepted,event);
+                } else PureIterationPolicy.requireEventScope(execution,input,node,iteration);
             }
             // 只校实际存在的原帧绑定，不强迫辅助事件带frame，也不从frame推导节点或迭代归属。
             var payload=event.getJSONObject("payload");
@@ -230,10 +248,11 @@ public class RunLeaseService {
         } else {
             active(run);if("COMPLETED".equals(state))requireExecutionBegun(run);
             if("COMPLETED".equals(state) && "CANCEL_REQUESTED".equals(run.getState()))throw new ServiceException("取消请求已保存，须核对真实停止结果，不能再标完成",409);
+            var children=childControl();if(children!=null&&Set.of("COMPLETED","CANCELLED").contains(state))children.requireStoppedChildren(run);if(Set.of("COMPLETED","CANCELLED").contains(state))requireStoppedEffects(run);
             run.setState(state);run.setResultJson(RunJsonCodec.canonical(run,result));run.setResultHash(hash);
             var event=terminalEvent(run,state,clock.instant(),JSONObject.of("state",state));
             if(runs.insertEvent(id,run.getLastEventSeq()+1,RunJsonCodec.canonical(run,event))!=1) throw new ServiceException("运行终态事件保存失败",500);
-            run.setLastEventSeq(run.getLastEventSeq()+1);save(run);
+            run.setLastEventSeq(run.getLastEventSeq()+1);save(run);if(children!=null&&!"COMPLETED".equals(state))children.stopDescendants(run);if(!"COMPLETED".equals(state))requestEffectStops(run);
         }
         return new JSONObject().fluentPut("accepted",true).fluentPut("state",run.getState());
     }

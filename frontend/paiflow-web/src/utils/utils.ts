@@ -1,3 +1,4 @@
+import { ownedImageRequestKey } from '@/utils/owned-image-upload';
 import { message } from 'antd';
 import { v4 as uuid } from 'uuid';
 import clsx, { ClassValue } from 'clsx';
@@ -429,36 +430,19 @@ export async function uploadFile(
   module: string
 ): Promise<UploadFileResponse> {
   try {
-    // module name + 时间戳
-    const objectKey = `${module}/${Date.now()}.${file.name.split('.').pop() || ''}`;
-    const response = await http.get<PresignResponse>('/api/s3/presign', {
-      params: {
-        objectKey: objectKey,
-        contentType: file.type,
+    const form = new FormData();
+    form.append('file', file);
+    const response = (await http.post('/image/upload', form, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        'X-PaiFlow-Request-Key': ownedImageRequestKey(file),
       },
-    });
-    const {
-      url,
-      bucket,
-      objectKey: responseObjectKey,
-    } = response as unknown as PresignResponse;
-    await axios
-      .create({
-        headers: {
-          'Content-Type': file.type,
-        },
-      })
-      .put(url, file, {
-        headers: {
-          'Content-Type': file.type,
-        },
-      });
-    const fileUrl = url.split('?')[0] ?? url;
+    })) as unknown as { downloadLink: string; s3Key: string };
     return {
-      url: fileUrl,
-      objectKey: responseObjectKey,
+      url: response.downloadLink,
+      objectKey: response.s3Key,
       fileName: file.name,
-      bucket,
+      bucket: 'paiflow-private',
     };
   } catch (error: unknown) {
     const errorMessage =

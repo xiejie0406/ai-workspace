@@ -1209,43 +1209,45 @@ class WorkflowEngine(BaseModel):
         max_retries = retry_config.max_retries
         node_type = node.node_id.split("::")[0]
 
+        from worker.node_context import node_attempt
         for attempt in range(max_retries + 1):
-            try:
-                # Select execution method based on node type
-                if node_type in CONTINUE_ON_ERROR_NOT_STREAM_NODE_TYPE:
-                    run_result = await self._execute_non_stream_node(
-                        node, span_context, retry_config
+            with node_attempt(attempt):
+                try:
+                    # Select execution method based on node type
+                    if node_type in CONTINUE_ON_ERROR_NOT_STREAM_NODE_TYPE:
+                        run_result = await self._execute_non_stream_node(
+                            node, span_context, retry_config
+                        )
+                    else:
+                        run_result = await self._execute_stream_node(node, span_context)
+
+                    # Check execution result
+                    if run_result.status == WorkflowNodeExecutionStatus.SUCCEEDED:
+                        return run_result, False
+
+                    # If not successful status, raise exception to enter retry logic
+                    raise CustomException(
+                        CodeEnum.NODE_RUN_ERROR,
+                        err_msg=f"{run_result.error}",
+                        cause_error=f"{run_result.error}",
                     )
-                else:
-                    run_result = await self._execute_stream_node(node, span_context)
 
-                # Check execution result
-                if run_result.status == WorkflowNodeExecutionStatus.SUCCEEDED:
-                    return run_result, False
-
-                # If not successful status, raise exception to enter retry logic
-                raise CustomException(
-                    CodeEnum.NODE_RUN_ERROR,
-                    err_msg=f"{run_result.error}",
-                    cause_error=f"{run_result.error}",
-                )
-
-            except Exception as error:
-                # Use chain of responsibility to handle errors
-                result, should_retry = await self.error_handler_chain.handle_error(
-                    error, node, self.engine_ctx, attempt, span_context
-                )
-
-                if result is not None:
-                    # Error handler returned a result
-                    fail_branch = (
-                        retry_config.error_strategy == ErrorHandler.FailBranch.value
+                except Exception as error:
+                    # Use chain of responsibility to handle errors
+                    result, should_retry = await self.error_handler_chain.handle_error(
+                        error, node, self.engine_ctx, attempt, span_context
                     )
-                    return result, fail_branch
 
-                if not should_retry:
-                    # No need to retry, re-raise exception
-                    raise error
+                    if result is not None:
+                        # Error handler returned a result
+                        fail_branch = (
+                            retry_config.error_strategy == ErrorHandler.FailBranch.value
+                        )
+                        return result, fail_branch
+
+                    if not should_retry:
+                        # No need to retry, re-raise exception
+                        raise error
 
         # Should not reach here
         raise RuntimeError("Unexpected end of retry loop")

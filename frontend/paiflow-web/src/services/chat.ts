@@ -1,3 +1,4 @@
+import { requestTtsSign } from './voice-synthesis';
 import {
   BotInfoType,
   PostChatItem,
@@ -10,6 +11,16 @@ import {
 import http from '@/utils/http';
 import { TtsSignResponse } from '@/utils/tts';
 import axios, { type AxiosResponse } from 'axios';
+import {
+  beginConversationRead,
+  acceptConversationRead,
+  inheritConversationBinding,
+  acceptConversationHistory,
+  beginConversationBranch,
+  acceptConversationBranch,
+  captureConversationScope,
+  requireConversationScope,
+} from '@/utils/conversation-application';
 
 /**
  * 获取智能体
@@ -21,9 +32,12 @@ export async function getBotInfoApi(
   botId: number,
   workflowVersion?: string
 ): Promise<BotInfoType> {
-  return http.get(
+  const ticket = beginConversationRead(botId);
+  const result: BotInfoType = await http.get(
     `/chat-list/v1/get-bot-info?botId=${botId}&workflowVersion=${workflowVersion}`
   );
+  acceptConversationRead(ticket, result);
+  return result;
 }
 
 /**
@@ -34,7 +48,12 @@ export async function getBotInfoApi(
 export async function getWorkflowBotInfoApi(
   botId: number
 ): Promise<WebBotInfo> {
-  return http.get(`/workflow/web/info?botId=${botId}`);
+  const scope = captureConversationScope();
+  const result: WebBotInfo = await http.get(
+    `/workflow/web/info?botId=${botId}`
+  );
+  requireConversationScope(scope);
+  return result;
 }
 
 /**
@@ -45,7 +64,15 @@ export async function getWorkflowBotInfoApi(
 export async function getChatHistory(
   chatId: number
 ): Promise<ChatHistoryResponse[]> {
-  return http.get(`/chat-history/all/${chatId}`);
+  const scope = captureConversationScope();
+  const result: ChatHistoryResponse[] = await http.get(
+    `/chat-history/all/${chatId}`
+  );
+  requireConversationScope(scope);
+  for (const branch of result)
+    inheritConversationBinding(chatId, branch.chatId);
+  acceptConversationHistory(chatId, result);
+  return result;
 }
 
 /**
@@ -53,7 +80,10 @@ export async function getChatHistory(
  * @returns
  */
 export async function postChatList(): Promise<PostChatItem[]> {
-  return http.post('/chat-list/all-chat-list');
+  const scope = captureConversationScope();
+  const result: PostChatItem[] = await http.post('/chat-list/all-chat-list');
+  requireConversationScope(scope);
+  return result;
 }
 
 /**
@@ -62,7 +92,13 @@ export async function postChatList(): Promise<PostChatItem[]> {
  * @returns
  */
 export async function postNewChat(chatId: number): Promise<AxiosResponse> {
-  return http.post(`/chat-restart/restart?chatId=${chatId}`);
+  const branch = beginConversationBranch(chatId);
+  const result: AxiosResponse = await http.post(
+    `/chat-restart/restart?chatId=${chatId}`
+  );
+  const child = (result as unknown as { id?: unknown })?.id;
+  acceptConversationBranch(branch, child);
+  return result;
 }
 
 /**
@@ -84,7 +120,12 @@ export async function clearChatList(
   chatId: number,
   botId: number
 ): Promise<{ id: number }> {
-  return http.get(`/chat-message/clear?chatId=${chatId}&botId=${botId}`);
+  const branch = beginConversationBranch(chatId);
+  const result: { id: number } = await http.get(
+    `/chat-message/clear?chatId=${chatId}&botId=${botId}`
+  );
+  acceptConversationBranch(branch, result.id);
+  return result;
 }
 
 /**
@@ -95,7 +136,13 @@ export async function clearChatList(
 export async function postCreateChat(
   botId: number
 ): Promise<CreateChatResponse> {
-  return http.post('/chat-list/v1/create-chat-list', { botId });
+  const scope = captureConversationScope();
+  const result: CreateChatResponse = await http.post(
+    '/chat-list/v1/create-chat-list',
+    { botId }
+  );
+  requireConversationScope(scope);
+  return result;
 }
 
 /**
@@ -111,8 +158,17 @@ export const deleteChatList = (params: { chatListId: number }) => {
  * 获取语音识别token
  * @returns
  */
-export async function getRtasrToken(): Promise<RtasrTokenResponse> {
-  return http.post('/rtasr/rtasr-sign');
+export async function getRtasrToken(
+  requestKey: string
+): Promise<RtasrTokenResponse> {
+  const scope = captureConversationScope();
+  const result = (await http.post('/rtasr/rtasr-sign', null, {
+    headers: { 'X-PaiFlow-Request-Key': requestKey },
+  })) as unknown as RtasrTokenResponse;
+  requireConversationScope(scope);
+  if (result.url !== 'wss://rtasr.xfyun.cn/v1/ws')
+    throw new Error('语音握手出口不属于批准协议');
+  return result;
 }
 
 /**
@@ -141,12 +197,18 @@ export const createChatByShareKey = (params: {
  */
 export const getS3PresignUrl = (
   objectKey: string,
-  fileType: string
+  fileType: string,
+  chatId: number,
+  fileSize: number,
+  requestKey: string
 ): Promise<S3PresignResponse> => {
   return http.get('/api/s3/presign', {
     params: {
       objectKey: objectKey,
-      fileType: fileType,
+      contentType: fileType || 'application/octet-stream',
+      chatId,
+      fileSize,
+      requestKey,
     },
   });
 };
@@ -248,9 +310,5 @@ export const unBindChatFile = (params: {
  * @returns
  */
 export const getTtsSign = (params: FormData): Promise<TtsSignResponse> => {
-  return http.post(`/iflygpt/api/tts_sign`, params, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  return requestTtsSign(params);
 };

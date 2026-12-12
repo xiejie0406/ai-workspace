@@ -22,5 +22,6 @@ public interface ToolMapper {
  long countOperations(@Param("run") String run,@Param("node") String node);
  long countResourceOperations(@Param("run") String run,@Param("resource") String resource);
  List<Map<String,Object>> nodeOperations(@Param("run") String run,@Param("lease") String lease,@Param("attempt") int attempt,@Param("node") String node);
+ List<Map<String,Object>> runOperations(@Param("run") String run,@Param("lease") String lease,@Param("attempt") int attempt);
  int updateOperation(Map<String,Object> row);
 }

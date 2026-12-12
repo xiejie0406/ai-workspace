@@ -1,3 +1,6 @@
+import { voiceSynthesisLease } from '@/services/voice-synthesis';
+import type { VoiceSynthesisLease } from '@/services/voice-synthesis';
+import type { TtsSigningReceipt } from './tts-signing';
 import { message } from 'antd';
 import { Base64 } from 'js-base64';
 import { getTtsSign } from '@/services/chat';
@@ -115,6 +118,7 @@ interface WebSocketResponse {
   message?: string;
   header?: {
     status: number;
+    code?: number;
   };
   payload?: {
     audio?: {
@@ -126,11 +130,7 @@ interface WebSocketResponse {
   };
 }
 
-export interface TtsSignResponse {
-  appId: string;
-  authorization: string;
-  url: string;
-}
+export type TtsSignResponse = TtsSigningReceipt;
 
 const DEFAULT_TEXT =
   '科大讯飞成立于1999年，是中国先进的智能化语音技术提供商。我们提供的语音合成效果，达到了真正可商用的标准，您可以在这里输入任意文本进行语音合成体验。';
@@ -141,6 +141,8 @@ let audioCtx: AudioContext | null = null;
 let source: AudioBufferSourceNode | null = null;
 
 class Experience {
+  private audioGeneration = 0;
+  private signingLease: VoiceSynthesisLease | null = null;
   private speed: number;
   private voice: number;
   private pitch: number;
@@ -238,20 +240,39 @@ class Experience {
   // 获取音频
   getAudio(): void {
     const self = this;
+    const generation = ++this.audioGeneration;
+    this.signingLease?.release();
+    let lease: VoiceSynthesisLease;
+    try {
+      lease = voiceSynthesisLease(() => {
+        if (this.audioGeneration === generation) {
+          this.resetAudio();
+          this.close?.();
+        }
+      });
+    } catch {
+      this.resetAudio();
+      this.close?.();
+      message.info('请先登录平台后合成语音');
+      return;
+    }
+    this.signingLease = lease;
     const form = new FormData();
-    form.append('text', self.text);
+    form.append('text', self.text || self.defaultText || DEFAULT_TEXT);
     form.append(
       'tts',
       self.voiceName.includes('x5_once_clone_') ? 'x5_clone' : self.voiceName
     );
     getTtsSign(form)
       .then((result: TtsSignResponse) => {
+        if (this.audioGeneration !== generation || !lease.valid()) return;
         const appId = result.appId;
-        const url = result.url.replace('https://', 'wss://');
+        const url = result.url;
         this.connectWebsocket(url, appId);
       })
-      .catch(err => {
-        message.info(err.desc || '合成体验签名获取失败');
+      .catch(() => {
+        if (this.audioGeneration !== generation || !lease.valid()) return;
+        message.info('合成体验签名获取失败');
         this.resetAudio();
         this.close?.();
       });
@@ -272,8 +293,18 @@ class Experience {
 
     const self = this;
     if (!this.websocket) return;
+    const socket = this.websocket;
+    const generation = this.audioGeneration;
+    const valid = (): boolean =>
+      this.websocket === socket &&
+      this.audioGeneration === generation &&
+      !!this.signingLease?.valid();
 
     this.websocket.onopen = () => {
+      if (!valid()) {
+        socket.close();
+        return;
+      }
       if (this.playState === 'unTTS') {
         this.resetAudio();
         return;
@@ -363,12 +394,48 @@ class Experience {
     };
 
     this.websocket.onmessage = (e: MessageEvent) => {
-      const jsonData: WebSocketResponse = JSON.parse(e.data);
+      if (!valid()) {
+        socket.close();
+        return;
+      }
+      let jsonData: WebSocketResponse;
+      try {
+        jsonData = JSON.parse(e.data);
+      } catch {
+        this.resetAudio();
+        this.close?.();
+        return;
+      }
+      if (jsonData?.header?.code !== undefined && jsonData.header.code !== 0) {
+        this.resetAudio();
+        this.close?.();
+        message.info('语音服务未完成合成');
+        return;
+      }
       let audioData = jsonData?.payload?.audio?.audio;
       if (audioData) {
-        const s16 = this.base64ToS16(audioData);
-        const f32 = this.transS16ToF32(s16);
-        this.audioDatas.push(f32);
+        try {
+          if (
+            typeof audioData !== 'string' ||
+            audioData.length > 8 * 1024 * 1024 ||
+            !/^[A-Za-z0-9+/]*={0,2}$/.test(audioData)
+          )
+            throw new Error('语音PCM帧无效');
+          const s16 = this.base64ToS16(audioData);
+          const f32 = this.transS16ToF32(s16);
+          if (
+            this.audioDatas.reduce((sum, block) => sum + block.byteLength, 0) +
+              f32.byteLength >
+            64 * 1024 * 1024
+          )
+            throw new Error('语音播放缓存超过预算');
+          this.audioDatas.push(f32);
+        } catch {
+          this.resetAudio();
+          this.close?.();
+          message.info('语音服务返回的音频数据无效');
+          return;
+        }
 
         // 收到第一个音频块立即开始播放，减少延迟
         if (this.audioDatas.length === 1) {
@@ -386,12 +453,14 @@ class Experience {
     };
 
     this.websocket.onerror = (e: Event) => {
-      console.log(e);
+      if (!valid()) return;
+      this.resetAudio();
+      /* 不记录可能携签名URL的Provider事件。 */
       this.close?.();
     };
 
     this.websocket.onclose = (e: CloseEvent) => {
-      console.log(e);
+      /* 不记录可能携签名URL的Provider事件。 */
     };
   }
 
@@ -467,6 +536,9 @@ class Experience {
   }
 
   audioPause(state?: string): void {
+    this.audioGeneration++;
+    this.signingLease?.release();
+    this.signingLease = null;
     if (this.playState === 'play') {
       clearTimeout(this.playTimeout);
       try {
@@ -476,12 +548,17 @@ class Experience {
         this.websocket && this.websocket.close();
         source && source.stop();
       } catch (e) {
-        console.log(e);
+        /* 不记录可能携签名URL的Provider事件。 */
       }
     }
   }
 
   async playSource(): Promise<void> {
+    if (!this.signingLease?.valid()) {
+      this.resetAudio();
+      this.close?.();
+      return;
+    }
     let bufferLength = 0;
     const dataLength = this.audioDatas.length;
 

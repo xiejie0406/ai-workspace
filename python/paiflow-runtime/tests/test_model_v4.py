@@ -283,14 +283,21 @@ class ModelV4ConsumerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(center.resource_calls, [])
 
     async def test_unbound_history_and_multimodal_remain_denied_before_permission(self):
-        for params in ({'reasonMode': 1, 'enableChatHistoryV2': {'isEnabled': True}},
-                {'reasonMode': 1, 'enableChatHistory': True}, {'reasonMode': 1, 'domain': 'image'}):
-            raw = v4(original_model.model_raw('extractor-parameter', node_params=params))
+        for kind, params in (('spark-llm', {'enableChatHistoryV2': {'isEnabled': True}}),
+                ('spark-llm', {'enableChatHistory': True}), ('extractor-parameter', {'reasonMode': 1, 'domain': 'image'})):
+            raw = v4(original_model.model_raw(kind, node_params=params))
             if params.get('domain'): raw['resourceSnapshots']['model-1']['modelName'] = params['domain']
             center = V4HttpCenter(raw, [])
             with self.assertRaises(WorkerError): await create_task_runner(center).run(raw)
             self.assertEqual(center.begin_calls, [])
             self.assertTrue(all(url.endswith('/lease/verify') for url, _ in center.transport.calls))
+
+    async def test_extractor_ignores_legacy_and_v2_flags_without_creating_a_history_dependency(self):
+        raw = v4(original_model.model_raw('extractor-parameter', schema_type='integer', node_params={
+            'reasonMode': 1, 'enableChatHistory': True, 'enableChatHistoryV2': {'isEnabled': True}}))
+        center = await self.execute(raw, [[original_model.spark_frame('```json\n{"answer":"9"}\n```')]])
+        self.compare_original('pe-prompt-xinghuo', center)
+        self.assertFalse(any('/history/' in url for url, _ in center.transport.calls))
 
     async def test_original_function_schema_field_names_are_business_data_not_provider_credentials(self):
         schema = {'type': 'object', 'properties': {'password': {'type': 'string', 'default': '业务默认值'},

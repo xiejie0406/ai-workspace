@@ -32,7 +32,7 @@ public class EngineContextHolder {
         context.setFlowId(flowId);
         context.setChatId(com.ruoyi.paiflow.worker.service.ExecutionScope.current().executionChatId(chatId));
         context.setCallback(workflowCallback);
-        context.setSid(FlowUtil.genSid());
+        context.setSid(com.ruoyi.paiflow.worker.service.ExecutionScope.current().executionSid());
         set(context);
         return context;
     }

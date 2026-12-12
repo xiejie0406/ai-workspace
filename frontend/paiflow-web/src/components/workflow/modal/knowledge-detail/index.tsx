@@ -50,6 +50,7 @@ import {
 } from '@/components/workflow/types';
 import { Icons } from '@/components/workflow/icons';
 import { fetchEventSource } from '@microsoft/fetch-event-source';
+import useSpaceStore from '@/store/space-store';
 import { getFixedUrl, getAuthorization } from '@/components/workflow/utils';
 
 function KnowledgePreviewModal(): React.ReactElement {
@@ -537,6 +538,8 @@ const useKnowledgeDetail = ({
       }
       controllerRef.current = new AbortController();
 
+      const spaceId = useSpaceStore.getState().spaceId;
+
       await fetchEventSource(
         getFixedUrl(
           `/file/search-file?fileName=${encodeURIComponent(
@@ -547,6 +550,7 @@ const useKnowledgeDetail = ({
           signal: controllerRef?.current?.signal,
           headers: {
             Authorization: getAuthorization(),
+            ...(spaceId ? { 'space-id': String(spaceId) } : {}),
           },
           async onopen(response) {
             if (response.ok) {

@@ -63,7 +63,19 @@
     "WORKFLOW": [
       "python-dependency"
     ],
-    "WORKFLOW_CATEGORY": null
+    "WORKFLOW_CATEGORY": null,
+    "WORKFLOW_NODE_TEMPLATE": [
+      "1,2"
+    ],
+    "WORKFLOW_NODE_TEMPLATE_PRE": [
+      "1,2"
+    ],
+    "WORKFLOW_AGENT_STRATEGY": [
+      "agentStrategy"
+    ],
+    "WORKFLOW_KNOWLEDGE_PRO_STRATEGY": [
+      "knowledgeProStrategy"
+    ]
   },
   "profileTagIdRule": "仅spring.profiles.active完整字符串等于dev或test时tool_v2使用非空remarks的Long；组合profile按原逻辑不映射",
   "genericOrder": "原Controller前三查询没有ORDER BY；按原SQL种子顺序保全，未声称真实旧库无序返回顺序已验证",
@@ -71,7 +83,7 @@
   "missingPublicCategories": [
     "WORKFLOW_CATEGORY"
   ],
-  "excludedRows": 234,
+  "excludedRows": 194,
   "excludedCategoryCounts": {
     "DOCUMENT_LINK": 4,
     "COMPRESSED_FOLDER": 1,
@@ -104,15 +116,12 @@
     "display": 1,
     "EFFECT_EVAL": 1,
     "MODEL_TRAIN_TYPE": 2,
-    "WORKFLOW_NODE_TEMPLATE": 19,
     "WORKFLOW_CHANNEL": 7,
     "SWITCH": 1,
     "LLM_WORKFLOW_FILTER": 24,
-    "WORKFLOW_NODE_TEMPLATE_PRE": 18,
     "mingduan": 4,
     "AI_CODE": 2,
     "LLM_WORKFLOW_FILTER_PRE": 15,
-    "WORKFLOW_AGENT_STRATEGY": 1,
     "MCP_MODEL_API_REFLECT": 6,
     "MCP_SERVER_URL_PREFIX": 1,
     "LLM_WORKFLOW_MODEL_FILTER": 2,
@@ -120,7 +129,6 @@
     "MULTI_ROUNDS_ALIAS_NAME": 1,
     "MODEL_SECRET_KEY": 2,
     "PERSONAL_MODEL": 1,
-    "WORKFLOW_KNOWLEDGE_PRO_STRATEGY": 2,
     "MODEL_URL_CONFIG": 1,
     "SELF_MODEL_COMMON_CONFIG": 1,
     "IP_BLACK_LIST": 1,
@@ -1482,6 +1490,160 @@
       "sourceOrdinal": 168
     },
     {
+      "id": 1421,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "固定节点",
+      "value": "{\"idType\":\"node-start\",\"type\":\"开始节点\",\"position\":{\"x\":100,\"y\":300},\"data\":{\"label\":\"开始\",\"description\":\"工作流的开启节点，用于定义流程调用所需的业务变量信息。\",\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"开始节点\"},\"inputs\":[],\"outputs\":[{\"id\":\"\",\"name\":\"AGENT_USER_INPUT\",\"deleteDisabled\":true,\"required\":true,\"schema\":{\"type\":\"string\",\"default\":\"用户本轮对话输入内容\"}}],\"nodeParam\":{},\"allowInputReference\":false,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/start-node-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "开始节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:49:36"
+    },
+    {
+      "id": 1423,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "固定节点",
+      "value": "{\"idType\":\"node-end\",\"type\":\"结束节点\",\"position\":{\"x\":1000,\"y\":300},\"data\":{\"label\":\"结束\",\"description\":\"工作流的结束节点，用于输出工作流运行后的最终结果。\",\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"结束节点\"},\"inputs\":[{\"id\":\"\",\"name\":\"output\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[],\"nodeParam\":{\"outputMode\":1,\"template\":\"\",\"streamOutput\":true},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":false,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/end-node-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "结束节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-04-09 20:41:00"
+    },
+    {
+      "id": 1425,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n    \"idType\": \"spark-llm\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"大模型\",\n    \"description\": \"根据输入的提示词，调用选定的大模型，对提示词作出回答\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"基础节点\",\n            \"aliasName\": \"大模型\"\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"input\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"output\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"default\": \"\"\n                }\n            }\n        ],\n        \"nodeParam\":\n        {\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"auditing\": \"default\",\n            \"template\": \"\",\n            \"respFormat\": 0,\n            \"patchId\": \"0\",\n            \"appId\": \"d1590f30\",\n            \"uid\": \"\",\n            \"enableChatHistoryV2\":\n            {\n                \"isEnabled\": false,\n                \"rounds\": 1\n            }\n        },\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": true,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/largeModelIcon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "大模型",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-29 15:52:31"
+    },
+    {
+      "id": 1427,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n    \"idType\": \"ifly-code\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"代码\",\n    \"description\": \"面向开发者提供代码开发能力，目前仅支持python语言，允许使用该节点已定义的变量作为参数传入，返回语句用于输出函数的结果\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"工具\",\n            \"aliasName\": \"代码\"\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"input\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"key0\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"default\": \"\"\n                }\n            },\n            {\n                \"id\": \"\",\n                \"name\": \"key1\",\n                \"schema\":\n                {\n                    \"type\": \"array-string\",\n                    \"default\": \"\"\n                }\n            },\n            {\n                \"id\": \"\",\n                \"name\": \"key2\",\n                \"schema\":\n                {\n                    \"type\": \"object\",\n                    \"default\": \"\",\n                    \"properties\":\n                    [\n                        {\n                            \"id\": \"\",\n                            \"name\": \"key21\",\n                            \"type\": \"string\",\n                            \"default\": \"\",\n                            \"required\": true,\n                            \"nameErrMsg\": \"\"\n                        }\n                    ]\n                }\n            }\n        ],\n        \"nodeParam\":\n        {\n            \"code\": \"# 在这里，'input' 是节点中定义的输入变量之一，您可以直接使用它。\\n# 您也可以定义和使用其他输入变量，例如：input2, input3 等。\\n# 输入变量的类型由节点中对应变量引用的参数类型决定。\\n#\\n# 下面是一个示例，展示如何使用多个输入变量：\\n# def main(input, input2):\\n#     ret = {\\n#         \\\"key0\\\": input + \\\"hello\\\",      # 字符串拼接示例\\n#         \\\"key1\\\": [\\\"hello\\\", \\\"world\\\"],   # 列表示例\\n#         \\\"key2\\\": {\\\"key21\\\": input2}     # 使用 input2 的示例\\n#     }\\n#     return ret\\n#\\n# 您需要输出一个包含多种数据类型的 'ret' 对象，ret 中的每一项对应节点的输出参数。\\n# 最终返回构造好的 ret 对象。\\n# -*- coding: utf-8 -*- \\ndef main(input):\\n    ret = {\\n        \\\"key0\\\": input + \\\"hello\\\",\\n        \\\"key1\\\": [\\\"hello\\\", \\\"world\\\"],\\n        \\\"key2\\\": {\\\"key21\\\": \\\"hi\\\"}\\n    }\\n    return ret\"\n        },\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": true,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/codeIcon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "代码",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-04 11:33:54"
+    },
+    {
+      "id": 1429,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\"idType\":\"knowledge-base\",\"nodeType\":\"基础节点\",\"aliasName\":\"知识库\",\"description\":\"调用知识库，可以指定知识库进行知识检索和答复\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"知识库\"},\"inputs\":[{\"id\":\"\",\"name\":\"query\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"results\",\"schema\":{\"type\":\"array-object\",\"properties\":[{\"id\":\"\",\"name\":\"score\",\"type\":\"number\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"docId\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"title\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"content\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"context\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"references\",\"type\":\"object\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"}]},\"required\":true,\"nameErrMsg\":\"\"}],\"nodeParam\":{\"repoId\":[],\"repoList\":[],\"topN\":3,\"score\":0.2},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/knowledgeIcon.png\"}}",
+      "isValid": 1,
+      "remarks": "知识库",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-25 10:06:57"
+    },
+    {
+      "id": 1431,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "工具",
+      "value": "{\"idType\":\"flow\",\"nodeType\":\"工具\",\"aliasName\":\"工作流\",\"description\":\"快速集成已发布工作流，高效复用已有能力\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"工作流\"},\"inputs\":[],\"outputs\":[],\"nodeParam\":{\"appId\":\"\",\"flowId\":\"\",\"uid\":\"\"},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/flow-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "工作流",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-05-16 11:12:07"
+    },
+    {
+      "id": 1433,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\n    \"idType\": \"decision-making\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"决策\",\n    \"description\": \"结合输入的参数与填写的意图，决定后续的逻辑走向\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"基础节点\",\n            \"aliasName\": \"决策\"\n        },\n        \"nodeParam\":\n        {\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"auditing\": \"default\",\n            \"enableChatHistoryV2\":\n            {\n                \"isEnabled\": false,\n                \"rounds\": 1\n            },\n            \"uid\": \"2171\",\n            \"intentChains\":\n            [\n                {\n                    \"intentType\": 2,\n                    \"name\": \"\",\n                    \"description\": \"\",\n                    \"id\": \"intent-one-of::4724514d-ffc8-4412-bf7f-13cc3375110d\"\n                },\n                {\n                    \"intentType\": 1,\n                    \"name\": \"default\",\n                    \"description\": \"默认意图\",\n                    \"id\": \"intent-one-of::506841e4-3f6c-40b1-a804-dc5ffe723b34\"\n                }\n            ],\n            \"reasonMode\": 1,\n            \"model\": \"spark\",\n            \"useFunctionCall\": true,\n            \"promptPrefix\": \"\",\n            \"patchId\": \"0\",\n            \"appId\": \"d1590f30\"\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"Query\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"class_name\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"default\": \"\"\n                }\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": true,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/designMakeIcon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "决策",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-29 15:53:15"
+    },
+    {
+      "id": 1435,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\"idType\":\"if-else\",\"nodeType\":\"分支器\",\"aliasName\":\"分支器\",\"description\":\"根据设立的条件，判断选择分支走向\",\"data\":{\"nodeMeta\":{\"nodeType\":\"分支器\",\"aliasName\":\"分支器\"},\"nodeParam\":{\"cases\":[{\"id\":\"branch_one_of::\",\"level\":1,\"logicalOperator\":\"and\",\"conditions\":[{\"id\":\"\",\"leftVarIndex\":null,\"rightVarIndex\":null,\"compareOperator\":null}]},{\"id\":\"branch_one_of::\",\"level\":999,\"logicalOperator\":\"and\",\"conditions\":[]}]},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{\"nodeId\":\"\",\"name\":\"\"}}}},{\"id\":\"\",\"name\":\"input1\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{\"nodeId\":\"\",\"name\":\"\"}}}}],\"outputs\":[],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":false,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/if-else-node-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "分支器",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:52:56"
+    },
+    {
+      "id": 1437,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\"idType\":\"iteration\",\"nodeType\":\"基础节点\",\"aliasName\":\"迭代\",\"description\":\"该节点用于处理循环逻辑，仅支持嵌套一次\",\"data\":{\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"迭代\"},\"nodeParam\":{},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"output\",\"schema\":{\"type\":\"array-string\",\"default\":\"\"}}],\"iteratorNodes\":[],\"iteratorEdges\":[],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/iteration-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "迭代",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:55:30"
+    },
+    {
+      "id": 1439,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "转换",
+      "value": "{\"idType\":\"node-variable\",\"nodeType\":\"基础节点\",\"aliasName\":\"变量存储器\",\"description\":\"可以设定多个变量，用于长期保存数据，且持续生效和更新\",\"data\":{\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"变量存储器\"},\"nodeParam\":{\"method\":\"set\"},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/variable-memory-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "变量存储器",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-03-12 18:05:50"
+    },
+    {
+      "id": 1441,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "转换",
+      "value": "{\n    \"idType\": \"extractor-parameter\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"变量提取器\",\n    \"description\": \"结合提取变量描述，将上一节点输出的自然语言进行提取\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"基础节点\",\n            \"aliasName\": \"变量提取器\"\n        },\n        \"nodeParam\":\n        {\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"auditing\": \"default\",\n            \"model\": \"spark\",\n            \"patchId\": \"0\",\n            \"appId\": \"d1590f30\",\n            \"uid\": \"2171\",\n            \"reasonMode\": 1\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"input\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"output\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"description\": \"\"\n                },\n                \"required\": true\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": true,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/variable-extractor-icon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "变量提取器",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-29 15:53:43"
+    },
+    {
+      "id": 1443,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "转换",
+      "value": "{\"idType\":\"text-joiner\",\"nodeType\":\"工具\",\"aliasName\":\"文本处理节点\",\"description\":\"用于按照指定格式规则处理多个字符串变量\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"文本拼接\"},\"nodeParam\":{\"prompt\":\"\"},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"output\",\"schema\":{\"type\":\"string\"}}],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/text-splicing-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "文本处理节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-03-25 16:27:14"
+    },
+    {
+      "id": 1445,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "其他",
+      "value": "{\n    \"idType\": \"message\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"消息\",\n    \"description\": \"在工作流中可以对中间过程的产物进行输出\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"基础节点\",\n            \"aliasName\": \"消息\"\n        },\n        \"nodeParam\":\n        {\n            \"template\": \"\",\n            \"startFrameEnabled\": false\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"input\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": false,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/message-node-icon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "消息",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-25 20:25:23"
+    },
+    {
+      "id": 1447,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "工具",
+      "value": "{\"idType\":\"plugin\",\"nodeType\":\"工具\",\"aliasName\":\"工具\",\"description\":\"通过添加外部工具，快捷获取技能，满足用户需求\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"工具\"},\"inputs\":[],\"outputs\":[],\"nodeParam\":{\"appId\":\"4eea957b\",\"code\":\"\"},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/tool-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "工具",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:52:15"
+    },
+    {
       "id": 1457,
       "category": "WORKFLOW",
       "code": "python-dependency",
@@ -1504,6 +1666,160 @@
       "createTime": "2000-01-01 00:00:00",
       "updateTime": "2025-10-11 13:58:53",
       "sourceOrdinal": 217
+    },
+    {
+      "id": 1488,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "固定节点",
+      "value": "{\"idType\":\"node-start\",\"type\":\"开始节点\",\"position\":{\"x\":100,\"y\":300},\"data\":{\"label\":\"开始\",\"description\":\"工作流的开启节点，用于定义流程调用所需的业务变量信息。\",\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"开始节点\"},\"inputs\":[],\"outputs\":[{\"id\":\"\",\"name\":\"AGENT_USER_INPUT\",\"deleteDisabled\":true,\"required\":true,\"schema\":{\"type\":\"string\",\"default\":\"用户本轮对话输入内容\"}}],\"nodeParam\":{},\"allowInputReference\":false,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/start-node-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "开始节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:49:36"
+    },
+    {
+      "id": 1490,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "固定节点",
+      "value": "{\"idType\":\"node-end\",\"type\":\"结束节点\",\"position\":{\"x\":1000,\"y\":300},\"data\":{\"label\":\"结束\",\"description\":\"工作流的结束节点，用于输出工作流运行后的最终结果。\",\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"结束节点\"},\"inputs\":[{\"id\":\"\",\"name\":\"output\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[],\"nodeParam\":{\"outputMode\":1,\"template\":\"\",\"streamOutput\":true},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":false,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/end-node-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "结束节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-04-09 14:57:28"
+    },
+    {
+      "id": 1492,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n    \"idType\": \"spark-llm\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"大模型\",\n    \"description\": \"根据输入的提示词，调用选定的大模型，对提示词作出回答\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"基础节点\",\n            \"aliasName\": \"大模型\"\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"input\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"output\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"default\": \"\"\n                }\n            }\n        ],\n        \"nodeParam\":\n        {\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"auditing\": \"default\",\n            \"domain\": \"4.0Ultra\",\n            \"template\": \"\",\n            \"model\": \"spark\",\n            \"serviceId\": \"bm4\",\n            \"respFormat\": 0,\n            \"llmId\": 110,\n            \"patchId\": \"0\",\n            \"url\": \"wss://spark-api.xf-yun.com/v4.0/chat\",\n            \"appId\": \"d1590f30\",\n            \"uid\": \"2171\",\n            \"enableChatHistoryV2\":\n            {\n                \"isEnabled\": false,\n                \"rounds\": 1\n            }\n        },\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": true,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/largeModelIcon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "大模型",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-24 18:56:09"
+    },
+    {
+      "id": 1494,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\"idType\":\"ifly-code\",\"nodeType\":\"基础节点\",\"aliasName\":\"代码\",\"description\":\"面向开发者提供代码开发能力，目前仅支持python语言，允许使用该节点已定义的变量作为参数传入，返回语句用于输出函数的结果\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"代码\"},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"key0\",\"schema\":{\"type\":\"string\",\"default\":\"\"}},{\"id\":\"\",\"name\":\"key1\",\"schema\":{\"type\":\"array-string\",\"default\":\"\"}},{\"id\":\"\",\"name\":\"key2\",\"schema\":{\"type\":\"object\",\"default\":\"\",\"properties\":[{\"id\":\"\",\"name\":\"key21\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"}]}}],\"nodeParam\":{\"code\":\"def main(input):\\n    ret = {\\n        \\\"key0\\\": input + \\\"hello\\\",\\n        \\\"key1\\\": [\\\"hello\\\", \\\"world\\\"],\\n        \\\"key2\\\": {\\\"key21\\\": \\\"hi\\\"}\\n    }\\n    return ret\"},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/codeIcon.png\"}}",
+      "isValid": 1,
+      "remarks": "代码",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-21 17:06:50"
+    },
+    {
+      "id": 1496,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\"idType\":\"knowledge-base\",\"nodeType\":\"基础节点\",\"aliasName\":\"知识库\",\"description\":\"调用知识库，可以指定知识库进行知识检索和答复\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"知识库\"},\"inputs\":[{\"id\":\"\",\"name\":\"query\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"results\",\"schema\":{\"type\":\"array-object\",\"properties\":[{\"id\":\"\",\"name\":\"score\",\"type\":\"number\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"docId\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"title\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"content\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"context\",\"type\":\"string\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"},{\"id\":\"\",\"name\":\"references\",\"type\":\"object\",\"default\":\"\",\"required\":true,\"nameErrMsg\":\"\"}]},\"required\":true,\"nameErrMsg\":\"\"}],\"nodeParam\":{\"repoId\":[],\"repoList\":[],\"topN\":3,\"score\":0.2},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/knowledgeIcon.png\"}}",
+      "isValid": 1,
+      "remarks": "知识库",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-24 16:46:06"
+    },
+    {
+      "id": 1498,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "工具",
+      "value": "{\"idType\":\"plugin\",\"nodeType\":\"工具\",\"aliasName\":\"工具\",\"description\":\"通过添加外部工具，快捷获取技能，满足用户需求\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"工具\"},\"inputs\":[],\"outputs\":[],\"nodeParam\":{\"appId\":\"4eea957b\",\"code\":\"\"},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/tool-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "工具",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:52:15"
+    },
+    {
+      "id": 1500,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "工具",
+      "value": "{\"idType\":\"flow\",\"nodeType\":\"工具\",\"aliasName\":\"工作流\",\"description\":\"快速集成已发布工作流，高效复用已有能力\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"工作流\"},\"inputs\":[],\"outputs\":[],\"nodeParam\":{\"appId\":\"\",\"flowId\":\"\",\"uid\":\"\"},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/flow-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "工作流",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-05-16 11:10:09"
+    },
+    {
+      "id": 1502,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\n    \"idType\": \"decision-making\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"决策\",\n    \"description\": \"结合输入的参数与填写的意图，决定后续的逻辑走向\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"基础节点\",\n            \"aliasName\": \"决策\"\n        },\n        \"nodeParam\":\n        {\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"auditing\": \"default\",\n            \"domain\": \"4.0Ultra\",\n            \"llmId\": 110,\n            \"enableChatHistoryV2\":\n            {\n                \"isEnabled\": false,\n                \"rounds\": 1\n            },\n            \"uid\": \"2171\",\n            \"intentChains\":\n            [\n                {\n                    \"intentType\": 2,\n                    \"name\": \"\",\n                    \"description\": \"\",\n                    \"id\": \"intent-one-of::4724514d-ffc8-4412-bf7f-13cc3375110d\"\n                },\n                {\n                    \"intentType\": 1,\n                    \"name\": \"default\",\n                    \"description\": \"默认意图\",\n                    \"id\": \"intent-one-of::506841e4-3f6c-40b1-a804-dc5ffe723b34\"\n                }\n            ],\n            \"reasonMode\": 1,\n            \"model\": \"spark\",\n            \"useFunctionCall\": true,\n            \"serviceId\": \"bm4\",\n            \"promptPrefix\": \"\",\n            \"patchId\": \"0\",\n            \"url\": \"wss://spark-api.xf-yun.com/v4.0/chat\",\n            \"appId\": \"d1590f30\"\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"Query\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"class_name\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"default\": \"\"\n                }\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": true,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/designMakeIcon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "决策",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-24 18:56:09"
+    },
+    {
+      "id": 1504,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\"idType\":\"if-else\",\"nodeType\":\"分支器\",\"aliasName\":\"分支器\",\"description\":\"根据设立的条件，判断选择分支走向\",\"data\":{\"nodeMeta\":{\"nodeType\":\"分支器\",\"aliasName\":\"分支器\"},\"nodeParam\":{\"cases\":[{\"id\":\"branch_one_of::\",\"level\":1,\"logicalOperator\":\"and\",\"conditions\":[{\"id\":\"\",\"leftVarIndex\":null,\"rightVarIndex\":null,\"compareOperator\":null}]},{\"id\":\"branch_one_of::\",\"level\":999,\"logicalOperator\":\"and\",\"conditions\":[]}]},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{\"nodeId\":\"\",\"name\":\"\"}}}},{\"id\":\"\",\"name\":\"input1\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{\"nodeId\":\"\",\"name\":\"\"}}}}],\"outputs\":[],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":false,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/if-else-node-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "分支器",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:52:56"
+    },
+    {
+      "id": 1506,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\"idType\":\"iteration\",\"nodeType\":\"基础节点\",\"aliasName\":\"迭代\",\"description\":\"该节点用于处理循环逻辑，仅支持嵌套一次\",\"data\":{\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"迭代\"},\"nodeParam\":{},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"output\",\"schema\":{\"type\":\"array-string\",\"default\":\"\"}}],\"iteratorNodes\":[],\"iteratorEdges\":[],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/iteration-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "迭代",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:55:30"
+    },
+    {
+      "id": 1508,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "转换",
+      "value": "{\"idType\":\"node-variable\",\"nodeType\":\"基础节点\",\"aliasName\":\"变量存储器\",\"description\":\"可定义多个变量，在整个多轮会话期间持续生效，用于多轮会话期间内容保存，新建会话或者删除聊天记录后，变量将会清空\",\"data\":{\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"变量存储器\"},\"nodeParam\":{\"method\":\"set\"},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/variable-memory-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "变量存储器",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:55:30"
+    },
+    {
+      "id": 1510,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "转换",
+      "value": "{\n    \"idType\": \"extractor-parameter\",\n    \"nodeType\": \"基础节点\",\n    \"aliasName\": \"变量提取器\",\n    \"description\": \"结合提取变量描述，将上一节点输出的自然语言进行提取\",\n    \"data\":\n    {\n        \"nodeMeta\":\n        {\n            \"nodeType\": \"基础节点\",\n            \"aliasName\": \"变量提取器\"\n        },\n        \"nodeParam\":\n        {\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"auditing\": \"default\",\n            \"domain\": \"4.0Ultra\",\n            \"llmId\": 110,\n            \"model\": \"spark\",\n            \"serviceId\": \"bm4\",\n            \"patchId\": \"0\",\n            \"url\": \"wss://spark-api.xf-yun.com/v4.0/chat\",\n            \"appId\": \"d1590f30\",\n            \"uid\": \"2171\",\n            \"reasonMode\": 1\n        },\n        \"inputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"input\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                }\n            }\n        ],\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"name\": \"output\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"description\": \"\"\n                },\n                \"required\": true\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"allowOutputReference\": true,\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/variable-extractor-icon.png\"\n    }\n}",
+      "isValid": 1,
+      "remarks": "变量提取器",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-24 18:56:09"
+    },
+    {
+      "id": 1512,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "转换",
+      "value": "{\"idType\":\"text-joiner\",\"nodeType\":\"工具\",\"aliasName\":\"文本处理节点\",\"description\":\"用于按照指定格式规则处理多个字符串变量\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"文本拼接\"},\"nodeParam\":{\"prompt\":\"\"},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"output\",\"schema\":{\"type\":\"string\"}}],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/text-splicing-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "文本处理节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-03-25 16:33:24"
+    },
+    {
+      "id": 1514,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "其他",
+      "value": "{\"idType\":\"message\",\"nodeType\":\"基础节点\",\"aliasName\":\"消息\",\"description\":\"在工作流中可以对中间过程的产物进行输出\",\"data\":{\"nodeMeta\":{\"nodeType\":\"基础节点\",\"aliasName\":\"消息\"},\"nodeParam\":{\"template\":\"\",\"startFrameEnabled\":false},\"inputs\":[{\"id\":\"\",\"name\":\"input\",\"schema\":{\"type\":\"string\",\"value\":{\"type\":\"ref\",\"content\":{}}}}],\"outputs\":[{\"id\":\"\",\"name\":\"output_m\",\"schema\":{\"type\":\"string\"}}],\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":false,\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/message-node-icon.png\"}}",
+      "isValid": 1,
+      "remarks": "消息",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2024-10-18 10:57:28"
     },
     {
       "id": 1524,
@@ -1614,6 +1930,39 @@
       "sourceOrdinal": 262
     },
     {
+      "id": 1553,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\n    \"aliasName\": \"Agent智能决策\",\n    \"idType\": \"agent\",\n    \"data\":\n    {\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"customParameterType\": \"deepseekr1\",\n                \"name\": \"REASONING_CONTENT\",\n                \"nameErrMsg\": \"\",\n                \"schema\":\n                {\n                    \"default\": \"模型思考过程\",\n                    \"type\": \"string\"\n                }\n            },\n            {\n                \"id\": \"\",\n                \"name\": \"output\",\n                \"nameErrMsg\": \"\",\n                \"schema\":\n                {\n                    \"default\": \"\",\n                    \"type\": \"string\"\n                }\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"inputs\":\n        [\n            {\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                },\n                \"name\": \"input\",\n                \"id\": \"\"\n            }\n        ],\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/SparkBotProd/icon/common/agent.png\",\n        \"allowOutputReference\": true,\n        \"nodeMeta\":\n        {\n            \"aliasName\": \"智能体节点\",\n            \"nodeType\": \"Agent节点\"\n        },\n        \"nodeParam\":\n        {\n            \"appId\": \"\",\n            \"serviceId\": \"xdeepseekv3\",\n            \"llmId\": 141,\n            \"enableChatHistoryV2\":\n            {\n                \"isEnabled\": false,\n                \"rounds\": 1\n            },\n            \"modelConfig\":\n            {\n                \"domain\": \"xdeepseekv3\",\n                \"api\": \"wss://maas-api.cn-huabei-1.xf-yun.com/v1.1/chat\",\n                \"agentStrategy\": 1\n            },\n            \"instruction\":\n            {\n                \"reasoning\": \"\",\n                \"answer\": \"\",\n                \"query\": \"\"\n            },\n            \"plugin\":\n            {\n                \"tools\":\n                [],\n                \"toolsList\":\n                [],\n                \"mcpServerIds\":\n                [],\n                \"mcpServerUrls\":\n                [],\n                \"workflowIds\":\n                []\n            },\n            \"maxLoopCount\": 10\n        }\n    },\n    \"description\": \"依据任务需求，通过选择合适的工具列表，实现大 模型的智能调度\",\n    \"nodeType\": \"基础节点\"\n}",
+      "isValid": 1,
+      "remarks": "agent",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-24 18:56:09"
+    },
+    {
+      "id": 1557,
+      "category": "WORKFLOW_AGENT_STRATEGY",
+      "code": "agentStrategy",
+      "name": "ReACT (支持MCP Tools)",
+      "value": "用于指导大模型完成复杂任务的结构化思考和决策过程",
+      "isValid": 1,
+      "remarks": "1",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-04-03 17:50:48"
+    },
+    {
+      "id": 1578,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "逻辑",
+      "value": "{\n    \"aliasName\": \"Agent智能决策\",\n    \"idType\": \"agent\",\n    \"data\":\n    {\n        \"outputs\":\n        [\n            {\n                \"id\": \"\",\n                \"customParameterType\": \"deepseekr1\",\n                \"name\": \"REASONING_CONTENT\",\n                \"nameErrMsg\": \"\",\n                \"schema\":\n                {\n                    \"default\": \"模型思考过程\",\n                    \"type\": \"string\"\n                }\n            },\n            {\n                \"id\": \"\",\n                \"name\": \"output\",\n                \"nameErrMsg\": \"\",\n                \"schema\":\n                {\n                    \"default\": \"\",\n                    \"type\": \"string\"\n                }\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"inputs\":\n        [\n            {\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                },\n                \"name\": \"input\",\n                \"id\": \"\"\n            }\n        ],\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/SparkBotProd/icon/common/agent.png\",\n        \"allowOutputReference\": true,\n        \"nodeMeta\":\n        {\n            \"aliasName\": \"智能体节点\",\n            \"nodeType\": \"Agent节点\"\n        },\n        \"nodeParam\":\n        {\n            \"appId\": \"\",\n            \"enableChatHistoryV2\":\n            {\n                \"isEnabled\": false,\n                \"rounds\": 1\n            },\n            \"modelConfig\":\n            {\n                \"agentStrategy\": 1\n            },\n            \"instruction\":\n            {\n                \"reasoning\": \"\",\n                \"answer\": \"\",\n                \"query\": \"\"\n            },\n            \"plugin\":\n            {\n                \"tools\":\n                [],\n                \"toolsList\":\n                [],\n                \"mcpServerIds\":\n                [],\n                \"mcpServerUrls\":\n                [],\n                \"workflowIds\":\n                []\n            },\n            \"maxLoopCount\": 10\n        }\n    },\n    \"description\": \"依据任务需求，通过选择合适的工具列表，实现大 模型的智能调度\",\n    \"nodeType\": \"基础节点\"\n}",
+      "isValid": 1,
+      "remarks": "agent",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-29 17:05:28"
+    },
+    {
       "id": 1583,
       "category": "TAG",
       "code": "TOOL_TAGS_V2",
@@ -1698,6 +2047,61 @@
       "sourceOrdinal": 305
     },
     {
+      "id": 1615,
+      "category": "WORKFLOW_KNOWLEDGE_PRO_STRATEGY",
+      "code": "knowledgeProStrategy",
+      "name": "Agentic RAG",
+      "value": "适用于复杂问题的场景，擅长将复杂问题分解为多个子问题进行检索。",
+      "isValid": 1,
+      "remarks": "1",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-05-15 11:28:26"
+    },
+    {
+      "id": 1617,
+      "category": "WORKFLOW_KNOWLEDGE_PRO_STRATEGY",
+      "code": "knowledgeProStrategy",
+      "name": "Long RAG",
+      "value": "适用于对长文档内容理解与生成任务。",
+      "isValid": 1,
+      "remarks": "2",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-05-15 11:28:26"
+    },
+    {
+      "id": 1639,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n    \"aliasName\": \"知识库 Pro\",\n    \"idType\": \"knowledge-pro-base\",\n    \"data\": {\n        \"outputs\": [\n           {\n    \"id\": \"52f0819d-e403-43e1-85d3-50519ccfcbcf\",\n    \"name\": \"output\",\n    \"schema\": {\n        \"type\": \"string\",\n        \"default\": \"\"\n    },\n    \"required\": false,\n    \"nameErrMsg\": \"\"\n},\n{\n    \"id\": \"87247b70-f05c-4125-a416-e2c41be2e1c1\",\n    \"name\": \"result\",\n    \"schema\": {\n        \"type\": \"array-object\",\n        \"default\": \"\",\n        \"properties\": [\n            {\n                \"id\": \"a9db3a72-abb2-4512-a598-13b8294fce60\",\n                \"name\": \"source_id\",\n                \"type\": \"string\",\n                \"default\": \"\",\n                \"required\": false,\n                \"nameErrMsg\": \"\"\n            },\n            {\n                \"id\": \"c1711905-9f7e-4408-918e-33d57d39f9bc\",\n                \"name\": \"chunk\",\n                \"type\": \"array-object\",\n                \"default\": \"\",\n                \"required\": false,\n                \"nameErrMsg\": \"\",\n                \"properties\": [\n                    {\n                        \"id\": \"b8b50110-2abc-4732-9c96-6f3b7bad9259\",\n                        \"name\": \"chunk_context\",\n                        \"type\": \"string\",\n                        \"default\": \"\",\n                        \"required\": false,\n                        \"nameErrMsg\": \"\"\n                    },\n                    {\n                        \"id\": \"95ffea3c-4008-4df8-84a8-013079e72276\",\n                        \"name\": \"score\",\n                        \"type\": \"number\",\n                        \"default\": \"\",\n                        \"required\": false,\n                        \"nameErrMsg\": \"\",\n                        \"properties\": []\n                    }\n                ]\n            }\n        ]\n    },\n    \"required\": false,\n    \"nameErrMsg\": \"\"\n}\n        ],\n        \"references\": [],\n        \"allowInputReference\": true,\n        \"inputs\": [\n            {\n                \"schema\": {\n                    \"type\": \"string\",\n                    \"value\": {\n                        \"type\": \"ref\",\n                        \"content\": {}\n                    }\n                },\n                \"name\": \"query\",\n                \"id\": \"\"\n            }\n        ],\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/knowledgeIcon.png\",\n        \"allowOutputReference\": true,\n        \"nodeMeta\": {\n            \"aliasName\": \"知识库 Pro\",\n            \"nodeType\": \"工具\"\n        },\n        \"nodeParam\": {\n\t\t\t\"repoTopK\":3,\n             \"topK\": 4,\n            \"repoIds\": [ ],\n            \"repoList\":[],\n            \"ragType\": 1,\n            \"url\": \"https://maas-api.cn-huabei-1.xf-yun.com/v2\",\n            \"domain\": \"xdeepseekv3\",\n            \"temperature\": 0.5,\n            \"maxTokens\": 2048,\n            \"model\": \"xdeepseekv3\",\n            \"llmId\": 141,\n             \"serviceId\":\"xdeepseekv3\",\n            \"answerRole\": \"\",\n            \"repoType\": 1\n        }\n    },\n    \"description\": \"通过智能策略调用知识库，可以指定知识库进行知识检索和总结答复\",\n    \"nodeType\": \"基础节点\"\n}",
+      "isValid": 1,
+      "remarks": "知识库pro节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-24 18:56:09"
+    },
+    {
+      "id": 1649,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n    \"aliasName\": \"知识库 Pro\",\n    \"idType\": \"knowledge-pro-base\",\n    \"data\":\n    {\n        \"outputs\":\n        [\n            {\n                \"id\": \"52f0819d-e403-43e1-85d3-50519ccfcbcf\",\n                \"name\": \"output\",\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"default\": \"\"\n                },\n                \"required\": false,\n                \"nameErrMsg\": \"\"\n            },\n            {\n                \"id\": \"87247b70-f05c-4125-a416-e2c41be2e1c1\",\n                \"name\": \"result\",\n                \"schema\":\n                {\n                    \"type\": \"array-object\",\n                    \"default\": \"\",\n                    \"properties\":\n                    [\n                        {\n                            \"id\": \"a9db3a72-abb2-4512-a598-13b8294fce60\",\n                            \"name\": \"source_id\",\n                            \"type\": \"string\",\n                            \"default\": \"\",\n                            \"required\": false,\n                            \"nameErrMsg\": \"\"\n                        },\n                        {\n                            \"id\": \"c1711905-9f7e-4408-918e-33d57d39f9bc\",\n                            \"name\": \"chunk\",\n                            \"type\": \"array-object\",\n                            \"default\": \"\",\n                            \"required\": false,\n                            \"nameErrMsg\": \"\",\n                            \"properties\":\n                            [\n                                {\n                                    \"id\": \"b8b50110-2abc-4732-9c96-6f3b7bad9259\",\n                                    \"name\": \"chunk_context\",\n                                    \"type\": \"string\",\n                                    \"default\": \"\",\n                                    \"required\": false,\n                                    \"nameErrMsg\": \"\"\n                                },\n                                {\n                                    \"id\": \"95ffea3c-4008-4df8-84a8-013079e72276\",\n                                    \"name\": \"score\",\n                                    \"type\": \"number\",\n                                    \"default\": \"\",\n                                    \"required\": false,\n                                    \"nameErrMsg\": \"\",\n                                    \"properties\":\n                                    []\n                                }\n                            ]\n                        }\n                    ]\n                },\n                \"required\": false,\n                \"nameErrMsg\": \"\"\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"inputs\":\n        [\n            {\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                },\n                \"name\": \"query\",\n                \"id\": \"\"\n            }\n        ],\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/knowledgeIcon.png\",\n        \"allowOutputReference\": true,\n        \"nodeMeta\":\n        {\n            \"aliasName\": \"知识库 Pro\",\n            \"nodeType\": \"工具\"\n        },\n        \"nodeParam\":\n        {\n            \"repoTopK\": 3,\n            \"llmId\": 141,\n            \"topK\": 4,\n            \"repoIds\":\n            [],\n            \"repoList\":\n            [],\n            \"ragType\": 1,\n            \"temperature\": 0.5,\n            \"maxTokens\": 2048,\n            \"answerRole\": \"\",\n            \"repoType\": 1,\n            \"score\": 0.2\n        }\n    },\n    \"description\": \"通过智能策略调用知识库，可以指定知识库进行知识检索和总结答复\",\n    \"nodeType\": \"基础节点\"\n}",
+      "isValid": 0,
+      "remarks": "知识库pro节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-29 15:54:42"
+    },
+    {
+      "id": 1717,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n    \"aliasName\": \"问答节点\",\n    \"idType\": \"question-answer\",\n    \"data\":\n    {\n        \"outputs\":\n        [\n            {\n                \"schema\":\n                {\n                    \"default\": \"\",\n                    \"type\": \"string\",\n                    \"description\": \"该节点提问内容\"\n                },\n                \"name\": \"query\",\n                \"id\": \"\",\n                \"required\": true\n            },\n            {\n                \"schema\":\n                {\n                    \"default\": \"\",\n                    \"type\": \"string\",\n                    \"description\": \"用户回复内容\"\n                },\n                \"name\": \"content\",\n                \"id\": \"\",\n                \"required\": true\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"inputs\":\n        [\n            {\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                },\n                \"name\": \"input\",\n                \"id\": \"\"\n            }\n        ],\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/SparkBot/test4/answer-new2.png\",\n        \"allowOutputReference\": true,\n        \"nodeMeta\":\n        {\n            \"aliasName\": \"问答节点\",\n            \"nodeType\": \"基础节点\"\n        },\n        \"nodeParam\":\n        {\n            \"question\": \"\",\n            \"timeout\": 3,\n            \"needReply\": false,\n            \"answerType\": \"direct\",\n            \"directAnswer\":\n            {\n                \"handleResponse\": false,\n                \"maxRetryCounts\": 2\n            },\n            \"optionAnswer\":\n            [\n                {\n                    \"id\": \"option-one-of::01a35034-8e7a-4a84-83ee-c51d4cbe2660\",\n                    \"name\": \"A\",\n                    \"type\": 2,\n                    \"content\": \"\",\n                    \"content_type\": \"string\"\n                },\n                {\n                    \"id\": \"option-one-of::1df8b2ac-c228-4195-8978-54f87b1bdbb9\",\n                    \"name\": \"B\",\n                    \"type\": 2,\n                    \"content\": \"\",\n                    \"content_type\": \"string\"\n                },\n                {\n                    \"id\": \"option-one-of::646527fa-a9eb-4216-a324-95fc5601d2bf\",\n                    \"name\": \"default\",\n                    \"type\": 1,\n                    \"content\": \"\",\n                    \"content_type\": \"string\"\n                }\n            ],\n            \"url\": \"wss://spark-api.xf-yun.com/v4.0/chat\",\n            \"domain\": \"4.0Ultra\",\n            \"appId\": \"d1590f30\",\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"model\": \"spark\",\n            \"llmId\": 110,\n            \"serviceId\": \"bm4\"\n        }\n    },\n    \"description\": \"支持在此节点向用户提问，接收用户回复，并输出回复内容及提取的信息\",\n    \"nodeType\": \"基础节点\"\n}",
+      "isValid": 1,
+      "remarks": "问答节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-24 18:56:10"
+    },
+    {
       "id": 1719,
       "category": "SPARK_PRO_QR_CODE",
       "code": "qr_feishu",
@@ -1708,6 +2112,17 @@
       "createTime": "2025-04-01 17:51:32",
       "updateTime": "2025-06-05 16:46:35",
       "sourceOrdinal": 330
+    },
+    {
+      "id": 1743,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n    \"aliasName\": \"问答节点\",\n    \"idType\": \"question-answer\",\n    \"data\":\n    {\n        \"outputs\":\n        [\n            {\n                \"schema\":\n                {\n                    \"default\": \"\",\n                    \"type\": \"string\",\n                    \"description\": \"该节点提问内容\"\n                },\n                \"name\": \"query\",\n                \"id\": \"\",\n                \"required\": true\n            },\n            {\n                \"schema\":\n                {\n                    \"default\": \"\",\n                    \"type\": \"string\",\n                    \"description\": \"用户回复内容\"\n                },\n                \"name\": \"content\",\n                \"id\": \"\",\n                \"required\": true\n            }\n        ],\n        \"references\":\n        [],\n        \"allowInputReference\": true,\n        \"inputs\":\n        [\n            {\n                \"schema\":\n                {\n                    \"type\": \"string\",\n                    \"value\":\n                    {\n                        \"type\": \"ref\",\n                        \"content\":\n                        {}\n                    }\n                },\n                \"name\": \"input\",\n                \"id\": \"\"\n            }\n        ],\n        \"icon\": \"https://oss-beijing-m8.openstorage.cn/SparkBot/test4/answer-new2.png\",\n        \"allowOutputReference\": true,\n        \"nodeMeta\":\n        {\n            \"aliasName\": \"问答节点\",\n            \"nodeType\": \"基础节点\"\n        },\n        \"nodeParam\":\n        {\n            \"question\": \"\",\n            \"timeout\": 3,\n            \"needReply\": false,\n            \"answerType\": \"direct\",\n            \"directAnswer\":\n            {\n                \"handleResponse\": false,\n                \"maxRetryCounts\": 2\n            },\n            \"optionAnswer\":\n            [\n                {\n                    \"id\": \"option-one-of::01a35034-8e7a-4a84-83ee-c51d4cbe2660\",\n                    \"name\": \"A\",\n                    \"type\": 2,\n                    \"content\": \"\",\n                    \"content_type\": \"string\"\n                },\n                {\n                    \"id\": \"option-one-of::1df8b2ac-c228-4195-8978-54f87b1bdbb9\",\n                    \"name\": \"B\",\n                    \"type\": 2,\n                    \"content\": \"\",\n                    \"content_type\": \"string\"\n                },\n                {\n                    \"id\": \"option-one-of::646527fa-a9eb-4216-a324-95fc5601d2bf\",\n                    \"name\": \"default\",\n                    \"type\": 1,\n                    \"content\": \"\",\n                    \"content_type\": \"string\"\n                }\n            ],\n            \"maxTokens\": 2048,\n            \"temperature\": 0.5,\n            \"topK\": 4,\n            \"model\": \"spark\"\n        }\n    },\n    \"description\": \"支持在此节点向用户提问，接收用户回复，并输出回复内容及提取的信息\",\n    \"nodeType\": \"基础节点\"\n}",
+      "isValid": 1,
+      "remarks": "问答节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-09-29 15:55:05"
     },
     {
       "id": 1765,
@@ -1818,6 +2233,17 @@
       "sourceOrdinal": 358
     },
     {
+      "id": 1787,
+      "category": "WORKFLOW_NODE_TEMPLATE_PRE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n\"aliasName\": \"数据库\",\n\"idType\": \"database\",\n\"data\": {\n\"outputs\": [\n{\n\"id\": \"\",\n\"name\": \"isSuccess\",\n\"nameErrMsg\": \"\",\n\"schema\": {\n\"default\": \"SQL语句执行状态标识，成功true，失败false\",\n\"type\": \"boolean\"\n}\n},\n{\n\"id\": \"\",\n\"name\": \"message\",\n\"nameErrMsg\": \"\",\n\"schema\": {\n\"default\": \"失败原因\",\n\"type\": \"string\"\n}\n},\n{\n\"id\": \"\",\n\"name\": \"outputList\",\n\"nameErrMsg\": \"\",\n\"schema\": {\n\"default\": \"执行结果\",\n\"type\": \"array-object\"\n}\n}\n],\n\"references\": [],\n\"allowInputReference\": true,\n\"inputs\": [\n{\n\"schema\": {\n\"type\": \"string\",\n\"value\": {\n\"type\": \"ref\",\n\"content\": {}\n}\n},\n\"name\": \"input\",\n\"id\": \"\"\n}\n],\n\"icon\": \"https://oss-beijing-m8.openstorage.cn/SparkBotDev/icon/user/sparkBot_1752568522509_database_icon.svg\",\n\"allowOutputReference\": true,\n\"nodeMeta\": {\n\"aliasName\": \"数据库节点\",\n\"nodeType\": \"基础节点\"\n},\n\"nodeParam\": {\n\"mode\": 0\n}\n},\n\"description\": \"支持用户自定义的SQL完成对数据库的增删改查操作\",\n\"nodeType\": \"基础节点\"\n}",
+      "isValid": 1,
+      "remarks": "数据库节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-16 14:41:05"
+    },
+    {
       "id": 1789,
       "category": "DB_TABLE_TEMPLATE",
       "code": "TB",
@@ -1828,6 +2254,17 @@
       "createTime": "2025-07-10 10:50:48",
       "updateTime": "2025-07-11 10:01:47",
       "sourceOrdinal": 360
+    },
+    {
+      "id": 1791,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "基础节点",
+      "value": "{\n\"aliasName\": \"数据库\",\n\"idType\": \"database\",\n\"data\": {\n\"outputs\": [\n{\n\"id\": \"\",\n\"name\": \"isSuccess\",\n\"nameErrMsg\": \"\",\n\"schema\": {\n\"default\": \"SQL语句执行状态标识，成功true，失败false\",\n\"type\": \"boolean\"\n}\n},\n{\n\"id\": \"\",\n\"name\": \"message\",\n\"nameErrMsg\": \"\",\n\"schema\": {\n\"default\": \"失败原因\",\n\"type\": \"string\"\n}\n},\n{\n\"id\": \"\",\n\"name\": \"outputList\",\n\"nameErrMsg\": \"\",\n\"schema\": {\n\"default\": \"执行结果\",\n\"type\": \"array-object\"\n}\n}\n],\n\"references\": [],\n\"allowInputReference\": true,\n\"inputs\": [\n{\n\"schema\": {\n\"type\": \"string\",\n\"value\": {\n\"type\": \"ref\",\n\"content\": {}\n}\n},\n\"name\": \"input\",\n\"id\": \"\"\n}\n],\n\"icon\": \"https://oss-beijing-m8.openstorage.cn/SparkBotDev/icon/user/sparkBot_1752568522509_database_icon.svg\",\n\"allowOutputReference\": true,\n\"nodeMeta\": {\n\"aliasName\": \"数据库节点\",\n\"nodeType\": \"基础节点\"\n},\n\"nodeParam\": {\n\"mode\": 0\n}\n},\n\"description\": \"支持用户自定义的SQL完成对数据库的增删改查操作\",\n\"nodeType\": \"基础节点\"\n}",
+      "isValid": 1,
+      "remarks": "数据库节点",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-07-25 16:31:32"
     },
     {
       "id": 1797,
@@ -1878,6 +2315,17 @@
       "sourceOrdinal": 376
     },
     {
+      "id": 1823,
+      "category": "WORKFLOW_NODE_TEMPLATE",
+      "code": "1,2",
+      "name": "工具",
+      "value": "{\"idType\":\"rpa\",\"nodeType\":\"基础节点\",\"aliasName\":\"RPA\",\"description\":\"调用RPA，可以指定RPA执行\",\"data\":{\"nodeMeta\":{\"nodeType\":\"工具\",\"aliasName\":\"RPA\"},\"inputs\":[],\"outputs\":[],\"nodeParam\":{\"projectId\":\"1965981379635499008\",\"header\":{},\"rpaParams\":{\"execPosition\":\"EXECUTOR\"},\"source\":\"xiaowu\",\"icon\":\"https://oss-beijing-m8.openstorage.cn/pro-bucket/sparkBot/common/workflow/icon/tool-icon.png\"},\"references\":[],\"allowInputReference\":true,\"allowOutputReference\":true,\"icon\":\"http://oss-beijing-m8.openstorage.cn/SparkBotProd/icon/tool/rpa_icon.png\"}}",
+      "isValid": 1,
+      "remarks": "RPA",
+      "createTime": "2000-01-01 00:00:00",
+      "updateTime": "2025-10-11 14:45:16"
+    },
+    {
       "id": 1825,
       "category": "ICON",
       "code": "rag",
@@ -1900,6 +2348,13 @@
       "createTime": "2025-07-31 19:50:09",
       "updateTime": "2025-10-11 14:06:20",
       "sourceOrdinal": 380
+    }
+  ],
+  "workflowCatalogAdjustments": [
+    {
+      "sourceId": 1823,
+      "path": "data.nodeParam.header.apiKey",
+      "action": "移除原空凭据占位；其余原节点字段保留；正式凭据只由中心受控资源授权，不向画布发放"
     }
   ]
 }

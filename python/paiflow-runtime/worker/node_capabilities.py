@@ -21,6 +21,10 @@ def guarded(function):
         try:
             return await function(*args, **kwargs)
         except WorkerError as error:
+            # 生命周期finally已证明“停止未知”时，早先的协议/资源错误不能把真实外部影响降成普通失败。
+            previous = context.boundary_failure
+            if isinstance(previous, WorkerError) and previous.code == "EFFECT_UNKNOWN":
+                raise previous from None
             context.boundary_failure = error
             raise
     return call
@@ -134,35 +138,46 @@ async def agent_response(node, payload, consume):
     selected = bool(plugin["tools"] or plugin["mcp_server_ids"] or plugin["workflow_ids"] or plugin["knowledge"])
     if not isinstance(dependencies, dict) or not isinstance(selections, dict) or selected and not dependencies:
         raise WorkerError("RESOURCE_UNAVAILABLE", "Agent子能力未取得中心固定绑定")
-    expected_selections = {}
-    for item in plugin["tools"]:
-        if not isinstance(item, dict) or not isinstance(item.get("tool_id"), str) or not isinstance(item.get("version"), str):
-            raise WorkerError("DSL_INVALID", "Agent原tool选择形状无效")
-        expected_selections[f"tool:{item['tool_id']}:{item['version']}"] = ("tool", {"pluginId": item["tool_id"], "legacyVersion": item["version"]})
-    for identifier in plugin["mcp_server_ids"]:
-        expected_selections[f"mcp:{identifier}"] = ("mcp", {"legacyServerId": identifier})
-    for identifier in plugin["workflow_ids"]:
-        expected_selections[f"workflow:{identifier}"] = ("workflow", {"flowId": identifier})
-    for index, item in enumerate(plugin["knowledge"]):
-        # 原独立Agent builder明确映射1/2/3，不把Ragflow或CBG别名成AIUI。
-        provider = {1: "AIUI-RAG2", 2: "CBG-RAG", 3: "Ragflow-RAG"}[item["repo_type"]]
-        expected_selections[f"knowledge:{index}"] = ("knowledge", {"provider": provider,
-            "repoIds": item["match"]["repo_ids"], "docIds": item["match"].get("doc_ids")})
-    if set(selections) != set(expected_selections) or any(not isinstance(value, str) or value not in dependencies for value in selections.values()):
-        raise WorkerError("RESOURCE_UNAVAILABLE", "Agent原工具/知识/工作流选择没有逐项中心映射")
-    if set(dependencies) != set(selections.values()):
-        raise WorkerError("TOOL_POLICY_DENIED", "Agent依赖绑定含未选择能力")
-    for resource_id, descriptor in dependencies.items():
-        if (not isinstance(descriptor, dict) or set(descriptor) != {"kind", "provider", "version"}
-                or descriptor["kind"] not in {"tool", "mcp", "workflow", "knowledge", "knowledge-pro"}
-                or not isinstance(descriptor["version"], str) or not descriptor["version"]):
-            raise WorkerError("RESOURCE_UNAVAILABLE", "Agent子能力绑定形状无效")
-        fixed = await bound_resource(node, resource_id, descriptor["kind"], {"provider": descriptor["provider"], "version": descriptor["version"]})
-        bindings[resource_id] = {"kind": fixed["kind"], "provider": fixed["provider"], "version": fixed["version"]}
-    for selection, (kind, expected) in expected_selections.items():
-        identifier = selections[selection]
-        await bound_resource(node, identifier, kind, expected)
-    if resource.get('executionMode') == 'worker-original':
+    from .agent_contract import formal_agent, closure
+    if formal_agent(node.agentResourceId):
+        context = current_context()
+        fixed_node = next(item for item in context.assignment.dsl['nodes'] if item['id'] == node.node_id)
+        used = closure(fixed_node, resource, context.assignment.resources)
+        for resource_id in sorted(used):
+            descriptor = dependencies[resource_id]
+            fixed = await bound_resource(node, resource_id, descriptor['kind'],
+                {'provider': descriptor['provider'], 'version': descriptor['version']})
+            bindings[resource_id] = {'kind': fixed['kind'], 'provider': fixed['provider'], 'version': fixed['version']}
+    else:
+        expected_selections = {}
+        for item in plugin["tools"]:
+            if not isinstance(item, dict) or not isinstance(item.get("tool_id"), str) or not isinstance(item.get("version"), str):
+                raise WorkerError("DSL_INVALID", "Agent原tool选择形状无效")
+            expected_selections[f"tool:{item['tool_id']}:{item['version']}"] = ("tool", {"pluginId": item["tool_id"], "legacyVersion": item["version"]})
+        for identifier in plugin["mcp_server_ids"]:
+            expected_selections[f"mcp:{identifier}"] = ("mcp", {"legacyServerId": identifier})
+        for identifier in plugin["workflow_ids"]:
+            expected_selections[f"workflow:{identifier}"] = ("workflow", {"flowId": identifier})
+        for index, item in enumerate(plugin["knowledge"]):
+            # 原独立Agent builder明确映射1/2/3，不把Ragflow或CBG别名成AIUI。
+            provider = {1: "AIUI-RAG2", 2: "CBG-RAG", 3: "Ragflow-RAG"}[item["repo_type"]]
+            expected_selections[f"knowledge:{index}"] = ("knowledge", {"provider": provider,
+                "repoIds": item["match"]["repo_ids"], "docIds": item["match"].get("doc_ids")})
+        if set(selections) != set(expected_selections) or any(not isinstance(value, str) or value not in dependencies for value in selections.values()):
+            raise WorkerError("RESOURCE_UNAVAILABLE", "Agent原工具/知识/工作流选择没有逐项中心映射")
+        if set(dependencies) != set(selections.values()):
+            raise WorkerError("TOOL_POLICY_DENIED", "Agent依赖绑定含未选择能力")
+        for resource_id, descriptor in dependencies.items():
+            if (not isinstance(descriptor, dict) or set(descriptor) != {"kind", "provider", "version"}
+                    or descriptor["kind"] not in {"tool", "mcp", "workflow", "knowledge", "knowledge-pro"}
+                    or not isinstance(descriptor["version"], str) or not descriptor["version"]):
+                raise WorkerError("RESOURCE_UNAVAILABLE", "Agent子能力绑定形状无效")
+            fixed = await bound_resource(node, resource_id, descriptor["kind"], {"provider": descriptor["provider"], "version": descriptor["version"]})
+            bindings[resource_id] = {"kind": fixed["kind"], "provider": fixed["provider"], "version": fixed["version"]}
+        for selection, (kind, expected) in expected_selections.items():
+            identifier = selections[selection]
+            await bound_resource(node, identifier, kind, expected)
+    if resource.get('executionMode') == 'worker-original' and not formal_agent(node.agentResourceId):
         from .legacy_operations import _authorized
         from .agent_factory import consume_bound_agent
         _authorized(node, 'agent.invoke')

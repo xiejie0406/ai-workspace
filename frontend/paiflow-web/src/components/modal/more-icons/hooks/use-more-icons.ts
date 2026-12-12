@@ -1,8 +1,9 @@
+import { uploadOwnedImage } from '@/utils/owned-image-upload';
 import { avatarImageGenerate } from '@/services/common';
 import { AvatarType } from '@/types/resource';
 import { message, UploadFile } from 'antd';
 import { UploadChangeParam, UploadProps } from 'antd/es/upload';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 
 export const useMoreIcons = ({
   botColor,
@@ -100,18 +101,49 @@ export const useMoreIcons = ({
     }
   }, []);
 
+  const activeImageGeneration = useRef<AbortController | null>(null);
+  const imageDescriptionRef = useRef(generateImageDescription);
+  imageDescriptionRef.current = generateImageDescription;
+  useEffect(
+    () => () => {
+      activeImageGeneration.current?.abort();
+      activeImageGeneration.current = null;
+    },
+    []
+  );
   function generateImage(): void {
-    if (loading) return;
+    if (loading || activeImageGeneration.current) return;
     if (!generateImageDescription?.trim()) {
       message.error('描述不能为空！');
       return;
     }
+    const controller = new AbortController();
+    activeImageGeneration.current = controller;
+    const description = generateImageDescription;
     setLoading(true);
-    avatarImageGenerate(generateImageDescription)
+    avatarImageGenerate(description, controller.signal)
       .then(data => {
+        if (
+          activeImageGeneration.current !== controller ||
+          controller.signal.aborted ||
+          imageDescriptionRef.current !== description
+        )
+          return;
         setGenerateImageObject(data as { downloadLink: string; s3Key: string });
       })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (
+          activeImageGeneration.current === controller &&
+          !controller.signal.aborted
+        )
+          message.error('图片生成失败或仍待核对，请查看中心运行记录');
+      })
+      .finally(() => {
+        if (activeImageGeneration.current === controller) {
+          activeImageGeneration.current = null;
+          setLoading(false);
+        }
+      });
   }
 
   function handleOk(): void {
@@ -154,7 +186,7 @@ export const useMoreIcons = ({
 
   const uploadProps = {
     name: 'file',
-    action: '/image/upload',
+    customRequest: uploadOwnedImage,
     showUploadList: false,
     headers: {
       Authorization: `Bearer ${localStorage.getItem('accessToken')}`,

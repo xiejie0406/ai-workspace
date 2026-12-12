@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.WorkflowFeedbackMapper">
+ <resultMap id="feedback" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="run_id" property="sid"/><result column="flow_id" property="flowId"/>
+  <result column="agent_id" property="botId"/><result column="owner_user_id" property="ownerUserId"/>
+  <result column="user_name" property="userName"/><result column="description" property="description"/>
+  <result column="pic_url" property="picUrl"/><result column="run_state" property="status"/>
+  <result column="start_time" property="startTime"/><result column="end_time" property="endTime"/>
+  <result column="cost_time" property="costTime"/><result column="error_code" property="errorCode"/>
+  <result column="create_time" property="createTime"/>
+ </resultMap>
+ <insert id="insert" useGeneratedKeys="true" keyProperty="id">INSERT INTO paiflow_workflow_feedback(run_id,workflow_id,flow_id,agent_id,space_id,owner_user_id,user_name,description,pic_url,run_state,start_time,end_time,cost_time,error_code,create_time) VALUES(#{sid},#{workflowId},#{flowId},#{agentId},#{spaceId},#{ownerUserId},#{userName},#{description},#{picUrl},#{status},#{startTime},#{endTime},#{costTime},#{errorCode},UTC_TIMESTAMP())</insert>
+ <select id="list" resultMap="feedback">SELECT * FROM paiflow_workflow_feedback WHERE workflow_id=#{workflow} AND owner_user_id=#{owner} AND space_id=#{space} ORDER BY id DESC LIMIT 1001</select>
+</mapper>

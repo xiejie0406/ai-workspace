@@ -52,7 +52,7 @@ class JavaModelSchemaTest(unittest.TestCase):
         del changed['parameters']['options']['temperature']
         mutations.append(changed)
         changed = copy.deepcopy(original)
-        changed['iterationId'] = 'unapproved-iteration'
+        changed['iterationId'] = ''
         mutations.append(changed)
         for changed in mutations:
             with self.subTest(changed=changed):
@@ -477,7 +477,9 @@ class ModelContractTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_schema_draft_current_vs_complete_target_and_private_dto(self):
         document = json.loads(SCHEMA.read_text(encoding='utf-8'))
-        self.assertTrue({'python V2 conversation history and Decision history', 'java nested history', 'multimodal', 'nested iteration'} <= set(document['x-not-enabled']))
+        self.assertIn('java nested history', document['x-not-enabled'])
+        self.assertTrue(any('V2' in entry for entry in document['x-current-scope']))
+        self.assertTrue(any('iteration' in entry for entry in document['x-current-scope']))
         self.assertTrue(any('dynamic question-answer' in entry for entry in document['x-current-scope']))
         self.assertTrue(any('centre-bound context' in entry for entry in document['x-current-scope']))
         java = parameters()
@@ -488,7 +490,8 @@ class ModelContractTest(unittest.IsolatedAsyncioTestCase):
         local_validator(SCHEMA, 'JavaOpenAIChatParameters').validate(java)
         python_history = parameters()
         python_history['messages'].append({'role': 'assistant', 'content': 'unbound history'})
-        self.assertFalse(local_validator(SCHEMA, 'OpenAIChatParameters').is_valid(python_history))
+        # V2需要assistant形状；来源授权仍由check_model_messages/中心固定快照核实。
+        self.assertTrue(local_validator(SCHEMA, 'OpenAIChatParameters').is_valid(python_history))
         java['messages'][-1]['content'] = [{'type': 'image_url', 'image_url': 'untrusted'}]
         self.assertFalse(local_validator(SCHEMA, 'JavaOpenAIChatParameters').is_valid(java))
         for name in ('StartAck', 'FramesAck', 'ModelParameters'):

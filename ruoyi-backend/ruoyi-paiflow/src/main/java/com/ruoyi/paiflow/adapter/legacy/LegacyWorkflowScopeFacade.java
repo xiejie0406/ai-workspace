@@ -43,11 +43,11 @@ public class LegacyWorkflowScopeFacade {
         result.put("spaceId",DefaultPersonalSpaceService.legacySpaceId(space));return result;
     }
     public WorkflowService.Page list(String header,Long explicit,int current,int size,String search,String flowId,int order,Integer status) {
-        var selection=selected(header,explicit,QUERY);Long spaceId=defaults.existing(selection,QUERY);
+        var selection=selected(header,explicit,QUERY);Long spaceId=defaults.existing(selection,QUERY);workflows.requireListingStatus(status);
         if(spaceId==null) {
             // 空页仍执行当前中心的分页/发布能力边界；不能因新用户尚无行而吞掉错误。
             if(current<1 || size<1 || size>200)throw new ServiceException("分页参数无效，每页最多200条",400);
-            if(status!=null && status!=-1 && status!=0)throw new ServiceException("发布状态查询依赖尚未接入的发布事实",503);
+            if(status!=null && status!=-1 && status!=0 && status!=1)throw new ServiceException("原工作流发布状态只允许-1/0/1",400);
             return new WorkflowService.Page(List.of(),0,current,size,0);
         }
         var page=workflows.list(spaceId,current,size,search,flowId,order,status);

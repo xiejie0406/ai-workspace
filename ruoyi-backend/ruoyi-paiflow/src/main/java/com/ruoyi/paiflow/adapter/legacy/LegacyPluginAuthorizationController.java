@@ -1,0 +1,7 @@
+package com.ruoyi.paiflow.adapter.legacy;
+import com.alibaba.fastjson2.JSONObject;import com.ruoyi.paiflow.service.PluginAuthorizationService;import org.springframework.web.bind.annotation.*;import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;import static com.ruoyi.paiflow.service.ModelOperationJson.error;
+@RestController @RequestMapping("/paiflow/legacy/iflygpt/plugin/user") @ConditionalOnProperty(prefix="paiflow",name={"enabled","tools.enabled"},havingValue="true")
+public class LegacyPluginAuthorizationController {
+ private final PluginAuthorizationService service;public LegacyPluginAuthorizationController(PluginAuthorizationService service){this.service=service;}
+ @PostMapping("/install")public LegacyResult<JSONObject> prepare(@RequestHeader(value="space-id",required=false)String space,@RequestHeader("X-PaiFlow-Request-Key")String key,@RequestHeader("If-Match")String condition,@RequestParam long infoId,@RequestParam String redirectUri,@RequestBody JSONObject body,jakarta.servlet.http.HttpServletResponse response){response.setHeader("Cache-Control","no-store");Object value=body.get("revision");if(value==null||!value.toString().matches("[0-9]{1,18}"))throw error("插件授权需要先前读取的准确revision",400);long revision=Long.parseLong(value.toString());if(!("\""+revision+"\"").equals(condition))throw error("插件授权的If-Match与原读取版本不一致",409);return LegacyResult.success(service.prepare(space,key,infoId,revision,body.getString("version"),redirectUri));}
+}

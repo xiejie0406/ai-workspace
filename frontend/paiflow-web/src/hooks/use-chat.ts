@@ -1,10 +1,17 @@
 import useChatStore from '@/store/chat-store';
-import { getLanguageCode } from '@/utils/http';
+import { getLanguageCode, normalizeOwnedFileRequest } from '@/utils/http';
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { useRef } from 'react';
 import type { Option } from '@/types/chat';
 import { useNavigate } from 'react-router-dom';
 import { baseURL } from '@/utils/http';
+import { message } from 'antd';
+import {
+  prepareConversationForm,
+  conversationFormHeaders,
+  completeConversationForm,
+  acceptConversationFrame,
+} from '@/utils/conversation-application';
 
 // SSE 数据类型定义
 interface SSEData {
@@ -27,11 +34,14 @@ interface SSEData {
   };
   content?: string;
   option?: Option[];
-  abort?: boolean;
-  ignore?: boolean;
+  abort?: boolean | string;
+  ignore?: boolean | string;
   error?: string | boolean;
   message?: string;
   reqId?: number;
+  runState?: string;
+  paused?: boolean;
+  checkpoint?: unknown;
 }
 
 interface SSEEvent {
@@ -85,15 +95,39 @@ const useChat = () => {
     form: FormData,
     isnewchat: boolean = true
   ): Promise<void> => {
+    let scopeHeaders: Record<string, string>;
+    try {
+      scopeHeaders = conversationFormHeaders(form);
+    } catch (error) {
+      setIsLoading(false);
+      message.error((error as Error).message);
+      return;
+    }
     let ans: string = '';
     let nodeChat: boolean = false;
     let nodeChatContent: string = '';
+    let ended = false;
+    controllerRef.current.abort('切换到本次消息读取');
     const controller = new AbortController();
     controllerRef.current = controller;
     setControllerRef(controllerRef.current);
+    const ownsConnection = (): boolean => {
+      if (
+        controllerRef.current !== controller ||
+        useChatStore.getState().controllerRef !== controller
+      )
+        return false;
+      try {
+        conversationFormHeaders(form);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const headerConfig = {
       'Accept-Language': getLanguageCode(),
       authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+      ...scopeHeaders,
     };
     if (isnewchat) {
       addMessage({
@@ -135,11 +169,52 @@ const useChat = () => {
       },
       openWhenHidden: true,
       signal: controller.signal,
-      onopen(): Promise<void> {
-        return Promise.resolve();
+      async onopen(response: Response): Promise<void> {
+        if (
+          !response.ok ||
+          !(response.headers.get('content-type') || '')
+            .toLowerCase()
+            .includes('text/event-stream')
+        ) {
+          throw new Error('聊天流未建立，请检查登录状态和固定应用版本。');
+        }
+        conversationFormHeaders(form);
       },
       onmessage(event: SSEEvent): void {
+        try {
+          conversationFormHeaders(form);
+        } catch {
+          controller.abort('登录或空间已变化');
+          if (ownsConnection()) {
+            clearStreamingMessage();
+            setIsLoading(false);
+          }
+          return;
+        }
+        if (!ownsConnection()) return;
         const deCodedData: SSEData = JSON.parse(event.data);
+        const checkpoint = acceptConversationFrame(form, deCodedData);
+        if (checkpoint) {
+          nodeChat = true;
+          setWorkflowOperation(
+            checkpoint.needReply ? ['abort'] : ['ignore', 'abort']
+          );
+          if (checkpoint.question.type === 'option') {
+            setIsWorkflowOption(true);
+            setWorkflowOption({
+              content: checkpoint.question.content,
+              option: (checkpoint.question.option || []).map(item => ({
+                ...item,
+                contentType: item.content_type,
+              })),
+            });
+          }
+          if (deCodedData.end && !ans) {
+            ans = checkpoint.question.content;
+            updateStreamingMessage(ans);
+          }
+        }
+
         const {
           code,
           sseId,
@@ -154,6 +229,7 @@ const useChat = () => {
           ignore,
           error,
           reqId,
+          runState,
         } = deCodedData;
         sseId && setStreamId(sseId);
         id && (sidRef.current = id.toString());
@@ -203,12 +279,19 @@ const useChat = () => {
         if (nodeChat && option) {
           setIsWorkflowOption(true);
           setWorkflowOption({
-            option: option as Option[],
+            option: (option as (Option & { content_type?: string })[]).map(
+              item => ({
+                ...item,
+                contentType: item.contentType ?? item.content_type,
+              })
+            ),
             content: nodeChatContent,
           });
         }
         if (!error && !ERROR_CODE.includes(code || 0)) {
           if (end) {
+            ended = true;
+            completeConversationForm(form, deCodedData.paused === true);
             // 完成流式消息，添加sid和id
             finishStreamingMessage(sidRef.current, reqIdRef.current);
             controller.abort('结束');
@@ -218,21 +301,40 @@ const useChat = () => {
           ans = `${ans}${choices?.[0]?.delta?.content || ''}`;
           updateStreamingMessage(ans);
         } else {
+          ended = true;
+          if (runState === 'FAILED' || runState === 'CANCELLED')
+            completeConversationForm(form);
           //统一的报错处理
-          updateStreamingMessage(ERROR_TEXT);
+          updateStreamingMessage(
+            runState === 'EFFECT_UNKNOWN'
+              ? '执行结果待核对，请先核对原运行，不要重复派发。'
+              : ERROR_TEXT
+          );
           finishStreamingMessage(sidRef.current, reqIdRef.current);
           controller.abort('错误结束');
           return;
         }
       },
       onerror(err: Error): void {
-        clearStreamingMessage();
-        controllerRef.current.abort('连接错误');
+        if (ownsConnection()) {
+          clearStreamingMessage();
+          setIsLoading(false);
+          if (!controller.signal.aborted)
+            message.error(err.message || '消息连接中断，可重读同一次运行。');
+        }
+        controller.abort('连接错误');
         console.warn('esError', err);
       },
+      onclose(): void {
+        if (!ended && !controller.signal.aborted)
+          throw new Error('消息连接中断，可重读同一次运行。');
+      },
     }).catch((err: Error) => {
-      clearStreamingMessage();
-      controllerRef.current.abort('请求失败');
+      if (ownsConnection()) {
+        clearStreamingMessage();
+        setIsLoading(false);
+      }
+      controller.abort('请求失败');
       console.error('fetchError', err);
     });
   };
@@ -248,13 +350,26 @@ const useChat = () => {
     setIsWorkflowOption(false);
     setWorkflowOption({ option: [], content: '' });
     const { msg, workflowOperation, version, fileUrl, onSendCallback } = params;
-    const esURL = `${baseURL}/chat-message/chat`;
+    let esURL = `${baseURL}/chat-message/chat`;
     const form = new FormData();
     form.append('text', msg || '');
     form.append('chatId', `${currentChatId}`);
     form.append('workflowVersion', version || '');
     workflowOperation && form.append('workflowOperation', workflowOperation);
-    fileUrl && form.append('fileUrl', fileUrl);
+    try {
+      if (fileUrl) {
+        const owned = normalizeOwnedFileRequest({ fileUrl }).fileUrl;
+        if (!/^paiflow-file:[0-9a-f-]{36}$/.test(owned))
+          throw new Error('附件必须是当前会话已上传的中心对象');
+        form.append('fileUrl', owned);
+      }
+      const route = prepareConversationForm(currentChatId, form, 'chat');
+      if (route === 'resume') esURL = `${baseURL}/chat-message/resume`;
+    } catch (error) {
+      setIsLoading(false);
+      message.error((error as Error).message);
+      return;
+    }
     // 执行回调函数
     onSendCallback && onSendCallback();
     fetchSSE(esURL, form);
@@ -267,6 +382,13 @@ const useChat = () => {
     const form = new FormData();
     form.append('requestId', requestId.toString());
     form.append('chatId', `${currentChatId}`);
+    try {
+      prepareConversationForm(currentChatId, form, 're-answer');
+    } catch (error) {
+      setIsLoading(false);
+      message.error((error as Error).message);
+      return;
+    }
     fetchSSE(esURL, form, false);
   };
 

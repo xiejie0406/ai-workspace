@@ -31,6 +31,10 @@ public class WorkflowService {
     private final WorkflowMapper mapper;
     private final ResourceAccessService access;
     private final IdentityMappingService identities;
+    private com.ruoyi.paiflow.mapper.EvaluationMetadataMapper evaluationMetadata;
+    @Autowired public void useEvaluationMetadata(com.ruoyi.paiflow.mapper.EvaluationMetadataMapper mapper){this.evaluationMetadata=mapper;}
+    private com.ruoyi.paiflow.mapper.WorkflowPublishedListingMapper publishedListing;
+    @Autowired public void usePublishedListing(com.ruoyi.paiflow.mapper.WorkflowPublishedListingMapper mapper){this.publishedListing=mapper;}
     private final DslCodec codec = new DslCodec();
     private final DslValidationService validator = new DslValidationService();
     /** 延迟获取避免AgentService与既有WorkflowService互相构造；只有数据库关系能宣告绑定。 */
@@ -45,13 +49,25 @@ public class WorkflowService {
     private ObjectProvider<AgentBinding> agentBindings;
     @Autowired public void useAgentBindings(ObjectProvider<AgentBinding> provider) { agentBindings=provider; }
     private AgentBinding bindings() { return agentBindings==null?null:agentBindings.getIfAvailable(); }
+    private ObjectProvider<AgentRuntimeCatalog> agentCatalogs;
+    @Autowired public void useAgentCatalogs(ObjectProvider<AgentRuntimeCatalog> value){agentCatalogs=value;}
+    private ObjectProvider<KnowledgeProRuntimeCatalog> professionalCatalogs;
+    @Autowired public void useProfessionalCatalogs(ObjectProvider<KnowledgeProRuntimeCatalog> value){professionalCatalogs=value;}
+    private ObjectProvider<SandboxRuntimeCatalog> sandboxCatalogs;
+    @Autowired public void useSandboxCatalogs(ObjectProvider<SandboxRuntimeCatalog> provider){sandboxCatalogs=provider;}
+    private ObjectProvider<RpaRuntimeCatalog> rpaCatalogs;
+    @Autowired public void useRpaCatalogs(ObjectProvider<RpaRuntimeCatalog> provider){rpaCatalogs=provider;}
+    private ObjectProvider<SubworkflowRuntimeCatalog> subworkflowCatalogs;
+    @Autowired public void useSubworkflowCatalogs(ObjectProvider<SubworkflowRuntimeCatalog> provider){subworkflowCatalogs=provider;}
+    private ObjectProvider<KnowledgeRuntimeCatalog> knowledgeCatalogs;
+    @Autowired public void useKnowledgeCatalogs(ObjectProvider<KnowledgeRuntimeCatalog> provider){knowledgeCatalogs=provider;}
     private ObjectProvider<ModelRuntimeCatalog> modelCatalogs;
     private ObjectProvider<ToolRuntimeCatalog> toolCatalogs;
     @Autowired public void useToolCatalogs(ObjectProvider<ToolRuntimeCatalog> provider){toolCatalogs=provider;}
     @Autowired public void useModelCatalogs(ObjectProvider<ModelRuntimeCatalog> provider) { modelCatalogs=provider; }
     private ObjectProvider<DataRuntimeCatalog> dataCatalogs;
     @Autowired public void useDataCatalogs(ObjectProvider<DataRuntimeCatalog> provider) { dataCatalogs=provider; }
-    private static final Set<String> CONTROLLED = Set.of("id","flowId","spaceId","uid","ownerUserId","revision","latestVersionId","createBy","updateBy","createTime","updateTime","deleted","isPublic","status","canPublish","data","advancedConfig","flowConfig","name","description","engineProfile","botId","agentRevision","agentBindingStatus");
+    private static final Set<String> CONTROLLED = Set.of("id","flowId","spaceId","uid","ownerUserId","revision","latestVersionId","createBy","updateBy","createTime","updateTime","deleted","isPublic","status","canPublish","data","advancedConfig","flowConfig","name","description","engineProfile","botId","agentRevision","agentBindingStatus","evalPageFirstTime");
     public WorkflowService(WorkflowMapper mapper,ResourceAccessService access,IdentityMappingService identities) { this.mapper=mapper;this.access=access;this.identities=identities; }
     public record RuntimeSnapshot(long workflowId,long workflowVersionId,long spaceId,long ownerUserId,String flowId,String engineProfile,String dslHash,String canonicalDslBase64,JSONObject execution,JSONObject canvas,JSONObject advancedConfig,JSONObject flowConfig,JSONObject resourceSnapshots,String executionCodec) {
         public RuntimeSnapshot(long workflowId,long workflowVersionId,long spaceId,long ownerUserId,String flowId,String engineProfile,String dslHash,String canonicalDslBase64,JSONObject execution,JSONObject canvas,JSONObject advancedConfig,JSONObject flowConfig,JSONObject resourceSnapshots) {this(workflowId,workflowVersionId,spaceId,ownerUserId,flowId,engineProfile,dslHash,canonicalDslBase64,execution,canvas,advancedConfig,flowConfig,resourceSnapshots,null);}
@@ -79,15 +95,20 @@ public class WorkflowService {
         if(row==null) throw new ServiceException("工作流不存在或不可访问",404);
         return require(row.getId(),requestedSpace,permission,role,lock);
     }
+    public void requireListingStatus(Integer status){if(status!=null&&status!=-1){if(status!=0&&status!=1)throw new ServiceException("原工作流发布状态只允许-1/0/1",400);if(publishedListing==null)throw new ServiceException("正式工作流发布筛选Mapper未装配",503);}}
     public Page list(long spaceId,int current,int size,String search,String flowId,int order,Integer status) {
-        access.requireSpace(spaceId,"paiflow:workflow:query",3,false);page(current,size);
-        if(status!=null && status!=-1 && status!=0) throw new ServiceException("发布状态查询依赖尚未接入的发布事实",503);
+        access.requireSpace(spaceId,"paiflow:workflow:query",3,false);page(current,size);requireListingStatus(status);
+        if(status!=null && status!=-1){if(status!=0&&status!=1)throw new ServiceException("原工作流发布状态只允许-1/0/1",400);if(publishedListing==null)throw new ServiceException("正式工作流发布筛选Mapper未装配",503);long total=publishedListing.count(spaceId,search,flowId,status);var rows=publishedListing.list(spaceId,search,flowId,status,order,(long)(current-1)*size,size).stream().map(row->{var value=legacy(row);value.put("status",status);value.put("publicationStatus",status==1?"published":"unpublished");return value;}).toList();return new Page(rows,total,current,size,(total+size-1)/size);}
         long total=mapper.count(spaceId,search,flowId);
-        var rows=mapper.list(spaceId,search,flowId,order,(long)(current-1)*size,size).stream().map(this::legacy).toList();
+        var pageRows=mapper.list(spaceId,search,flowId,order,(long)(current-1)*size,size);java.util.Set<Long> actual=publishedListing==null?null:pageRows.isEmpty()?java.util.Set.of():java.util.Set.copyOf(publishedListing.publishedIds(spaceId,pageRows.stream().map(WorkflowRecord::getId).toList()));
+        var rows=pageRows.stream().map(row->{var value=legacy(row);if(actual!=null){boolean published=actual.contains(row.getId());value.put("status",published?1:0);value.put("publicationStatus",published?"published":"unpublished");}return value;}).toList();
         return new Page(rows,total,current,size,(total+size-1)/size);
     }
     @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public JSONObject create(long spaceId,JSONObject body) {
+        return createInternal(spaceId,body,false);
+    }
+    private JSONObject createInternal(long spaceId,JSONObject body,boolean publicCopy) {
         if(body==null)throw new ServiceException("工作流请求不能为空",400);
         WorkflowJsonBoundary.check(body,"request",16*1024*1024);
         checkBindingEcho(body,null);
@@ -98,6 +119,7 @@ public class WorkflowService {
         row.setName(text(body.getString("name"),200,true,"工作流名称"));row.setDescription(text(body.getString("description"),2000,false,"描述"));
         checkName(row);row.setEngineProfile(engine(body.getString("engineProfile")));
         row.setCanvasJson(body.containsKey("data")?canvas(body.get("data")):initialCanvas());
+        if(publicCopy){var copied=json(row.getCanvasJson());PublicCanvasCopy.normalize(copied,row.getFlowId());row.setCanvasJson(copied.toJSONString(JSONWriter.Feature.WriteMapNullValue));}
         row.setAdvancedConfigJson(objectJson(body.get("advancedConfig")));row.setFlowConfigJson(objectJson(body.get("flowConfig")));
         row.setMetadataJson(metadata(new JSONObject(),body).toJSONString(JSONWriter.Feature.WriteMapNullValue));row.setCreateBy(actor.getUsername());row.setUpdateBy(actor.getUsername());
         if(mapper.insert(row)!=1 || row.getId()==null) throw new ServiceException("工作流保存失败",500);
@@ -169,6 +191,9 @@ public class WorkflowService {
         clearBindingFields(request);request.remove("appId");
         return create(spaceId,request);
     }
+    JSONObject createPublicCopyForAgent(long spaceId,long agentId,JSONObject body) {
+        bindingTransaction();var request=JSON.parseObject(body.toJSONString(JSONWriter.Feature.WriteMapNullValue));clearBindingFields(request);request.remove("appId");return createInternal(spaceId,request,true);
+    }
     boolean nameExistsForAgent(long spaceId,String name) { bindingTransaction();return mapper.countName(spaceId,name,null)>0; }
     JSONObject copyForAgent(long workflowId,long spaceId,long agentId,String name) {
         bindingTransaction();var row=require(workflowId,spaceId,"paiflow:workflow:query",3,true);
@@ -211,9 +236,9 @@ public class WorkflowService {
         String executionCodec=WorkflowModelCompiler.executionCodecFor(graph,row.getEngineProfile());
         if(DslCodec.V3.equals(executionCodec) && !"python".equals(row.getEngineProfile()))throw new ServiceException("静态问答只接Python原执行器",503);
         if(DslCodec.V4.equals(executionCodec) && !"python".equals(row.getEngineProfile()))throw new ServiceException("V4动态资源图只接Python原执行器",503);
-        var compiled=WorkflowModelCompiler.compile(graph,(modelId,source,domain)->{var catalog=modelCatalogs==null?null:modelCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("固定模型运行目录尚未接通",503);return catalog.bindCurrent(row.getSpaceId(),modelId,source,domain);},dbId->{var catalog=dataCatalogs==null?null:dataCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("固定数据资源目录尚未启用，请先完成026迁移及配置",503);return catalog.bindCurrent(row.getSpaceId(),dbId);},(plugin,version,op,app)->{var catalog=toolCatalogs==null?null:toolCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("工具固定目录尚未启用，请完成030及配置",503);return catalog.bindCurrent(row.getSpaceId(),plugin,version,op,app);},row.getEngineProfile());
+        var compiled=WorkflowModelCompiler.compile(graph,(modelId,source,domain)->{var catalog=modelCatalogs==null?null:modelCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("固定模型运行目录尚未接通",503);return catalog.bindCurrent(row.getSpaceId(),modelId,source,domain);},dbId->{var catalog=dataCatalogs==null?null:dataCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("固定数据资源目录尚未启用，请先完成026迁移及配置",503);return catalog.bindCurrent(row.getSpaceId(),dbId);},(plugin,version,op,app)->{var catalog=toolCatalogs==null?null:toolCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("工具固定目录尚未启用，请完成030及配置",503);return catalog.bindCurrent(row.getSpaceId(),plugin,version,op,app);},params->{var catalog=knowledgeCatalogs==null?null:knowledgeCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("知识固定目录尚未启用",503);return catalog.bindCurrent(row.getSpaceId(),row.getFlowId(),params);},params->{var catalog=subworkflowCatalogs==null?null:subworkflowCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("子流程固定目录尚未启用",503);return catalog.bindCurrent(row.getSpaceId(),row.getFlowId(),params);},new WorkflowModelCompiler.ExecutorResolvers(params->{var catalog=sandboxCatalogs==null?null:sandboxCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("代码沙箱固定目录尚未启用",503);return catalog.bindCurrent(row.getSpaceId(),params);},params->{var catalog=rpaCatalogs==null?null:rpaCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("RPA固定目录尚未启用",503);return catalog.bindCurrent(row.getSpaceId(),row.getFlowId(),params);},params->{var catalog=agentCatalogs==null?null:agentCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("Agent固定用途目录尚未启用",503);return catalog.bindCurrent(row.getSpaceId(),row.getFlowId(),params);},params->{var catalog=professionalCatalogs==null?null:professionalCatalogs.getIfAvailable();if(catalog==null)throw new ServiceException("专业知识固定用途目录尚未启用",503);return catalog.bindCurrent(row.getSpaceId(),row.getFlowId(),params);}),row.getEngineProfile());
         if(DslCodec.V3.equals(executionCodec))StaticQuestionAnswerPolicy.validate(compiled.execution());
-        if(DslCodec.V4.equals(executionCodec))DynamicModelGraphPolicy.validate(compiled.execution());
+        if(DslCodec.V4.equals(executionCodec)){if(ScopedIterationPolicy.contains(compiled.execution()))ScopedIterationPolicy.validate(compiled.execution());else DynamicModelGraphPolicy.validate(compiled.execution());}
         var normalized=codec.normalize(compiled.execution(),executionCodec);
         var version=new WorkflowVersionRecord();version.setWorkflowId(row.getId());version.setSpaceId(row.getSpaceId());version.setOwnerUserId(row.getOwnerUserId());version.setSnapshotRevision(row.getRevision());
         version.setFlowId(row.getFlowId());version.setVersionNum(UUID.randomUUID().toString());version.setName(name);version.setDescription(description);
@@ -228,7 +253,7 @@ public class WorkflowService {
     @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public JSONObject debugBuild(long id,long spaceId,Long expectedRevision,JSONObject body,String mode,String comparisonId,String buildKey) {
         long actor=access.requirePermission("paiflow:workflow:edit");
-        buildKey=buildKey(buildKey);comparisonId=comparison(mode,comparisonId);
+        if(!Set.of("ordinary","comparison").contains(mode))throw new ServiceException("普通构建不能提供单节点调试来源",400);buildKey=buildKey(buildKey);comparisonId=comparison(mode,comparisonId);
         if(body==null || body.get("data")==null || expectedRevision==null || expectedRevision<0)throw new ServiceException("构建需要本次画布和先前读取的revision",409);
         WorkflowJsonBoundary.check(body,"request",16*1024*1024);
         for(String key:DEBUG_FIELDS)if(body.containsKey(key))throw new ServiceException("构建请求不能提供中心调试来源",400);
@@ -261,10 +286,21 @@ public class WorkflowService {
         try {insertSnapshot(version);}catch(org.springframework.dao.DuplicateKeyException ex){throw new ServiceException("构建标识已被另一请求使用",409);}
         return debugWire(version);
     }
+    /** 只供中心单节点调试适配器使用：单节点临时图不写回草稿，不冒充提示比较。 */
+    @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public JSONObject nodeDebugBuild(long id,long spaceId,long expectedRevision,JSONObject graph,String requestKey) {
+        long actor=access.requirePermission("paiflow:workflow:edit");requestKey=buildKey(requestKey);
+        if(graph==null||graph.getJSONArray("nodes")==null||graph.getJSONArray("nodes").size()!=3||graph.getJSONArray("edges")==null||graph.getJSONArray("edges").size()!=2)throw new ServiceException("单节点调试必须为中心构造的开始/节点/结束图",422);
+        int starts=0,ends=0;for(Object raw:graph.getJSONArray("nodes")){String type=ModelNodeSemantics.type((JSONObject)raw);if("node-start".equals(type))starts++;else if("node-end".equals(type))ends++;else if(Set.of("iteration","iteration-node-start","iteration-node-end").contains(type))throw new ServiceException("迭代调试必须固定完整子图",503);}if(starts!=1||ends!=1)throw new ServiceException("单节点调试边界无效",422);
+        WorkflowJsonBoundary.check(graph,"nodeDebug",16*1024*1024);var row=require(id,spaceId,"paiflow:workflow:edit",3,true);var relation=debugBindings();Long agentId=relation.debugAgentId(row,true);
+        String requestHash=RunJsonBoundary.hashFull(JSONObject.of("workflowId",id,"spaceId",spaceId,"expectedRevision",expectedRevision,"mode","node","data",graph));var old=mapper.debugVersion(actor,requestKey);
+        if(old!=null){checkDebugColumns(old);if(!"node".equals(old.getDebugMode())||!Objects.equals(old.getWorkflowId(),id)||!Objects.equals(old.getSpaceId(),spaceId)||!Objects.equals(old.getDebugRequestHash(),requestHash)||!Objects.equals(old.getDebugAgentId(),agentId))throw new ServiceException("单节点调试标识已用于不同请求或绑定",409);checkSnapshotBoundary(old);verifyStoredHash(old);sameActor(actor,"paiflow:workflow:edit",spaceId);return debugWire(old);}
+        revision(row,expectedRevision);var candidate=new WorkflowRecord();org.springframework.beans.BeanUtils.copyProperties(row,candidate);candidate.setCanvasJson(graph.toJSONString(JSONWriter.Feature.WriteMapNullValue));candidate.setEngineProfile("python");var version=compileSnapshot(candidate,"__node_debug_"+UUID.randomUUID(),candidate.getDescription());version.setDebugMode("node");version.setDebugOwnerUserId(actor);version.setDebugRequestKey(requestKey);version.setDebugRequestHash(requestHash);version.setDebugAgentId(agentId);sameActor(actor,"paiflow:workflow:edit",spaceId);if(!Objects.equals(agentId,relation.debugAgentId(row,true)))throw new ServiceException("单节点调试的智能体关系已变化",409);try{insertSnapshot(version);}catch(org.springframework.dao.DuplicateKeyException conflict){throw new ServiceException("单节点调试标识已经并发使用",409);}return debugWire(version);
+    }
     private AgentBinding debugBindings(){var relation=bindings();if(relation==null)throw new ServiceException("调试智能体关系核对尚未装配",503);return relation;}
     private void sameActor(long actor,String permission,long spaceId){access.requireSpace(spaceId,permission,3,false);if(access.requirePermission(permission)!=actor)throw new ServiceException("调试主体已经变化",403);}
     public static String buildKey(String value){if(value==null || !value.matches("[A-Za-z0-9_.:-]{8,128}"))throw new ServiceException("X-PaiFlow-Build-Key必须为8至128字符的构建标识",400);return value;}
-    private static String comparison(String mode,String value){if("ordinary".equals(mode)){if(value!=null)throw new ServiceException("普通构建不能带比较标识",400);return null;}if(!"comparison".equals(mode) || value==null || !value.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))throw new ServiceException("比较构建需要规范UUID标识",400);return value;}
+    private static String comparison(String mode,String value){if(Set.of("ordinary","node").contains(mode)){if(value!=null)throw new ServiceException("普通构建不能带比较标识",400);return null;}if(!"comparison".equals(mode) || value==null || !value.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))throw new ServiceException("比较构建需要规范UUID标识",400);return value;}
     private static void checkDebugColumns(WorkflowVersionRecord version){
         if(version.getDebugMode()==null){if(version.getDebugOwnerUserId()!=null || version.getDebugComparisonId()!=null || version.getDebugRequestKey()!=null || version.getDebugRequestHash()!=null || version.getDebugAgentId()!=null)throw new ServiceException("版本调试来源完整性校验失败",409);return;}
         try {comparison(version.getDebugMode(),version.getDebugComparisonId());buildKey(version.getDebugRequestKey());if(version.getDebugOwnerUserId()==null || version.getDebugOwnerUserId()<1 || version.getDebugRequestHash()==null || !version.getDebugRequestHash().matches("[0-9a-f]{64}") || version.getDebugAgentId()!=null && version.getDebugAgentId()<1)throw new IllegalArgumentException();}catch(RuntimeException ex){throw new ServiceException("版本调试来源完整性校验失败",409);}
@@ -326,6 +362,7 @@ public class WorkflowService {
         return new RuntimeSnapshot(row.getId(),version.getId(),row.getSpaceId(),row.getOwnerUserId(),row.getFlowId(),version.getEngineProfile(),version.getDslHash(),version.getCanonicalDslBase64(),json(version.getExecutionJson()),json(version.getCanvasJson()),json(version.getAdvancedConfigJson()),json(version.getFlowConfigJson()),json(version.getResourceSnapshotsJson()),version.getExecutionCodec());
     }
     private WorkflowVersionRecord versionRequired(long id) { var v=mapper.version(id);if(v==null)throw new ServiceException("版本不存在或不可访问",404);checkDebugColumns(v);return v; }
+    public void requireExecutionEnvironment(long versionId,int environment){var version=versionRequired(versionId);if(environment<1||environment>2||version.getDebugMode()!=null&&environment!=1)throw new ServiceException("调试快照只能进入调试数据环境",403);}
     private WorkflowVersionRecord normalVersion(long id){var v=versionRequired(id);if(v.getDebugMode()!=null)throw new ServiceException("调试快照不属于普通业务版本",404);return v;}
     private static void checkSnapshotBoundary(WorkflowVersionRecord version) {
         try {
@@ -352,7 +389,7 @@ public class WorkflowService {
         if(value.get("ext") instanceof JSONObject ext)value.put("ext",ext.toJSONString());
         value.put("id",row.getId());value.put("flowId",row.getFlowId());value.put("spaceId",row.getSpaceId());value.put("uid",IdentityMappingService.legacyUid(row.getOwnerUserId()));value.put("revision",row.getRevision());
         value.put("name",row.getName());value.put("description",row.getDescription());value.put("data",row.getCanvasJson());value.put("advancedConfig",row.getAdvancedConfigJson());value.put("flowConfig",row.getFlowConfigJson());value.put("engineProfile",row.getEngineProfile());value.put("latestVersionId",row.getLatestVersionId());
-        value.put("createTime",row.getCreateTime());value.put("updateTime",row.getUpdateTime());value.put("deleted",false);value.put("isPublic",false);value.put("canPublish",false);value.put("appUpdatable",false);
+        value.put("createTime",row.getCreateTime());value.put("updateTime",row.getUpdateTime());value.put("deleted",false);value.put("isPublic",false);value.put("canPublish",false);value.put("appUpdatable",false);value.put("evalPageFirstTime",evaluationMetadata==null?null:evaluationMetadata.firstTime(row.getId()));
         // 资源/App绑定和发布记录未由本存储迁移层核验；不能标发布成功。
         value.put("publicationStatus","unverified");value.put("bindingStatus","unverified");
         if(bindings()!=null) { var binding=bindings().bindingView(row.getId());if(binding!=null) {

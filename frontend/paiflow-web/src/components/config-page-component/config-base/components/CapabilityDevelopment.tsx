@@ -908,10 +908,19 @@ function CapabilityDevelopment(props: CapabilityDevelopmentProps) {
                           generatePrologue({
                             name: baseinfo.botName,
                             botDesc: baseinfo.botDesc,
-                          }).then(res => {
-                            setPrologue(res);
-                            setShiliLoading(false);
-                          });
+                          })
+                            .then(res => {
+                              setPrologue(res);
+                              setShiliLoading(false);
+                            })
+                            .catch((error: unknown) => {
+                              setShiliLoading(false);
+                              message.error(
+                                error instanceof Error
+                                  ? error.message
+                                  : '开场白生成结果待核对'
+                              );
+                            });
                           return;
                         }}
                       >

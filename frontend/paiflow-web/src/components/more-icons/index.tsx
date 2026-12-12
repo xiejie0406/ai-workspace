@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import { uploadOwnedImage } from '@/utils/owned-image-upload';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   Button,
   Upload,
@@ -472,18 +473,49 @@ function index(props: IndexProps): React.JSX.Element {
     }
   }, [botColor, botIcon, icons, colors]);
 
+  const activeImageGeneration = useRef<AbortController | null>(null);
+  const imageDescriptionRef = useRef(generateImageDescription);
+  imageDescriptionRef.current = generateImageDescription;
+  useEffect(
+    () => () => {
+      activeImageGeneration.current?.abort();
+      activeImageGeneration.current = null;
+    },
+    []
+  );
   function generateImage(): void {
-    if (loading) return;
+    if (loading || activeImageGeneration.current) return;
     if (!generateImageDescription?.trim()) {
       message.error(t('common.moreIcons.validation.descriptionEmpty'));
       return;
     }
+    const controller = new AbortController();
+    activeImageGeneration.current = controller;
+    const description = generateImageDescription;
     setLoading(true);
-    avatarImageGenerate(generateImageDescription)
+    avatarImageGenerate(description, controller.signal)
       .then(data => {
+        if (
+          activeImageGeneration.current !== controller ||
+          controller.signal.aborted ||
+          imageDescriptionRef.current !== description
+        )
+          return;
         setGenerateImageObject(data as unknown as ImageGenerateResponse);
       })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (
+          activeImageGeneration.current === controller &&
+          !controller.signal.aborted
+        )
+          message.error('图片生成失败或仍待核对，请查看中心运行记录');
+      })
+      .finally(() => {
+        if (activeImageGeneration.current === controller) {
+          activeImageGeneration.current = null;
+          setLoading(false);
+        }
+      });
   }
 
   function handleOk(): void {
@@ -523,7 +555,7 @@ function index(props: IndexProps): React.JSX.Element {
 
   const uploadProps: UploadProps = {
     name: 'file',
-    action: 'http://172.29.201.92:8080/image/upload',
+    customRequest: uploadOwnedImage,
     showUploadList: false,
     accept: '.png,.jpg,.jpeg,.gif,.webp,.bmp,.tiff',
     beforeUpload,
@@ -531,6 +563,9 @@ function index(props: IndexProps): React.JSX.Element {
       Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
     },
     onChange: (info: UploadChangeParam<UploadFile>): void => {
+      if (info.file.status === 'error') {
+        setUploadLoading(false);
+      }
       if (info.file.status === 'uploading') {
         setUploadLoading(true);
       } else if (info.file.status === 'done') {

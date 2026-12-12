@@ -66,6 +66,10 @@ public class ModelService {
     private ObjectProvider<LocalDeploymentPort> deployers;
     private ObjectProvider<ModelService> selves;
     private DefaultPersonalSpaceService defaultSpaces;
+    private ModelCategoryBindings categoryBindings;
+    @Autowired public void useCategoryBindings(ModelCategoryBindings bindings){this.categoryBindings=bindings;}
+    private ModelCommonMetadataService commonMetadata;
+    @Autowired public void useCommonMetadata(ModelCommonMetadataService metadata){this.commonMetadata=metadata;}
     private final Map<Long,JSONObject> categories=new LinkedHashMap<>();
     private final JSONObject categorySource;
     private static final Set<String> DIMENSIONS=Set.of("modelCategory","modelScenario","languageSupport","contextLengthTag");
@@ -80,6 +84,8 @@ public class ModelService {
     @Autowired public void usePorts(ObjectProvider<CredentialReferencePort> references,ObjectProvider<ProviderValidationPort> validators,ObjectProvider<LocalDeploymentPort> deployers,ObjectProvider<ModelService> selves) {this.references=references;this.validators=validators;this.deployers=deployers;this.selves=selves;}
     @Autowired public void useDefaultSpaces(DefaultPersonalSpaceService defaults) {this.defaultSpaces=defaults;}
     public JSONObject detail(long id,Long spaceId) {return view(require(id,spaceId,"paiflow:model:query",false,false));}
+    /** 原llmId来自目录投影，不能与中心modelId同数字就当同一资源。 */
+    public long resolveLegacyReference(long space,long reference,Long sourceCatalogId){access.requireSpace(space,"paiflow:model:query",3,false);var candidates=new java.util.LinkedHashSet<Long>();if(sourceCatalogId!=null){if(commonMetadata==null)throw fail("官方模型明确来源目录未装配",503);var value=commonMetadata.detail(sourceCatalogId,space);if(value.getLongValue("legacySourceId")!=reference&&ModelSelectionService.stableId(value.getLongValue("modelId"))!=reference)throw fail("旧模型标识与明确来源不符",409);return value.getLongValue("modelId");}var rows=mapper.list(space,null,null,0,1001);if(rows.size()>1000)throw fail("旧模型引用解析超过读取预算",413);for(var row:rows)if(ModelSelectionService.stableId(row.getId())==reference)candidates.add(row.getId());if(commonMetadata!=null)for(var value:commonMetadata.list(space,null))if(value.getLongValue("legacySourceId")==reference)candidates.add(value.getLongValue("modelId"));if(candidates.size()!=1)throw fail(candidates.isEmpty()?"旧llmId没有当前授权来源映射":"旧llmId存在多个来源，请显式指定sourceCatalogId",candidates.isEmpty()?404:409);return candidates.iterator().next();}
     public Page list(long space,int page,int size,String search,Integer type) {
         access.requireSpace(space,"paiflow:model:query",3,false);if(page<1 || size<1 || size>200)throw fail("分页参数无效",400);
         if(type!=null && type!=1 && type!=2)throw fail("模型类型无效",400);search=text(search,200,false,"搜索内容");
@@ -87,15 +93,15 @@ public class ModelService {
     }
     public Page legacyList(long space,JSONObject body) {
         access.requireSpace(space,"paiflow:model:query",3,false);var query=legacyQuery(body);
+        if(query.sourceType()!=2){if(commonMetadata==null)throw fail("正式官方模型元数据目录未装配",503);var merged=new ArrayList<JSONObject>(commonMetadata.list(space,query.name()));if(query.sourceType()==0){if(mapper.count(space,query.name(),query.filter())>1000)throw fail("模型合并目录超过读取预算",413);merged.addAll(mapper.list(space,query.name(),query.filter(),0,1001).stream().map(this::view).toList());}merged.sort(Comparator.comparing((JSONObject o)->Objects.toString(o.get("createTime"),""),Comparator.reverseOrder()).thenComparing(o->o.getLong("id")));long offset=(long)(query.page()-1)*query.size();int from=(int)Math.min(offset,merged.size()),to=Math.min(from+query.size(),merged.size());return new Page(List.copyOf(merged.subList(from,to)),merged.size(),query.size(),query.page(),(merged.size()+query.size()-1)/query.size());}
         return list(space,query.page(),query.size(),query.name(),query.filter());
     }
-    private record LegacyQuery(int page,int size,String name,Integer filter) {}
+    private record LegacyQuery(int page,int size,String name,Integer filter,int sourceType) {}
     private static LegacyQuery legacyQuery(JSONObject body) {
         if(body==null)throw fail("模型请求不能为空",400);int type=intValue(body.get("type"),0,"type"),filter=intValue(body.get("filter"),0,"filter");
         if(type<0 || type>2 || filter<0 || filter>2)throw fail("原模型筛选参数无效",400);
-        if(type!=2)throw fail("官方模型目录尚未接通；不能返回空目录假成功",503);
         int page=intValue(body.get("page"),1,"page"),size=intValue(body.get("pageSize"),10,"pageSize");if(page<1 || size<1 || size>200)throw fail("分页参数无效",400);
-        return new LegacyQuery(page,size,text(body.getString("name"),200,false,"搜索内容"),filter==0?null:filter);
+        return new LegacyQuery(page,size,text(body.getString("name"),200,false,"搜索内容"),filter==0?null:filter,type);
     }
     private DefaultPersonalSpaceService defaults() {if(defaultSpaces==null)throw fail("默认个人域映射入口尚未装配",503);return defaultSpaces;}
     private Long defaultExisting(String permission) {var scope=defaults();return scope.existing(scope.defaultSelection(permission),permission);}
@@ -103,10 +109,11 @@ public class ModelService {
     private static JSONObject defaultWire(JSONObject value) {var result=copy(value);result.put("spaceId",null);return result;}
     public Page legacyDefaultList(JSONObject body) {
         Long space=defaultExisting("paiflow:model:query");var query=legacyQuery(body);
+        if(query.sourceType()!=2&&commonMetadata==null)throw fail("正式官方模型元数据目录未装配",503);
         if(space==null)return new Page(List.of(),0,query.size(),query.page(),0);
-        var page=list(space,query.page(),query.size(),query.name(),query.filter());return new Page(page.records().stream().map(ModelService::defaultWire).toList(),page.total(),page.size(),page.current(),page.pages());
+        var page=legacyList(space,body);return new Page(page.records().stream().map(ModelService::defaultWire).toList(),page.total(),page.size(),page.current(),page.pages());
     }
-    public JSONObject legacyDefaultDetail(long id,int source) {if(source!=0)legacyDefaultUnavailable("官方/微调模型详情");return defaultWire(detail(id,requireDefault("paiflow:model:query")));}
+    public JSONObject legacyDefaultDetail(long id,int source) {return defaultWire(legacyDetail(id,requireDefault("paiflow:model:query"),source));}
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public JSONObject legacyDefaultEnabled(long id,Long expected,boolean enabled) {return defaultWire(switchEnabled(id,requireDefault("paiflow:model:edit"),expected,enabled));}
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
@@ -122,7 +129,7 @@ public class ModelService {
             if(id!=null)throw fail("当前默认个人域没有该模型",404);if(expected!=null)throw fail("新建模型不能携带已有版本条件",400);
             // 0仅用于纯形状检查，不进入授权/回执/记录。正式候选必须绑定materialize返回的实际正ID。
             var preview=candidate(0,selected.ownerUserId(),null,-1,local?2:1,request,null);
-            if(hasCustomCategories(JSON.parseObject(preview.configurationJson())))throw fail("自定义类别实体尚未迁接；不能建立正式绑定",503);
+            if(hasCustomCategories(JSON.parseObject(preview.configurationJson())) && categoryBindings==null)throw fail("自定义类别关系端口未装配",503);
             requirePorts(local);var proxy=selves==null?null:selves.getIfAvailable();if(proxy==null || proxy==this)throw fail("模型最终事务入口尚未装配",503);
             space=scope.materializeIndependent(selected,permission);
         }
@@ -162,7 +169,7 @@ public class ModelService {
         // 原apiKeyMasked=false表示没有更换；RSA重上架包裹值不被解析或存储。
         if(row!=null && Boolean.FALSE.equals(request.getOrDefault("apiKeyMasked",false))) {request.remove("apiKey");request.put("credentialRef",config(row).get("credentialRef"));}
         var candidate=candidate(space,actor.getUserId(),id,row==null?-1:row.getRevision(),local?2:1,request,row);
-        if(hasCustomCategories(JSON.parseObject(candidate.configurationJson())))throw fail("自定义类别实体尚未迁接；可保全草稿，但不能伪造正式类别绑定",503);
+        if(hasCustomCategories(JSON.parseObject(candidate.configurationJson())) && categoryBindings==null)throw fail("自定义类别关系端口未装配",503);
         var authorization=reference.authorize(candidate);checkAuthorization(candidate,authorization);
         var receipt=local?deployer.deploy(candidate,authorization):validator.hello(candidate,authorization,hello(candidate));
         checkReceipt(candidate,authorization,receipt);
@@ -202,7 +209,7 @@ public class ModelService {
     public List<JSONObject> categoryTree(long space) {access.requireSpace(space,"paiflow:model:query",3,false);return tree(null);}
     public JSONObject categoryDiagnostics(long space) {access.requireSpace(space,"paiflow:model:query",3,false);return copy(categorySource);}
     public void unavailable(long space,String capability) {access.requireSpace(space,"paiflow:model:query",3,false);throw fail(capability+"尚未接通，当前不会生成可用模型或空成功",503);}
-    public JSONObject legacyDetail(long id,Long space,int llmSource) {if(llmSource==0)return detail(id,space);if(space==null)throw fail("请选择模型所属空间",400);unavailable(space,llmSource==1?"官方模型详情":"微调模型详情");throw new IllegalStateException();}
+    public JSONObject legacyDetail(long id,Long space,int llmSource) {if(llmSource==0)return detail(id,space);if(space==null)throw fail("请选择模型所属空间",400);if(llmSource==1 && commonMetadata!=null)return commonMetadata.detail(id,space);unavailable(space,llmSource==1?"官方模型目录未装配":"原微调模型详情没有真实实现");throw new IllegalStateException();}
     private ModelRecord require(long id,Long space,String permission,boolean lock,boolean owner) {
         var row=mapper.find(id);if(row==null || space!=null && !space.equals(row.getSpaceId()))throw fail("模型不存在或不可访问",404);
         access.requireSpace(row.getSpaceId(),permission,3,lock);if(lock){row=mapper.lock(id);if(row==null)throw fail("模型不存在或不可访问",404);access.requireSpace(row.getSpaceId(),permission,3,false);}
@@ -223,6 +230,7 @@ public class ModelService {
     private void snapshot(ModelRecord row) {
         var version=new ModelVersionRecord();version.setModelId(row.getId());version.setSpaceId(row.getSpaceId());version.setOwnerUserId(row.getOwnerUserId());version.setRevision(row.getRevision());version.setType(row.getType());version.setEnabled(row.getEnabled());version.setState(row.getState());version.setConfigurationJson(row.getConfigurationJson());version.setCandidateHash(row.getCandidateHash());version.setCredentialVersion(row.getCredentialVersion());version.setReceiptJson(row.getReceiptJson());version.setCreateBy(identities.current().getUsername());
         if(mapper.insertVersion(version)!=1 || version.getId()==null || mapper.selectVersion(row.getId(),row.getRevision(),version.getId())!=1)throw fail("模型版本保存失败，草稿已回滚",409);
+        if(categoryBindings!=null)categoryBindings.freeze(row,version.getId(),categories);
     }
     private Candidate candidate(long space,long owner,Long id,long revision,int type,JSONObject request,ModelRecord old) {
         if(type!=1 && type!=2)throw fail("模型类型只能为1或2",400);var body=copy(request);
@@ -252,8 +260,8 @@ public class ModelService {
         else if(!"PENDING".equals(r.state()) || !(evidence.get("deploymentId") instanceof String deployment) || deployment.isBlank())throw fail("本地模型缺少实际部署回执",422);
     }
     private JSONObject view(ModelRecord row) {
-        var c=config(row);var result=new JSONObject();result.put("id",row.getId());result.put("modelId",row.getId());result.put("llmId",row.getId());result.put("spaceId",row.getSpaceId());result.put("ownerUserId",row.getOwnerUserId());result.put("uid",IdentityMappingService.legacyUid(row.getOwnerUserId()));result.put("revision",row.getRevision());result.put("latestVersionId",row.getLatestVersionId());
-        result.put("name",row.getName());result.put("domain",c.get("domain"));result.put("serviceId",c.get("domain"));result.put("url",row.getType()==1?c.get("endpoint"):null);result.put("apiKey",c.get("credentialRef"));result.put("credentialRef",c.get("credentialRef"));result.put("config",c.getJSONArray("config").toJSONString());result.put("tag",c.get("tag"));result.put("desc",c.get("description"));result.put("icon",c.get("icon"));result.put("color",c.get("color"));result.put("provider",c.get("provider"));result.put("type",row.getType());result.put("llmSource",0);result.put("source",1);result.put("modelType",1);result.put("state",row.getState());result.put("status","VALIDATED".equals(row.getState())?1:"DEPLOYED_PENDING".equals(row.getState())?2:0);result.put("enabled",row.getEnabled()==1);result.put("validationStatus","VALIDATED".equals(row.getState())?"validated":"DEPLOYED_PENDING".equals(row.getState())?"deployment_pending":"not_validated");result.put("candidateHash",row.getCandidateHash());result.put("credentialVersion",row.getCredentialVersion());result.put("categoryTree",tree(c.getJSONObject("modelCategoryReq")));result.put("categoryBindingStatus",hasCustomCategories(c)?"custom_draft_not_materialized":"source_reachable");result.put("modelCategoryReq",c.get("modelCategoryReq"));result.put("capabilities",c.get("capabilities"));result.put("modelPath",c.get("modelPath"));result.put("acceleratorCount",c.get("acceleratorCount"));result.put("replicaCount",c.get("replicaCount"));result.put("isThink",false);result.put("multiMode",false);result.put("shelfStatus",null);result.put("appId",null);result.put("createTime",row.getCreateTime());result.put("updateTime",row.getUpdateTime());
+        var c=config(row);var result=new JSONObject();result.put("id",row.getId());result.put("modelId",row.getId());result.put("llmId",ModelSelectionService.stableId(row.getId()));result.put("spaceId",row.getSpaceId());result.put("ownerUserId",row.getOwnerUserId());result.put("uid",IdentityMappingService.legacyUid(row.getOwnerUserId()));result.put("revision",row.getRevision());result.put("latestVersionId",row.getLatestVersionId());
+        result.put("name",row.getName());result.put("domain",c.get("domain"));result.put("serviceId",c.get("domain"));result.put("url",row.getType()==1?c.get("endpoint"):null);result.put("apiKey",c.get("credentialRef"));result.put("credentialRef",c.get("credentialRef"));result.put("config",c.getJSONArray("config").toJSONString());result.put("tag",c.get("tag"));result.put("desc",c.get("description"));result.put("icon",c.get("icon"));result.put("color",c.get("color"));result.put("provider",c.get("provider"));result.put("type",row.getType());result.put("llmSource",0);result.put("source",1);result.put("modelType",1);result.put("state",row.getState());result.put("status","VALIDATED".equals(row.getState())?1:"DEPLOYED_PENDING".equals(row.getState())?2:0);result.put("enabled",row.getEnabled()==1);result.put("validationStatus","VALIDATED".equals(row.getState())?"validated":"DEPLOYED_PENDING".equals(row.getState())?"deployment_pending":"not_validated");result.put("candidateHash",row.getCandidateHash());result.put("credentialVersion",row.getCredentialVersion());result.put("categoryTree",hasCustomCategories(c)&&categoryBindings!=null?categoryBindings.project(row,categories):tree(c.getJSONObject("modelCategoryReq")));result.put("categoryBindingStatus",hasCustomCategories(c)?categoryBindings==null?"custom_draft_not_materialized":"center_version_bound":"source_reachable");result.put("modelCategoryReq",c.get("modelCategoryReq"));result.put("capabilities",c.get("capabilities"));result.put("modelPath",c.get("modelPath"));result.put("acceleratorCount",c.get("acceleratorCount"));result.put("replicaCount",c.get("replicaCount"));result.put("isThink",false);result.put("multiMode",false);result.put("shelfStatus",null);result.put("appId",null);result.put("createTime",row.getCreateTime());result.put("updateTime",row.getUpdateTime());
         // 原ModelInfo中尚未接通的官方/发布字段保留null形状，不能补造实例或供应商事实。
         for(String key:List.of("serverId","patchId","licChannel","info","pretrainedModel","address","userName","shelfOffTime"))result.put(key,null);return result;
     }

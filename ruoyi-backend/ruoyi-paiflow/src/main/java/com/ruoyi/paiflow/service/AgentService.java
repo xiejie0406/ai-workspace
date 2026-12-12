@@ -25,9 +25,20 @@ public class AgentService implements WorkflowService.AgentBinding {
     private final IdentityMappingService identities;
     private final WorkflowService workflows;
     private DefaultPersonalSpaceService defaults;
+    private AgentModelBindingService modelBindings;
+    private com.ruoyi.paiflow.mapper.AgentFavoriteMapper favorites;
+    @org.springframework.beans.factory.annotation.Autowired public void useFavorites(com.ruoyi.paiflow.mapper.AgentFavoriteMapper mapper){this.favorites=mapper;}
+    private com.ruoyi.paiflow.mapper.AgentPublicationMapper publications;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void usePublications(com.ruoyi.paiflow.mapper.AgentPublicationMapper publications){this.publications=publications;}
+    @org.springframework.beans.factory.annotation.Autowired
+    public void useModelBindings(AgentModelBindingService bindings){this.modelBindings=bindings;}
     @org.springframework.beans.factory.annotation.Autowired
     public void useDefaultSpaces(DefaultPersonalSpaceService defaults) { this.defaults=defaults; }
-    private static final Set<String> CONTROLLED=Set.of("id","botId","spaceId","ownerUserId","uid","revision","workflowRevision","version","workflowId","maasId","flowId","name","botName","botDesc","description","avatar","engineProfile","data","inputTypesSynchronizationStatus");
+    private AgentKnowledgeBindingService knowledgeBindings;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void useKnowledgeBindings(AgentKnowledgeBindingService bindings){this.knowledgeBindings=bindings;}
+    private static final Set<String> CONTROLLED=Set.of("id","botId","spaceId","ownerUserId","uid","revision","workflowRevision","version","workflowId","maasId","flowId","name","botName","botDesc","description","avatar","engineProfile","data","advancedConfig","flowConfig","inputTypesSynchronizationStatus","datasetList","maasDatasetList","supportDocument");
     private static final Set<String> FORGED=Set.of("publicationStatus","publishStatus","publishResult","publishChannels","releaseType","botStatus","botwebStatus","isPublic","canPublish","deleted","createBy","updateBy","createTime","updateTime","appId","appKey","appSecret");
     private static final Set<String> INPUT_TYPES_DERIVED=Set.of("extraInputsConfig","extraInputs","supportUpload","inputTypesWorkflowId","inputTypesWorkflowRevision");
     public AgentService(AgentMapper mapper,ResourceAccessService access,IdentityMappingService identities,WorkflowService workflows) {
@@ -46,12 +57,17 @@ public class AgentService implements WorkflowService.AgentBinding {
         int page=query.getIntValue("pageIndex",1),size=query.getIntValue("pageSize",15);page(page,size);
         Integer version=query.getInteger("version");if(version!=null && version!=1 && version!=3)throw new ServiceException("智能体类型只能为1或3",400);
         String sort=query.getString("sort");if(sort!=null && !Set.of("createTime","updateTime").contains(sort))throw new ServiceException("排序字段无效",400);
-        var statuses=query.getJSONArray("botStatus");if(statuses!=null && !statuses.isEmpty()) {
-            boolean draft=false;for(Object status:statuses) { long value=number(status,"botStatus",false);if(value==-9 || value==0)draft=true;else if(value<1 || value>4)throw new ServiceException("发布状态参数无效",400); }
-            // 本模块尚无正式发布记录，不能把未知渠道伪造为已发布；查询已发布条件真实无结果。
-            if(!draft)return new Page(List.of(),0,size,page,0);
-        }
+        var statuses=query.getJSONArray("botStatus");var requested=new java.util.HashSet<Integer>();if(statuses!=null)for(Object status:statuses) { long value=number(status,"botStatus",false);if(value!=-9 && (value<0 || value>4))throw new ServiceException("发布状态参数无效",400);requested.add((int)value); }
+        // 原迁移源的实际市场状态只有-9/0/2，未实现的审核状态不会伪造记录。
+        if(!requested.isEmpty() && requested.stream().noneMatch(v->v==-9 || v==0 || v==2))return new Page(List.of(),0,size,page,0);
         String search=text(query.getString("searchValue"),200,false,"搜索内容");if(spaceId==null)return new Page(List.of(),0,size,page,0);long total=mapper.count(spaceId,search,version);
+        if(!requested.isEmpty()) {
+            if(publications==null)throw new ServiceException("正式发布状态查询端口尚未装配",503);
+            boolean exclude=requested.contains(-9);var ids=publications.states(spaceId,null).stream().filter(state->exclude?!requested.contains(marketStatus(state)):requested.contains(marketStatus(state))).map(state->((Number)state.get("agentId")).longValue()).toList();
+            total=mapper.countWithIds(spaceId,search,version,ids,exclude);
+            var selected=mapper.listWithIds(spaceId,search,version,sort,(long)(page-1)*size,size,ids,exclude).stream().map(this::view).toList();
+            return new Page(selected,total,size,page,(total+size-1)/size);
+        }
         var values=mapper.list(spaceId,search,version,sort,(long)(page-1)*size,size).stream().map(this::view).toList();
         return new Page(values,total,size,page,(total+size-1)/size);
     }
@@ -65,15 +81,18 @@ public class AgentService implements WorkflowService.AgentBinding {
         validate(body);if(version==1)rejectPromptInputTypeSource(body);if(body.get("botId")!=null || body.get("id")!=null)throw new ServiceException("新建请求不能携带已有智能体ID",400);return body;
     }
     private JSONObject createInside(long spaceId,int version,JSONObject body,long owner) {
+        return createInside(spaceId,version,body,owner,false);
+    }
+    private JSONObject createInside(long spaceId,int version,JSONObject body,long owner,boolean publicCopy) {
         var domain=access.requireSpace(spaceId,"paiflow:agent:create",3,true);access.requireSpace(spaceId,"paiflow:agent:create",3,false);var actor=identities.current();sameCreator(owner);
         // 原NULL空间按同uid全部未删Bot计数；具名空间按uid+space。原比较>100，count100仍可创建101。
         long count=domain.isDefaultPersonal()?mapper.countAllOwner(owner):mapper.countOwner(spaceId,owner);
         if(count>100)throw new ServiceException("当前创建的智能体已达到上限",409);
         var row=new AgentRecord();row.setSpaceId(spaceId);row.setOwnerUserId(actor.getUserId());row.setVersion(version);row.setRevision(0L);row.setDeleted(0);row.setCreateBy(actor.getUsername());row.setUpdateBy(actor.getUsername());
         if(version==3)preserveInputTypes(row,body);
-        apply(row,body);name(row);insert(row);
+        apply(row,body);bindModel(row,body);name(row);insert(row);bindKnowledge(row,body,"paiflow:agent:create");
         if(version==3) {
-            var created=workflows.createForAgent(spaceId,row.getId(),workflowRequest(row,body,null));row.setWorkflowId(created.getLong("id"));
+            var request=workflowRequest(row,body,null);var created=publicCopy?workflows.createPublicCopyForAgent(spaceId,row.getId(),request):workflows.createForAgent(spaceId,row.getId(),request);row.setWorkflowId(created.getLong("id"));
             if(mapper.update(row)!=1)throw new ServiceException("智能体工作流绑定已变化，创建已回滚",409);
         }
         return view(mapper.find(row.getId()));
@@ -91,10 +110,10 @@ public class AgentService implements WorkflowService.AgentBinding {
             if(workflow==null || number(request.get(key),key,true)!=workflow.getId())throw new ServiceException("智能体工作流绑定不一致",409);request.remove(key);
         }
         if(request.get("flowId")!=null) { if(workflow==null || !workflow.getFlowId().equals(request.getString("flowId")))throw new ServiceException("智能体flowId绑定不一致",409);request.remove("flowId"); }
-        validate(request);if(row.getVersion()==3)preserveInputTypes(row,request);else rejectPromptInputTypeSource(request);apply(row,request);name(row);
+        validate(request);if(row.getVersion()==3)preserveInputTypes(row,request);else rejectPromptInputTypeSource(request);apply(row,request);bindModel(row,request);name(row);
         if(workflow!=null)workflows.saveForAgent(workflow.getId(),row.getSpaceId(),row.getId(),workflowRevision,workflowRequest(row,body,workflow));
         else if(workflowRevision!=null)throw new ServiceException("当前智能体没有工作流绑定",409);
-        row.setUpdateBy(identities.current().getUsername());if(mapper.update(row)!=1)throw new ServiceException("智能体已被修改，请刷新后重试",409);
+        row.setUpdateBy(identities.current().getUsername());if(mapper.update(row)!=1)throw new ServiceException("智能体已被修改，请刷新后重试",409);bindKnowledge(row,request,"paiflow:agent:edit");
         return view(mapper.find(id));
     }
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
@@ -124,6 +143,7 @@ public class AgentService implements WorkflowService.AgentBinding {
             var cloned=workflows.copyForAgent(workflow.getId(),spaceId,row.getId(),row.getName());row.setWorkflowId(cloned.getLong("id"));
             if(mapper.update(row)!=1)throw new ServiceException("复制工作流绑定失败，智能体与画布已回滚",409);
         }
+        if(knowledgeBindings!=null)knowledgeBindings.copy(source,row);
         return view(mapper.find(row.getId()));
     }
     @Override @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
@@ -176,6 +196,12 @@ public class AgentService implements WorkflowService.AgentBinding {
         var request=creationRequest(version,body);var selected=select(header,request.get("spaceId"),"paiflow:agent:create");request.remove("spaceId");serverOwner(request);long owner=creatorGuard();
         long space=defaults.materialize(selected,"paiflow:agent:create");return legacyWire(createInside(space,version,request,owner),"paiflow:agent:create");
     }
+    /** 只供中心已核验公开授权后的复制事务，不接收客户端新父flowId。 */
+    @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
+    public JSONObject publicCopy(String header,JSONObject body) {
+        var request=creationRequest(3,body);var selected=select(header,request.get("spaceId"),"paiflow:agent:create");request.remove("spaceId");serverOwner(request);long owner=creatorGuard();
+        long space=defaults.materialize(selected,"paiflow:agent:create");return legacyWire(createInside(space,3,request,owner,true),"paiflow:agent:create");
+    }
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public JSONObject legacyUpdate(long id,String header,Long revision,Long workflowRevision,JSONObject body) {
         Long space=existing(header,body==null?null:body.get("spaceId"),"paiflow:agent:edit");var request=copyBody(body);request.remove("spaceId");return legacyWire(update(id,space,revision,workflowRevision,request),"paiflow:agent:edit");
@@ -189,6 +215,26 @@ public class AgentService implements WorkflowService.AgentBinding {
         var selected=select(header,null,permission);defaults.existing(selected,permission);throw new ServiceException(capability+"尚未接通，当前不会生成正式App、凭据或发布成功",503);
     }
     public void legacyUnavailableForAgent(long id,String header,String capability) { unavailableForAgent(id,existing(header,null,"paiflow:agent:edit"),capability); }
+    /** 原画布回调已合并到中心事务；兼容入口只从准确草稿重建派生字段，不信任外部旧ID/正文。 */
+    @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
+    public long legacySynchronize(String header,JSONObject request){
+        RunJsonBoundary.fields(request,Set.of("maasId","workflowRevision"),Set.of("botDesc","prologue","inputExample"));
+        long id=number(request.get("maasId"),"maasId",true);Long expected=optionalRevision(request.get("workflowRevision"),"workflowRevision");
+        Long space=existing(header,null,"paiflow:agent:edit");var workflow=workflows.require(id,space,"paiflow:workflow:query",3,true);
+        if(expected==null||!expected.equals(workflow.getRevision()))throw new ServiceException("同步的工作流草稿版本已变化",409);
+        var binding=mapper.byWorkflow(id);if(binding==null)throw new ServiceException("工作流没有中心智能体绑定",404);
+        var row=require(binding.getId(),space,"paiflow:agent:edit",true,"paiflow:workflow:query");consistent(row,workflow);
+        var prologue=json(workflow.getAdvancedConfigJson()).getJSONObject("prologue");var examples=new JSONArray();
+        if(prologue!=null&&prologue.getJSONArray("inputExample")!=null)examples.addAll(prologue.getJSONArray("inputExample").stream().limit(3).toList());
+        String opening=prologue==null?null:prologue.getString("prologueText");
+        if(request.containsKey("botDesc")&&!Objects.equals(request.get("botDesc"),workflow.getDescription())||request.containsKey("prologue")&&!Objects.equals(request.get("prologue"),opening)||request.containsKey("inputExample")&&(!(request.get("inputExample") instanceof JSONArray supplied)||!Objects.equals(supplied.stream().limit(3).toList(),examples)))throw new ServiceException("同步正文与中心准确草稿不同，须先保存画布",409);
+        var config=json(row.getConfigJson());var before=RunJsonBoundary.canonicalFull(config);config.put("prologue",opening);config.put("inputExample",examples);
+        if(!Objects.equals(row.getDescription(),workflow.getDescription())||!before.equals(RunJsonBoundary.canonicalFull(config))){
+            row.setDescription(text(workflow.getDescription(),200,false,"智能体描述"));WorkflowJsonBoundary.check(config,"agent/config",1024*1024);row.setConfigJson(config.toJSONString(JSONWriter.Feature.WriteMapNullValue));row.setUpdateBy(identities.current().getUsername());
+            access.requireSpace(space,"paiflow:agent:edit",3,false);if(mapper.update(row)!=1)throw new ServiceException("智能体同步已发生并发修改",409);
+        }
+        return row.getId();
+    }
     /** 原POST只提供botId；在同一事务读锁后当前revision，再以既有Mapper CAS写派生元数据。 */
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public InputTypesResult legacyInputTypes(long id,String header) {
@@ -242,18 +288,27 @@ public class AgentService implements WorkflowService.AgentBinding {
         result.put("id",row.getId());result.put("botId",row.getId());result.put("spaceId",row.getSpaceId());result.put("ownerUserId",row.getOwnerUserId());result.put("uid",IdentityMappingService.legacyUid(row.getOwnerUserId()));result.put("revision",row.getRevision());
         result.put("name",row.getName());result.put("botName",row.getName());result.put("description",row.getDescription());result.put("botDesc",row.getDescription());result.put("avatar",row.getAvatar());result.put("botType",row.getBotType());result.put("version",row.getVersion());result.put("createTime",row.getCreateTime());result.put("updateTime",row.getUpdateTime());
         result.put("botStatus",-9);result.put("publishStatus",0);result.put("publicationStatus","draft_unpublished");result.put("releaseType",List.of());result.put("blockReason","");result.put("hotNum","0");result.put("marketBotId",0);result.put("isFavorite",0);result.put("af",null);
+        if(favorites!=null){result.put("isFavorite",favorites.active(row.getSpaceId(),identities.current().getUserId(),row.getId())>0?1:0);result.put("favoriteCount",favorites.count(row.getSpaceId(),row.getId()));}
+        if(publications!=null) {
+            var states=publications.states(row.getSpaceId(),row.getId());if(!states.isEmpty()) {
+                var state=states.get(0);var channels=new java.util.ArrayList<String>();if(flag(state,"marketActive"))channels.add("MARKET");if(flag(state,"apiActive"))channels.add("API");
+                result.put("botStatus",marketStatus(state));result.put("releaseType",channels);result.put("publishChannels",channels);result.put("publishStatus",channels.isEmpty()?0:1);result.put("publicationStatus",channels.isEmpty()?"draft_unpublished":"active");
+            }
+        }
         result.put("resourceBindingStatus","unconfigured");result.put("applicationBindingStatus","unconfigured");
-        result.putIfAbsent("datasetList",List.of());result.putIfAbsent("maasDatasetList",List.of());result.putIfAbsent("promptStructList",List.of());result.putIfAbsent("inputExample",List.of());result.put("inputExampleList",result.get("inputExample"));
+        result.remove("datasetList");result.remove("maasDatasetList");result.put("datasetList",List.of());result.put("maasDatasetList",List.of());result.put("supportDocument",0);if(knowledgeBindings!=null)result.putAll(knowledgeBindings.view(row));result.putIfAbsent("promptStructList",List.of());result.putIfAbsent("inputExample",List.of());result.put("inputExampleList",result.get("inputExample"));
         result.put("supportUploadList",List.of(result.getIntValue("supportUpload",0)));result.put("workflowId",row.getWorkflowId());result.put("maasId",row.getWorkflowId());
         var workflow=bound(row,"paiflow:workflow:query",false);result.put("flowId",workflow==null?null:workflow.getFlowId());result.put("workflowRevision",workflow==null?null:workflow.getRevision());result.put("multiInput",workflow!=null && multiInput(workflow));
         result.put("inputTypesSynchronizationStatus",inputTypesStatus(result,workflow));
         boolean editable=true;try { access.requireSpace(row.getSpaceId(),"paiflow:agent:edit",3,false); }catch(ServiceException error) { if(error.getCode()!=null && error.getCode()==403)editable=false;else throw error; }result.put("editable",editable);return result;
     }
+    private static boolean flag(java.util.Map<String,Object> state,String name) { Object value=state.get(name);return Boolean.TRUE.equals(value) || value instanceof Number n && n.intValue()!=0; }
+    private static int marketStatus(java.util.Map<String,Object> state) {return flag(state,"marketActive")?2:flag(state,"marketWithdrawn")?0:-9;}
     private JSONObject workflowRequest(AgentRecord row,JSONObject request,WorkflowRecord workflow) {
         var body=new JSONObject();body.put("name",row.getName());body.put("description",row.getDescription());body.put("avatarIcon",row.getAvatar());
-        var advanced=workflow==null?new JSONObject():json(workflow.getAdvancedConfigJson());var config=json(row.getConfigJson());
+        var advanced=workflow==null?(request.getJSONObject("advancedConfig")==null?new JSONObject():JSON.parseObject(request.getJSONObject("advancedConfig").toJSONString(JSONWriter.Feature.WriteMapNullValue))):json(workflow.getAdvancedConfigJson());var config=json(row.getConfigJson());
         var prologue=advanced.getJSONObject("prologue");if(prologue==null)prologue=new JSONObject();prologue.put("enabled",true);prologue.put("prologueText",config.get("prologue"));prologue.put("inputExample",config.getOrDefault("inputExample",List.of()));advanced.put("prologue",prologue);advanced.put("backgroundPic",config.get("appBackground"));body.put("advancedConfig",advanced);
-        if(workflow==null) { if(request.containsKey("data"))body.put("data",request.get("data"));if(request.containsKey("engineProfile"))body.put("engineProfile",request.get("engineProfile")); }
+        if(workflow==null) { if(request.containsKey("data"))body.put("data",request.get("data"));if(request.containsKey("engineProfile"))body.put("engineProfile",request.get("engineProfile"));if(request.containsKey("flowConfig"))body.put("flowConfig",request.get("flowConfig")); }
         return body;
     }
     private void apply(AgentRecord row,JSONObject body) {
@@ -290,15 +345,26 @@ public class AgentService implements WorkflowService.AgentBinding {
     private void insert(AgentRecord row) { if(mapper.insert(row)!=1 || row.getId()==null)throw new ServiceException("智能体保存失败",500); }
     private static void validate(JSONObject body) {
         if(body==null)throw new ServiceException("智能体请求不能为空",400);WorkflowJsonBoundary.check(body,"request",1024*1024);
+        for(String key:List.of("modelVersionId","modelRevision","modelBindingStatus"))if(body.containsKey(key))throw new ServiceException("请求不能提供中心模型绑定字段："+key,400);
         for(String key:FORGED)if(body.containsKey(key))throw new ServiceException("请求不能提供中心管理字段："+key,400);
         for(String key:List.of("workflowId","maasId","flowId","maasBotId","virtualAgentId"))if(body.get(key)!=null)throw new ServiceException("原资源绑定尚未核对："+key,503);
-        for(String key:List.of("datasetList","maasDatasetList"))if(body.containsKey(key)) { var array=body.getJSONArray(key);if(array==null && body.get(key)!=null)throw new ServiceException(key+"必须为数组",400);if(array!=null && !array.isEmpty())throw new ServiceException("知识资源归属/版本端口尚未接通："+key,503); }
-        Object model=body.get("modelId");if(model!=null && !"null".equals(model.toString()) && number(model,"modelId",false)!=0)throw new ServiceException("模型资源归属/版本端口尚未接通：modelId",503);
+        for(String key:List.of("datasetList","maasDatasetList"))if(body.containsKey(key)&&body.get(key)!=null&&!(body.get(key) instanceof List<?>))throw new ServiceException(key+"必须为数组",400);
+        Object model=body.get("modelId");if(model!=null && !"null".equals(model.toString()) && number(model,"modelId",false)<0)throw new ServiceException("modelId不能为负数",400);
         for(String key:List.of("inputExample","inputExampleEn","promptStructList"))if(body.get(key)!=null && !(body.get(key) instanceof JSONArray || body.get(key) instanceof List<?>))throw new ServiceException(key+"必须为数组",400);
         for(String key:List.of("inputExample","inputExampleEn"))if(body.getJSONArray(key)!=null)for(Object item:body.getJSONArray(key))if(!(item instanceof String))throw new ServiceException(key+"必须为字符串数组",400);
         if(body.getJSONArray("promptStructList")!=null)for(Object item:body.getJSONArray("promptStructList")) {
             if(!(item instanceof JSONObject part) || !(part.get("promptKey") instanceof String) || !(part.get("promptValue") instanceof String))throw new ServiceException("promptStructList必须包含promptKey/promptValue字符串",400);
         }
+    }
+    private void bindKnowledge(AgentRecord row,JSONObject request,String permission){
+        if(knowledgeBindings!=null){knowledgeBindings.replace(row,request,permission);return;}
+        for(String field:List.of("datasetList","maasDatasetList"))if(request.getJSONArray(field)!=null&&!request.getJSONArray(field).isEmpty())throw new ServiceException("正式知识资源绑定端口尚未装配",503);
+    }
+    private void bindModel(AgentRecord row,JSONObject request){
+        if(!request.containsKey("modelId"))return;var config=json(row.getConfigJson());Object value=request.get("modelId");
+        if(value==null || "null".equals(value.toString()) || number(value,"modelId",false)==0){config.remove("modelVersionId");config.remove("modelRevision");config.put("modelBindingStatus","unconfigured");}
+        else{if(modelBindings==null)throw new ServiceException("中心模型绑定端口尚未装配",503);config.putAll(modelBindings.resolve(row.getSpaceId(),number(value,"modelId",true)));}
+        row.setConfigJson(config.toJSONString(JSONWriter.Feature.WriteMapNullValue));
     }
     private static boolean multiInput(WorkflowRecord workflow) {
         var nodes=json(workflow.getCanvasJson()).getJSONArray("nodes");if(nodes==null)return false;

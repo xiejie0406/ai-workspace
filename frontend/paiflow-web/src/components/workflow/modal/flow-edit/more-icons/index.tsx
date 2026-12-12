@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import { uploadOwnedImage } from '@/utils/owned-image-upload';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { Button, Upload, Slider, Input, message, Spin } from 'antd';
 import { avatarImageGenerate } from '@/services/common';
 import { getFixedUrl, getAuthorization } from '@/components/workflow/utils';
@@ -330,18 +331,49 @@ function index(props): React.ReactElement {
     }
   }, []);
 
+  const activeImageGeneration = useRef<AbortController | null>(null);
+  const imageDescriptionRef = useRef(generateImageDescription);
+  imageDescriptionRef.current = generateImageDescription;
+  useEffect(
+    () => () => {
+      activeImageGeneration.current?.abort();
+      activeImageGeneration.current = null;
+    },
+    []
+  );
   function generateImage(): void {
-    if (loading) return;
+    if (loading || activeImageGeneration.current) return;
     if (!generateImageDescription?.trim()) {
       message.error('描述不能为空！');
       return;
     }
+    const controller = new AbortController();
+    activeImageGeneration.current = controller;
+    const description = generateImageDescription;
     setLoading(true);
-    avatarImageGenerate(generateImageDescription)
+    avatarImageGenerate(description, controller.signal)
       .then(data => {
+        if (
+          activeImageGeneration.current !== controller ||
+          controller.signal.aborted ||
+          imageDescriptionRef.current !== description
+        )
+          return;
         setGenerateImageObject(data);
       })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (
+          activeImageGeneration.current === controller &&
+          !controller.signal.aborted
+        )
+          message.error('图片生成失败或仍待核对，请查看中心运行记录');
+      })
+      .finally(() => {
+        if (activeImageGeneration.current === controller) {
+          activeImageGeneration.current = null;
+          setLoading(false);
+        }
+      });
   }
 
   function handleOk(): void {
@@ -380,7 +412,7 @@ function index(props): React.ReactElement {
 
   const uploadProps = {
     name: 'file',
-    action: getFixedUrl('/image/upload'),
+    customRequest: uploadOwnedImage,
     headers: {
       Authorization: getAuthorization(),
     },

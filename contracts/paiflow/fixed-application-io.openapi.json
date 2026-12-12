@@ -1,0 +1,21 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "PaiFlow固定应用调用输入输出发现", "version": "1.0.0"},
+  "paths": {
+    "/paiflow/legacy/open-api/workflow-io-info-list": {
+      "get": {
+        "summary": "读取本密钥唯一固定应用的输入输出元数据",
+        "description": "使用现有调用密钥。仅本路由局部恢复当前有效拥有者身份，不接收通用Bearer。重复核验当前密钥、固定绑定、平台权限、空间、额度和正式API发布，不创建运行、不扣运行额度。",
+        "security": [{"PaiFlowInvocationKey": []}],
+        "responses": {
+          "200": {"description": "code=0信封，data只含唯一固定应用的IO元数据；不返回用户、凭据、完整画布或其他应用。"},
+          "401": {"description": "调用密钥无效、到期或撤销"},
+          "403": {"description": "当前拥有者/空间/平台权限或唯一绑定不允许"},
+          "409": {"description": "固定应用版本或正式发布已失效"},
+          "429": {"description": "调用请求额度已用尽"}
+        }
+      }
+    }
+  },
+  "components": {"securitySchemes": {"PaiFlowInvocationKey": {"type": "apiKey", "in": "header", "name": "X-PaiFlow-API-Key"}}}
+}

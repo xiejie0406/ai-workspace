@@ -1,6 +1,6 @@
 # PaiFlow Python 执行器
 
-本工程已经引入原 `core/workflow`、`agent`、`plugin/link`、`plugin/aitools`、`common` 中 427 个算法及 DTO 源文件，原 21 类节点注册表和各节点类均保留。没有引入原服务 `main.py`、管理 API 路由、部署脚本、env 或原外部联机测试；完整来源、引入 hash、13 处剥离的可执行示例和 130 个排除文件的理由在 `import-manifest.json`。Apache 2.0 `LICENSE`、`NOTICE` 沿用原项目。
+本工程已经引入原 `core/workflow`、`agent`、`plugin/link`、`plugin/aitools`、`common` 中 428 个算法及 DTO 源文件，原 21 类节点注册表和各节点类均保留。没有引入原服务 `main.py`、管理 API 路由、部署脚本、env 或原外部联机测试；完整来源、引入 hash、13 处剥离的可执行示例和 129 个排除文件的理由在 `import-manifest.json`。Apache 2.0 `LICENSE`、`NOTICE` 沿用原项目。
 
 真实原 `WorkflowEngineFactory` 已通过 `worker/engine_adapter.py` 接入 `TaskRunner`。原 `WorkflowDSL`、`Chains`、`VariablePool`、节点工厂、DFS/并行、分支、迭代引擎及原 callback 排序算法实际参与隔离运行；没有编写替代的四节点引擎。当前保留 9 类纯节点路径及 12 类受控消费者，完整 21 类由原类和原 Factory 注册；消费者存在不代表正式能力已就绪。变量要求真实持久作用域，模型/代码/知识/子流程/插件/Agent/数据/RPA 要求中心受控端口和真实 Producer，缺失时明确拒绝。顶层 Spark/OpenAI chat沿用旧准入；V4固定任务新增参数提取Prompt/FunctionCall、决策三模式及动态问答连续检查点的受控HTTP消费，保留原算法。仅函数parameters明确Schema域允许业务属性名和default，普通事件凭据边界不放宽。旧静态问答V3/无V4标记仍保留限制，混合资源迭代、历史V2、多模态、主动重试及未绑定外部Schema引用仍未准入；Agent ReAct等继续接线。数据库结构模式及 CUSTOM 原占位符替换已接中心受控操作，环境由 assignment.dataEnvironment 固定为1/2；中心当前支持单逻辑表语法，任意原PG SQL仍有兼容缺口，不宣称全部恢复。最新技术检查和实际业务状态只在[项目核对记录开头](../../文档/项目/PaiFlow工作流项目/设计资料核对记录.md)维护。
 
@@ -260,3 +260,7 @@ Worker 在中心租约与完整 Assignment 一致性核对之后、`execution/be
 Java Worker 的 Start、End、LLM、Plugin 四执行器和原 AITools schema/参数组装保留。本次将 AITools 的旧 `/versions`、`/http_run` 生产调用改接运行范围内的中心 resource/operation，验证固定工具版本、schema、读写分类、审批及终态 ACK；旧地址不再授予生产调用。独立 Java Worker 实际执行 `mvn -o -DskipTests compile`，87 份源文件编译成功；Python 实际仅 AST 解析 460 份生产源文件，无语法错误，21 原节点的直接方法均有对应。编译和方法保留不能证明真实调用完成。
 
 知识、专业 RAG、工具/MCP、父子流程、正式数据表事务、RPA 与隔离代码执行仍需中心的完整实体、受控资源和实际 Producer；数据库 CUSTOM SQL 的完整原语法兼容仍有缺口。原上游已经缺失的服务不伪造为已补功能，明确拒绝亦不能归为单纯配置/测试失败。完整独立 Agent/Link/AITools 依赖锁继续分别保留，不混装版本。[Worker收口与模型接线交接](../../文档/项目/PaiFlow工作流项目/证据/2026-10-04-参考项目迁移核对/Worker收口与模型接线交接.md)只保留当时暂停及候选撤回范围；源码迁移现已继续，中心模型和工具接线的最新事实、检查及待验步骤唯一见[项目核对记录开头](../../文档/项目/PaiFlow工作流项目/设计资料核对记录.md#当前接续与登录循环修复)。当前仍不启动项目服务，不把隔离技术检查计为完整节点或页面业务验收。
+
+## 运行资源补迁
+
+已补齐 AITools 原 `api/schema/types.py`（语音及多模态服务的共享输入输出 DTO），以及 Link 的六份 JSON schema；这些资源进入安装包，来源字节与 hash 保存在 `import-manifest.json` 的 `resources`。旧控制面管理路由继续由 Java 中心承接，不在 Worker 启动原 API。DTO 和资源齐备不表示多模态、MCP 或真实渠道已完成接线。

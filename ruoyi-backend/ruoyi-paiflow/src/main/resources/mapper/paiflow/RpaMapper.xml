@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.RpaMapper">
+ <resultMap id="assistant" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="space_id" property="spaceId"/>
+  <result column="owner_user_id" property="ownerUserId"/><result column="platform_id" property="platformId"/>
+  <result column="assistant_name" property="assistantName"/><result column="credential_ref" property="credentialRef"/>
+  <result column="icon" property="icon"/><result column="remarks" property="remarks"/>
+  <result column="status" property="status"/><result column="revision" property="revision"/>
+  <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
+ </resultMap>
+ <select id="find" resultMap="assistant">SELECT * FROM paiflow_rpa_assistant WHERE id=#{id} AND deleted=0</select>
+ <select id="lock" resultMap="assistant">SELECT * FROM paiflow_rpa_assistant WHERE id=#{id} AND deleted=0 FOR UPDATE</select>
+ <select id="list" resultMap="assistant">SELECT * FROM paiflow_rpa_assistant WHERE space_id=#{space} AND deleted=0 AND assistant_name LIKE CONCAT('%',#{search},'%') ORDER BY update_time DESC,id DESC LIMIT 1001</select>
+ <insert id="insert" useGeneratedKeys="true" keyProperty="id">INSERT INTO paiflow_rpa_assistant(space_id,owner_user_id,platform_id,assistant_name,icon,remarks,credential_ref,status,revision,deleted,create_time,update_time) VALUES(#{spaceId},#{ownerUserId},#{platformId},#{assistantName},#{icon},#{remarks},#{credentialRef},1,0,0,UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="update">UPDATE paiflow_rpa_assistant SET assistant_name=#{assistantName},icon=#{icon},remarks=#{remarks},credential_ref=#{credentialRef},status=#{status},deleted=#{deleted},revision=revision+1,update_time=UTC_TIMESTAMP() WHERE id=#{id} AND revision=#{revision} AND deleted=0</update>
+ <select id="canvases" resultType="string">SELECT canvas_json FROM paiflow_workflow WHERE space_id=#{space} AND deleted=0 UNION ALL SELECT canvas_json FROM paiflow_workflow_version WHERE space_id=#{space} LIMIT 1001</select>
+</mapper>

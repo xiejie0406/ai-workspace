@@ -15,8 +15,15 @@ import static com.ruoyi.paiflow.service.ModelOperationPorts.*;
 public class ManagedModelInvocationPolicy implements InvocationPolicy {
     private final ManagedModelRuntime runtime;private final ModelRuntimeCatalog catalog;private final ModelOperationMapper operations;
     public ManagedModelInvocationPolicy(ManagedModelRuntime runtime,ModelRuntimeCatalog catalog,ModelOperationMapper operations){this.runtime=runtime;this.catalog=catalog;this.operations=operations;}
+    private com.ruoyi.paiflow.mapper.AgentStepMapper agentSteps;
+    private AgentStepModelBudget agentBudget;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    public void useAgentStepBudget(com.ruoyi.paiflow.mapper.AgentStepMapper mapper,AgentStepModelBudget budget){agentSteps=mapper;agentBudget=budget;}
+    private boolean sharesAgentModel(CallCandidate candidate){if(runs==null)return false;var run=runs.find(candidate.runId());if(run==null)return false;var task=ModelMessageSources.sourceObject(run.getAssignmentJson());var resources=task==null?null:task.getJSONObject("resourceSnapshots");if(resources==null)return false;for(var entry:resources.entrySet())if(entry.getKey().startsWith("agent:")&&entry.getValue() instanceof JSONObject descriptor&&Objects.equals(descriptor.get("modelResourceId"),candidate.resourceId()))return true;return false;}
     private org.springframework.beans.factory.ObjectProvider<RunHistoryService> histories;
     private com.ruoyi.paiflow.mapper.RunMapper runs;
+    private org.springframework.beans.factory.ObjectProvider<ModelImageSources> imageSources;
+    @org.springframework.beans.factory.annotation.Autowired public void useModelImages(org.springframework.beans.factory.ObjectProvider<ModelImageSources> value){imageSources=value;}
     @org.springframework.beans.factory.annotation.Autowired
     public void useHistory(org.springframework.beans.factory.ObjectProvider<RunHistoryService> value,com.ruoyi.paiflow.mapper.RunMapper runs){histories=value;this.runs=runs;}
     private JSONArray javaHistory(CallCandidate c,JSONObject node,Map<String,Object> inputs){
@@ -26,7 +33,7 @@ public class ManagedModelInvocationPolicy implements InvocationPolicy {
             if(run==null||!Objects.equals(run.getLeaseId(),c.leaseId())||!Objects.equals(run.getAttempt(),c.attempt())||!Objects.equals(run.getOwnerUserId(),c.ownerUserId())||!Objects.equals(run.getSpaceId(),c.spaceId())||!Objects.equals(run.getWorkflowVersionId(),c.workflowVersionId())||!"java".equals(run.getEngineProfile()))throw error("Java模型历史候选偏离当前中心运行",403);
             var task=ModelMessageSources.sourceObject(run.getAssignmentJson());if(!Objects.equals(task.get("dslHash"),c.dslHash())||!ToolSchema.same(task.get("input"),ModelMessageSources.sourceObject(c.inputJson())))throw error("Java模型历史候选固定输入/图不一致",403);
             if(history.executionContext(run)!=null){
-                var proof=history.javaSnapshot(run,node,inputs);
+                var frozen=c.javaHistoryJson()==null?null:JSON.parseObject(c.javaHistoryJson());var proof=history.javaSnapshot(run,node,inputs,NodeRetryPolicy.ordinal(frozen==null?null:frozen.get("nodeAttempt")));
                 if(c.javaHistoryJson()==null||!Objects.equals(RunJsonBoundary.canonicalFull(proof),c.javaHistoryJson()))throw error("Java模型历史候选不是中心已核冻结快照",403);
                 return proof.getJSONArray("history");
             }
@@ -36,11 +43,11 @@ public class ManagedModelInvocationPolicy implements InvocationPolicy {
         return new JSONArray();
     }
     private void pythonHistory(CallCandidate c,JSONObject node){
-        if(!PythonModelHistorySemantics.legacy(node)){
+        if(!PythonModelHistorySemantics.enabled(node)){
             if(c.pythonHistoryJson()!=null)throw error("Python模型候选历史不属于固定节点",403);
             return;
         }
-        PythonModelHistorySemantics.requireLegacy(node);
+        PythonModelHistorySemantics.requireSnapshot(node);
         var history=histories==null?null:histories.getIfAvailable();
         if(history==null || runs==null)throw error("Python模型历史来源端口未装配",503);
         var run=runs.find(c.runId());
@@ -53,7 +60,7 @@ public class ManagedModelInvocationPolicy implements InvocationPolicy {
                 || !ToolSchema.same(node,DataWorkerOperationService.find(task.getJSONObject("dsl"),c.nodeId()))
                 || !Objects.equals(c.resourceId(),node.getJSONObject("data").getJSONObject("nodeParam").get("modelResourceId")))
             throw error("Python模型历史候选固定图/输入/资源不一致",403);
-        var proof=history.pythonSnapshot(run,node);
+        var proof=history.pythonSnapshot(run,node,c.iterationId());
         if(c.pythonHistoryJson()==null || !Objects.equals(RunJsonBoundary.canonicalFull(proof),c.pythonHistoryJson()))
             throw error("Python模型历史候选不是中心已核冻结窗口",403);
     }
@@ -97,6 +104,16 @@ public class ManagedModelInvocationPolicy implements InvocationPolicy {
             if(!"[]".equals(c.checkpointSourcesJson()))throw error("Java模型检查点消息尚未接通",503);
             var inputs=javaValues(node,c.verifiedInputsJson());expected=JavaModelSemantics.messages(node,inputs,javaHistory(c,node,inputs));
         }else {if(c.javaHistoryJson()!=null)throw error("Python模型候选不能包含Java历史事实",403);pythonHistory(c,node);expected=c.verifiedInputsJson()==null?ModelMessageSources.expected(node,ModelMessageSources.sourceObject(c.inputJson()),ModelMessageSources.sourceArray(c.eventsJson()),JSON.parseArray(c.checkpointSourcesJson())):ModelMessageSources.expected(node,ModelMessageSources.verifiedValues(node,c.verifiedInputsJson()),JSON.parseArray(c.checkpointSourcesJson()));}
+        if("python".equals(c.engineProfile())&&PythonModelHistorySemantics.v2(node)){
+            var history=histories==null?null:histories.getIfAvailable();if(history==null||runs==null)throw error("Python V2历史端口未装配",503);
+            expected=history.pythonV2Messages(runs.find(c.runId()),node,expected,c.iterationId());
+        }
+        if("python".equals(c.engineProfile())&&ModelImageSources.imageNode(node)){
+            if(c.verifiedInputsJson()==null||runs==null)throw error("图片模型缺少可信固定输入",503);
+            var values=ModelMessageSources.verifiedValues(node,c.verifiedInputsJson());expected=ModelImageSources.expected(node,values,expected);
+            if(c.imageSourcesJson()!=null){var source=imageSources==null?null:imageSources.getIfAvailable();if(source==null)throw error("逐次图片固定来源未装配",503);source.requireCall(c);}
+            else{var run=runs.find(c.runId());var resources=run==null?null:JSON.parseObject(run.getAssignmentJson()).getJSONObject("resourceSnapshots");var refs=resources==null?null:resources.getJSONObject("modelImageInputs");String image=ModelImageSources.hasImages(JSONObject.of("messages",expected))?ModelImageSources.checked(values.get("SYSTEM_IMAGE")):null;if(image!=null&&(refs==null||!Objects.equals(refs.get(c.nodeId()),image)||resources.getJSONObject("attachmentFiles")==null||!resources.getJSONObject("attachmentFiles").containsKey(image.substring("paiflow-file:".length()))))throw error("图片模型没有Run固定对象来源",403);}
+        }
         if(!canonical(expected,REQUEST_BYTES).equals(canonical(parameters.get("messages"),REQUEST_BYTES)))throw error("模型消息与中心输入/固定节点/完成事件不一致",403);
         if("java".equals(c.engineProfile())){javaOutputBudget(parameters.getJSONObject("options"),p);return p;}
         long tokens=integer(parameters.getJSONObject("options").get("maxTokens"),1,p.getMaxTokens(),"maxTokens");
@@ -107,11 +124,17 @@ public class ManagedModelInvocationPolicy implements InvocationPolicy {
         return p;
     }
     @Override public CallPermit approveCall(CallCandidate c){
-        var p=callProfile(c);var records=operations.forRunResource(c.runId(),c.resourceId());if(records.size()>=p.getMaxCalls())throw error("模型运行调用次数预算耗尽",429);
-        long reserved=0;for(var row:records){if("java".equals(c.engineProfile())){var approval=JSON.parseObject(row.getApprovalJson());if(approval==null || approval.getJSONObject("candidate")==null || !"java".equals(approval.getJSONObject("candidate").get("engineProfile")))throw error("Java模型账本缺少中心私有引擎事实",403);}reserved=addBudget(reserved,reservation(JSON.parseObject(row.getParametersJson()),c.engineProfile(),p.getProviderDefaultMaxTokens()));}
-        long tokens=reservation(JSON.parseObject(c.parametersJson()),c.engineProfile(),p.getProviderDefaultMaxTokens());if(reserved>p.getMaxTokens() || tokens>p.getMaxTokens()-reserved)throw error("模型运行token预留预算耗尽",429);
+        var p=callProfile(c);requireRunBudget(c,p);
         Instant end=callDeadline(JSON.parseObject(c.parametersJson()),p.getTimeoutSeconds(),c.deadline(),Instant.now());return new CallPermit(c.fingerprint(),callApproval(c,p),end);
     }
+    /** 调用方由ModelOperationService持有同Run锁；尚未落库的本次调用只加一次。 */
+    void requireRunBudget(CallCandidate c,ModelRuntimeProperties.Profile p){
+        var records=operations.forRunResource(c.runId(),c.resourceId());boolean shared=sharesAgentModel(c);if(shared&&(agentSteps==null||agentBudget==null))throw error("Agent与普通模型共享预算端口未装配",503);long calls=shared?agentSteps.modelCalls(c.runId(),c.resourceId()):records.size();if(calls>=p.getMaxCalls())throw error("模型运行调用次数预算耗尽",429);
+        long reserved=0,imageReserved=0;for(var row:records){if("java".equals(c.engineProfile())){var approval=JSON.parseObject(row.getApprovalJson());if(approval==null || approval.getJSONObject("candidate")==null || !"java".equals(approval.getJSONObject("candidate").get("engineProfile")))throw error("Java模型账本缺少中心私有引擎事实",403);}reserved=addBudget(reserved,reservation(JSON.parseObject(row.getParametersJson()),c.engineProfile(),p.getProviderDefaultMaxTokens()));imageReserved=addBudget(imageReserved,imageBytes(c.runId(),JSON.parseObject(row.getParametersJson()),ModelImageSources.operationSnapshot(row.getApprovalJson())));}
+        if(shared)reserved=agentBudget.reserved(c.runId(),c.resourceId(),c.provider(),p.getProviderDefaultMaxTokens());
+        reserved=addBudget(reserved,imageReserved);var currentParameters=JSON.parseObject(c.parametersJson());long currentImages=imageBytes(c.runId(),currentParameters,c.imageSourcesJson());if(currentImages+canonical(currentParameters,REQUEST_BYTES).getBytes(java.nio.charset.StandardCharsets.UTF_8).length>p.getMaxRequestBytes())throw error("图片实际请求超过批准字节预算",413);long tokens=addBudget(reservation(currentParameters,c.engineProfile(),p.getProviderDefaultMaxTokens()),currentImages);if(reserved>p.getMaxTokens() || tokens>p.getMaxTokens()-reserved)throw error("模型运行token预留预算耗尽",429);
+    }
+    private long imageBytes(String runId,JSONObject parameters,String snapshot){if(!ModelImageSources.hasImages(parameters))return 0;if(runs==null)throw error("图片运行预算来源未装配",503);var run=runs.find(runId);if(run==null)throw error("图片运行预算来源缺失",409);return ModelImageSources.reservedBytes(parameters,ModelImageSources.withCallSnapshot(JSON.parseObject(run.getAssignmentJson()).getJSONObject("resourceSnapshots"),snapshot));}
     static long reservedTokens(JSONObject options){long n=integer(options.get("maxTokens"),1,Long.MAX_VALUE,"maxTokens");var extra=options.getJSONObject("extraParams");for(String key:List.of("max_tokens","max_completion_tokens"))if(extra.containsKey(key))n=Math.max(n,integer(extra.get(key),1,Long.MAX_VALUE,key));return n;}
     static long reservation(JSONObject parameters){return Math.addExact(reservedTokens(parameters.getJSONObject("options")),canonical(parameters,REQUEST_BYTES).getBytes(java.nio.charset.StandardCharsets.UTF_8).length);}
     /** Java 的 n 和省略 max_tokens 的核证上限只用于预算；不改八项原 wire options。 */

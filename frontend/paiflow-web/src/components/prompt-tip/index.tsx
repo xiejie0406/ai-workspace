@@ -227,21 +227,46 @@ const PromptTry = ({
   }, [flag, status, item]);
 
   // plugin: 用户获取插件的访问令牌
+  const pluginAuthorizationEpoch = useRef(0);
+  const pluginAuthorizationBusy = useRef(false);
+  useEffect(
+    () => () => {
+      pluginAuthorizationEpoch.current++;
+      pluginAuthorizationBusy.current = false;
+    },
+    [infoId, flag, status]
+  );
   const installPluginFn = async () => {
+    if (pluginAuthorizationBusy.current) return;
+    const epoch = ++pluginAuthorizationEpoch.current;
+    pluginAuthorizationBusy.current = true;
     try {
       await localforage.setItem('infoId', String(infoId));
-      const _url = await installPlugin(infoId as number, '/plugin/create');
-      if (_url) {
+      if (epoch !== pluginAuthorizationEpoch.current) return;
+      const authorization = await installPlugin(
+        infoId as number,
+        '/plugin/create'
+      );
+      if (epoch === pluginAuthorizationEpoch.current && authorization) {
         message.warning(
           t('configBase.promptTip.pluginNeedsUserAuthorization'),
           0.5,
           () => {
-            window.location.href = _url;
+            if (epoch !== pluginAuthorizationEpoch.current) return;
+            try {
+              authorization.redirect();
+            } catch {
+              message.error('插件授权意向已失效，请重新核对');
+            }
           }
         );
       }
     } catch (e) {
-      console.log(e);
+      if (epoch === pluginAuthorizationEpoch.current)
+        message.error('插件授权未配置或本次意向待核对');
+    } finally {
+      if (epoch === pluginAuthorizationEpoch.current)
+        pluginAuthorizationBusy.current = false;
     }
   };
 

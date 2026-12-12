@@ -9,7 +9,7 @@ public final class ModelOperationOptions {
     private ModelOperationOptions() {}
     private static final Set<String> EXTRA=Set.of("temperature","top_p","max_tokens","presence_penalty","frequency_penalty","seed","stop","n","response_format","stream_options","logprobs","top_logprobs","user","tools","tool_choice","functions","function_call","parallel_tool_calls","max_completion_tokens","reasoning_effort","store","metadata","audio","modalities","prediction","service_tier");
     public static JSONObject fromNode(JSONObject p){
-        var effective=ModelNodeOptions.effective(p);if(effective.getJSONObject("enableChatHistoryV2").getBooleanValue("isEnabled"))throw error("Python V2会话历史资源尚未接通",503);
+        var effective=ModelNodeOptions.effective(p);
         var result=JSONObject.of("temperature",effective.get("temperature"),"maxTokens",effective.get("maxTokens"),"topK",effective.get("topK"),"patchId",effective.get("patch_id"),"respFormat",effective.get("respFormat"),"searchDisable",effective.get("searchDisable"),"extraParams",effective.get("extraParams"));
         ModelOperationJson.canonical(result,ModelOperationJson.REQUEST_BYTES);return ModelOperationJson.copy(result);
     }
@@ -43,7 +43,7 @@ public final class ModelOperationOptions {
         RunJsonBoundary.fields(parameters,required,fc?Set.of():Set.of("timeoutSeconds"));
         if(!("openai".equals(parameters.get("provider")) || "xinghuo".equals(parameters.get("provider"))) || !mode.equals(parameters.get("mode")) || fc && !"xinghuo".equals(parameters.get("provider")))throw error("调用模式与固定原节点不一致",503);
         if(!(parameters.get("messages") instanceof List<?> messages) || messages.isEmpty())throw error("模型messages不能为空",400);
-        for(Object raw:messages){if(!(raw instanceof Map<?,?> message) || !Set.of("system","user").contains(message.get("role")) || !(message.get("content") instanceof String) || !message.keySet().equals(Set.of("role","content")))throw error("历史/工具调用/多模态消息来源尚未接通",503);}
+        for(Object raw:messages){if(!(raw instanceof Map<?,?> message)||!(message.get("content") instanceof String))throw error("模型消息须为有界文本",400);boolean v2=PythonModelHistorySemantics.v2(node);if(ModelImageSources.imageNode(node)&&"user".equals(message.get("role"))&&"image".equals(message.get("content_type"))&&message.keySet().equals(Set.of("role","content","content_type"))){ModelImageSources.checked(message.get("content"));continue;}if(!((v2?Set.of("system","user","assistant"):Set.of("system","user")).contains(message.get("role")))||!(message.keySet().equals(Set.of("role","content"))||v2&&message.keySet().equals(Set.of("role","content","content_type"))&&"text".equals(message.get("content_type"))))throw error("模型消息不是已接通的原历史文本形状",503);}
         if(!(parameters.get("options") instanceof JSONObject options))throw error("模型options必须为对象",400);
         var optionKeys=new HashSet<>(Set.of("temperature","maxTokens","topK","patchId","respFormat","searchDisable","extraParams"));if(fc){optionKeys.add("questionType");optionKeys.add("functionChoice");}RunJsonBoundary.fields(options,optionKeys,Set.of());
         JSONObject expected=forNode(node);

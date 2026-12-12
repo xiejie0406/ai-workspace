@@ -19,18 +19,25 @@ def json_bytes(value):
 
 
 def check_binding(data, expected, fields):
-    if not isinstance(data, dict) or set(data) != BINDING_FIELDS | set(fields):
+    optional = {'nodeAttempt'} if expected.get('nodeAttempt', 0) else set()
+    if isinstance(data, dict) and fields == FRAME_FIELDS and ('stopped' in data or 'proofId' in data):
+        optional |= {'stopped', 'proofId'}
+    if isinstance(data, dict) and fields == FRAME_FIELDS and 'nodeFailure' in data:
+        optional.add('nodeFailure')
+    if not isinstance(data, dict) or set(data) != BINDING_FIELDS | set(fields) | optional:
         raise CenterUnavailable()
     for name in BINDING_FIELDS - {'attempt', 'iterationId'}:
         if (not isinstance(data[name], str) or not data[name]
                 or len(data[name]) > (128 if name == 'operationId' else 256)):
             raise CenterUnavailable()
+    if 'nodeAttempt' in optional and (type(data.get('nodeAttempt')) is not int or data['nodeAttempt'] < 1):
+        raise CenterUnavailable()
     if data['provider'] not in {'openai', 'xinghuo'} or not re.fullmatch('[a-f0-9]{64}', data['dslHash']):
         raise CenterUnavailable()
     if type(data['attempt']) is not int or data['attempt'] < 1:
         raise CenterUnavailable()
     if data['iterationId'] is not None and (not isinstance(data['iterationId'], str)
-            or not data['iterationId'] or len(data['iterationId']) > 256):
+            or not data['iterationId'] or len(data['iterationId']) > 2048):
         raise CenterUnavailable()
     for name, value in expected.items():
         if type(data.get(name)) is not type(value) or data[name] != value:
@@ -59,6 +66,15 @@ def check_frames(data, expected, cursor, limit=64):
         raise CenterUnavailable()
     if data['operationState'] == 'COMPLETED' and (finish is None or data['failureKind'] is not None):
         raise CenterUnavailable()
+    if 'stopped' in data:
+        if (type(data['stopped']) is not bool or data['proofId'] is not None
+                and (not isinstance(data['proofId'], str) or not 1 <= len(data['proofId']) <= 512)
+                or data['stopped'] and (data['operationState'] not in {'COMPLETED', 'FAILED', 'CANCELLED'} or not data['proofId'])
+                or not data['stopped'] and data['proofId'] is not None):
+            raise CenterUnavailable()
+    if 'nodeFailure' in data:
+        from .node_failure import check_node_failure
+        check_node_failure(data, 'operationState')
     for frame in data['frames']:
         if not isinstance(frame, dict) or len(json_bytes(frame)) > 64 * 1024:
             raise WorkerError('FRAME_BUDGET_EXCEEDED', '模型原帧超过共享预算')

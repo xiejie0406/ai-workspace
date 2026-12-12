@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.paiflow.mapper.WechatBindingMapper">
+ <resultMap id="binding" type="java.util.LinkedHashMap">
+  <id column="id" property="id"/><result column="component_app_id" property="componentAppId"/><result column="authorizer_app_id" property="authorizerAppId"/>
+  <result column="space_id" property="spaceId"/><result column="owner_user_id" property="ownerUserId"/><result column="agent_id" property="agentId"/><result column="agent_revision" property="agentRevision"/>
+  <result column="state" property="state"/><result column="revision" property="revision"/><result column="credential_version" property="credentialVersion"/>
+  <result column="encryption_key_id" property="encryptionKeyId"/><result column="token_nonce" property="tokenNonce" javaType="_byte[]"/><result column="token_ciphertext" property="tokenCiphertext" javaType="_byte[]"/>
+  <result column="access_expires_at" property="accessExpiresAt" javaType="java.time.LocalDateTime"/><result column="last_event_at" property="lastEventAt"/><result column="local_revoked_at" property="localRevokedAt"/>
+  <result column="provider_receipt_hash" property="providerReceiptHash"/><result column="purpose_alias" property="purposeAlias"/><result column="purpose_version" property="purposeVersion"/>
+ </resultMap>
+ <resultMap id="event" type="java.util.LinkedHashMap">
+  <id column="event_hash" property="eventHash"/><result column="component_app_id" property="componentAppId"/><result column="authorizer_app_id" property="authorizerAppId"/>
+  <result column="info_type" property="infoType"/><result column="provider_created_at" property="providerCreatedAt"/><result column="state" property="state"/><result column="attempts" property="attempts"/>
+  <result column="binding_id" property="bindingId"/><result column="space_id" property="spaceId"/><result column="owner_user_id" property="ownerUserId"/><result column="agent_id" property="agentId"/>
+  <result column="outcome_code" property="outcomeCode"/><result column="update_time" property="updateTime" javaType="java.time.LocalDateTime"/>
+ </resultMap>
+ <select id="binding" resultMap="binding">SELECT * FROM paiflow_wechat_binding WHERE component_app_id=#{component} AND authorizer_app_id=#{authorizer}</select>
+ <select id="lockBinding" resultMap="binding">SELECT * FROM paiflow_wechat_binding WHERE component_app_id=#{component} AND authorizer_app_id=#{authorizer} FOR UPDATE</select>
+ <select id="bindingById" resultMap="binding">SELECT * FROM paiflow_wechat_binding WHERE id=#{id}</select>
+ <select id="byBot" resultMap="binding">SELECT * FROM paiflow_wechat_binding WHERE space_id=#{space} AND agent_id=#{agent} ORDER BY update_time DESC LIMIT 101</select>
+ <insert id="insertBinding">INSERT INTO paiflow_wechat_binding(id,component_app_id,authorizer_app_id,space_id,owner_user_id,agent_id,agent_revision,state,revision,credential_version,encryption_key_id,token_nonce,token_ciphertext,access_expires_at,last_event_at,local_revoked_at,provider_receipt_hash,purpose_alias,purpose_version,create_time,update_time) VALUES(#{id},#{componentAppId},#{authorizerAppId},#{spaceId},#{ownerUserId},#{agentId},#{agentRevision},'AUTHORIZED',0,#{credentialVersion},#{encryptionKeyId},#{tokenNonce},#{tokenCiphertext},#{accessExpiresAt},#{lastEventAt},0,#{providerReceiptHash},#{purposeAlias},#{purposeVersion},UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="updateBinding">UPDATE paiflow_wechat_binding SET space_id=#{spaceId},owner_user_id=#{ownerUserId},agent_id=#{agentId},agent_revision=#{agentRevision},state='AUTHORIZED',revision=revision+1,credential_version=#{credentialVersion},encryption_key_id=#{encryptionKeyId},token_nonce=#{tokenNonce},token_ciphertext=#{tokenCiphertext},access_expires_at=#{accessExpiresAt},last_event_at=#{lastEventAt},provider_receipt_hash=#{providerReceiptHash},purpose_alias=#{purposeAlias},purpose_version=#{purposeVersion},update_time=UTC_TIMESTAMP() WHERE id=#{id} AND revision=#{revision}</update>
+ <update id="revokeBinding">UPDATE paiflow_wechat_binding SET state=#{state},revision=revision+1,last_event_at=#{eventTime},local_revoked_at=#{localTime},update_time=UTC_TIMESTAMP() WHERE id=#{id} AND revision=#{revision}</update>
+ <select id="event" resultMap="event">SELECT * FROM paiflow_wechat_event WHERE event_hash=#{hash}</select>
+ <select id="lockEvent" resultMap="event">SELECT * FROM paiflow_wechat_event WHERE event_hash=#{hash} FOR UPDATE</select>
+ <insert id="insertEvent">INSERT INTO paiflow_wechat_event(event_hash,component_app_id,authorizer_app_id,info_type,provider_created_at,state,attempts,space_id,owner_user_id,agent_id,create_time,update_time) VALUES(#{eventHash},#{componentAppId},#{authorizerAppId},#{infoType},#{providerCreatedAt},'PROCESSING',1,#{spaceId},#{ownerUserId},#{agentId},UTC_TIMESTAMP(),UTC_TIMESTAMP())</insert>
+ <update id="finishEvent">UPDATE paiflow_wechat_event SET state=#{state},outcome_code=#{outcome},binding_id=#{binding},update_time=UTC_TIMESTAMP() WHERE event_hash=#{hash} AND state='PROCESSING'</update>
+ <update id="retryPureEvent">UPDATE paiflow_wechat_event SET state='PROCESSING',attempts=attempts+1,update_time=UTC_TIMESTAMP() WHERE event_hash=#{hash} AND attempts&lt;3 AND info_type IN('component_verify_ticket','unauthorized') AND (state='FAILED' OR state='PROCESSING' AND update_time&lt;#{cutoff})</update>
+</mapper>

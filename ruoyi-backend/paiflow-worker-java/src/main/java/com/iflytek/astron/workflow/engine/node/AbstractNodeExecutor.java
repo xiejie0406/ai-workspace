@@ -1,6 +1,8 @@
 package com.iflytek.astron.workflow.engine.node;
 
 import com.ruoyi.paiflow.worker.service.ExecutionScope;
+import com.ruoyi.paiflow.worker.service.JavaNodeAttemptScope;
+import com.ruoyi.paiflow.worker.service.WorkerException;
 
 import cn.hutool.core.util.BooleanUtil;
 import com.alibaba.fastjson2.JSON;
@@ -38,35 +40,21 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
         ExecutionScope.current();
         Node node = nodeState.node();
 
-        // 执行次数
-        int executeTime = node.getExecutedCount().addAndGet(1);
         RetryConfig retryConfig = node.getData().getRetryConfig();
-        if (retryConfig == null) {
-            // 没有重试相关配置，直接执行（无超时控制）
-            return this.doExecute(nodeState);
-        }
-
-        // 有配置就使用超时控制（无论是否重试）
-        if (!BooleanUtil.isTrue(retryConfig.getShouldRetry())) {
-            // 不支持重试，但支持超时控制
-            return this.doExecuteWithTimeout(nodeState, retryConfig);
-        }
-
-        // 支持重试 + 超时控制
+        int maxRetries=retryConfig!=null&&BooleanUtil.isTrue(retryConfig.getShouldRetry())&&retryConfig.getMaxRetries()!=null?retryConfig.getMaxRetries():0;
+        if(maxRetries<0)throw new WorkerException("VERSION_CONFLICT","固定重试次数不能为负数");
         while (true) {
-            NodeRunResult res = this.doExecuteWithTimeout(nodeState, retryConfig);
-            NodeExecStatusEnum executeRes = res.getStatus();
-            if (executeRes.isSuccess()) {
-                return res;
+            ExecutionScope.current();
+            int ordinal=node.getExecutedCount().getAndIncrement();
+            NodeRunResult res;
+            try(var attempt=JavaNodeAttemptScope.open(node.getId(),ordinal)) {
+                res=retryConfig==null?doExecute(nodeState):doExecuteWithTimeout(nodeState,retryConfig);
             }
-
-            if (executeTime > retryConfig.getMaxRetries()) {
-                // 超过重试次数
-                return res;
-            }
-            // 退避等待
-            this.handleRetryWait(retryConfig, executeTime);
-            executeTime = node.getExecutedCount().addAndGet(1);
+            if(res.getStatus()==null||res.getStatus().isSuccess())return res;
+            // 真实操作已登记但未停止时，不允许重派或以customOutput继续下游。
+            ExecutionScope.current().requireNodeFailureStopped(node.getId(),ordinal);
+            if(ordinal>=maxRetries)try(var attempt=JavaNodeAttemptScope.open(node.getId(),ordinal)){return finalErrorResponse(nodeState,res);}
+            this.handleRetryWait(retryConfig,ordinal+1);
         }
     }
 
@@ -74,6 +62,7 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
         if (retryConfig.getRetryInterval() == null || retryConfig.getRetryInterval() <= 0) {
             return;
         }
+        if(!Float.isFinite(retryConfig.getRetryInterval()))throw new WorkerException("VERSION_CONFLICT","固定退避间隔须有限");
 
         long intervalMillis = (long) (retryConfig.getRetryInterval() * 1000);
         long waitTime;
@@ -88,10 +77,12 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
                 waitTime = intervalMillis;
                 break;
             case 1: // 线性退避
-                waitTime = intervalMillis * retryCount;
+                try{waitTime = Math.multiplyExact(intervalMillis,retryCount);}catch(ArithmeticException overflow){throw new WorkerException("VERSION_CONFLICT","线性退避溢出",overflow);}
                 break;
             case 2: // 指数退避
-                waitTime = (long) (intervalMillis * Math.pow(2, retryCount - 1));
+                double exponential=intervalMillis * Math.pow(2, retryCount - 1);
+                if(!Double.isFinite(exponential)||exponential>Long.MAX_VALUE)throw new WorkerException("VERSION_CONFLICT","指数退避溢出");
+                waitTime = (long) exponential;
                 break;
             default:
                 waitTime = intervalMillis;
@@ -99,10 +90,11 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
 
         if (waitTime > 0) {
             try {
-                Thread.sleep(waitTime);
+                while(waitTime>0){ExecutionScope.current();long slice=Math.min(50,waitTime);long started=System.nanoTime();Thread.sleep(slice);waitTime-=Math.max(1,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started));}
             } catch (InterruptedException e) {
                 log.warn("Retry wait interrupted", e);
                 Thread.currentThread().interrupt();
+                throw new WorkerException("RUN_CANCELLED","重试退避已中断",e);
             }
         }
     }
@@ -112,13 +104,20 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
             // 设置了超时时间的场景
             try {
                 return AsyncUtil.callWithTimeLimit(retryConfig.toMillis(), TimeUnit.MILLISECONDS,
-                        () -> this.doExecute(nodeState));
-            } catch (TimeoutException | InterruptedException e) {
+                        JavaNodeAttemptScope.capture(() -> this.doExecute(nodeState)));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();throw new WorkerException("RUN_CANCELLED","节点等待已中断",e);
+            } catch (TimeoutException e) {
+                ExecutionScope scope=ExecutionScope.current();
+                int ordinal=JavaNodeAttemptScope.ordinal(nodeState.node().getId());
+                JavaNodeAttemptScope.invalidate();
+                scope.stopNodeAttempt(nodeState.node().getId(),ordinal);
                 // 返回超时异常
                 NodeRunResult result = new NodeRunResult();
                 result.setError(new NodeCustomException(ErrorCode.TIMEOUT_ERROR));
                 return errorResponse(nodeState, result);
             } catch (Exception e) {
+                rethrowControlled(e);
                 // 节点执行出现了非预期的异常
                 NodeRunResult result = new NodeRunResult();
                 result.setError(new NodeCustomException(ErrorCode.NODE_RUN_ERROR, e.getMessage()));
@@ -151,7 +150,7 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
             NodeRunResult executeRes = executeNode(nodeStage, resolvedInputs);
 
             // Store outputs to variable pool
-            storeOutputs(node, executeRes.getOutputs(), variablePool);
+            JavaNodeAttemptScope.write(()->storeOutputs(node, executeRes.getOutputs(), variablePool));
 
             // Node 执行结束，结果回传
             if (executeRes.getStatus() == null || executeRes.getStatus().isSuccess()) {
@@ -167,6 +166,7 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
             result.setError(e);
             return errorResponse(nodeStage, result);
         } catch (Exception e) {
+            rethrowControlled(e);
             log.error("Exception executing node {}: {}", nodeId, e.getMessage(), e);
             NodeRunResult result = new NodeRunResult();
             result.setInputs(resolvedInputs);
@@ -300,6 +300,14 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
      * @return 节点执行状态枚举值
      */
     private NodeRunResult errorResponse(NodeState nodeState, NodeRunResult result) {
+        if(JavaNodeAttemptScope.bound()) {
+            // 中间轮只保留失败，不提前写customOutput或发最终错误分支事件。
+            result.setStatus(NodeExecStatusEnum.ERR_RETRY);
+            return result;
+        }
+        return finalErrorResponse(nodeState,result);
+    }
+    private NodeRunResult finalErrorResponse(NodeState nodeState,NodeRunResult result) {
         ExecutionScope.current();
         Node node = nodeState.node();
         RetryConfig retryConfig = node.getData().getRetryConfig();
@@ -316,7 +324,7 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
             return result;
         }
 
-        ErrorStrategyEnum errorStrategy = ErrorStrategyEnum.fromCode(retryConfig.getErrorStrategy());
+        ErrorStrategyEnum errorStrategy = ErrorStrategyEnum.fromCode(retryConfig.getErrorStrategy()==null?0:retryConfig.getErrorStrategy());
         Map<String, Object> customOutput = retryConfig.getCustomOutput();
         if (errorStrategy == ErrorStrategyEnum.ERR_CODE) {
             // 错误码的场景
@@ -341,6 +349,15 @@ public abstract class AbstractNodeExecutor implements NodeExecutor {
             result.setStatus(NodeExecStatusEnum.ERR_INTERUPT);
             callback.onNodeInterrupt(FlowUtil.genInterruptEventId(), customOutput, node.getId(), node.getData().getNodeMeta().getAliasName(), e.getCode(), "interrupt", false);
             return result;
+        }
+    }
+    private static void rethrowControlled(Throwable failure) {
+        Throwable current=failure;
+        for(int depth=0;current!=null&&depth<32;depth++,current=current.getCause()) {
+            if(current instanceof WorkerException controlled) {
+                if(!"NODE_EXECUTION_FAILED".equals(controlled.getCode()))throw controlled;
+                return;
+            }
         }
     }
 }

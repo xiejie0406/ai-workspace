@@ -115,6 +115,7 @@ export const RpaCard = ({
         const result = await getRpaDetail(record.id);
         const formData = {
           id: result.id,
+          revision: result.revision,
           platformId: result.platformId,
           assistantName: result.assistantName,
           icon: result.icon,
@@ -130,7 +131,7 @@ export const RpaCard = ({
           title: t('rpa.deleteRpa'),
           content: t('rpa.deleteRpaConfirm'),
           onOk: () =>
-            deleteRpa(record.id).then(() => {
+            deleteRpa(record.id, record.revision).then(() => {
               refresh?.();
             }),
         });
