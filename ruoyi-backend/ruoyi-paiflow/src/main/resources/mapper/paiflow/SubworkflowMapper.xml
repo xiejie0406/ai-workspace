@@ -7,5 +7,7 @@
 <select id="nodeOperations" resultMap="operation">SELECT * FROM paiflow_subworkflow_operation WHERE parent_run_id=#{parent} AND parent_lease_id=#{lease} AND parent_attempt=#{attempt} AND node_id=#{node} LIMIT 2</select>
 <select id="request" resultMap="operation">SELECT * FROM paiflow_subworkflow_operation WHERE parent_run_id=#{parent} AND parent_lease_id=#{lease} AND parent_attempt=#{attempt} AND request_key_hash=#{key}</select>
 <select id="rootCount" resultType="long">SELECT COUNT(*) FROM paiflow_subworkflow_operation WHERE root_run_id=#{root}</select>
+<select id="eventTime" resultType="java.time.LocalDateTime">SELECT create_time FROM paiflow_run_event WHERE run_id=#{run} AND seq=#{seq}</select>
+<update id="recordTimeout">UPDATE paiflow_subworkflow_operation SET binding_json=#{binding} WHERE id=#{id} AND binding_json=#{expected}</update>
 <insert id="insert">INSERT INTO paiflow_subworkflow_operation(id,parent_run_id,parent_lease_id,parent_attempt,node_id,root_run_id,depth,child_run_id,child_workflow_id,child_version_id,request_key_hash,request_hash,binding_json,create_time) VALUES(#{id},#{parentRunId},#{parentLeaseId},#{parentAttempt},#{nodeId},#{rootRunId},#{depth},#{childRunId},#{childWorkflowId},#{childVersionId},#{requestKeyHash},#{requestHash},#{bindingJson},UTC_TIMESTAMP())</insert>
 </mapper>
