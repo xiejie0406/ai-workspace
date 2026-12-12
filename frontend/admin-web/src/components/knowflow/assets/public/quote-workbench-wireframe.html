@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 报价助手 — 工作台交互草图（完整版）</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f0f2f5; color: #1d2129; padding-bottom: 60px; }
+
+  /* 导航 */
+  .top-nav { background: #fff; border-bottom: 1px solid #e5e6eb; padding: 16px 32px; position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; }
+  .top-nav h1 { font-size: 18px; }
+  .top-nav .nav-links { display: flex; gap: 8px; }
+  .top-nav .nav-links a { padding: 4px 12px; border-radius: 4px; font-size: 13px; text-decoration: none; color: #165dff; border: 1px solid #e5e6eb; }
+  .top-nav .nav-links a:hover { background: #e8f3ff; }
+
+  /* 通用区块 */
+  .section { background: #fff; margin: 16px; border-radius: 8px; padding: 24px 28px; }
+  .section h2 { font-size: 17px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .section h3 { font-size: 15px; margin: 16px 0 10px; color: #1d2129; }
+
+  .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; margin-right: 4px; }
+  .tag.red { background: #fff2f0; color: #ff4d4f; }
+  .tag.green { background: #e8ffea; color: #00b42a; }
+  .tag.blue { background: #e8f3ff; color: #165dff; }
+  .tag.orange { background: #fff7e8; color: #ff7d00; }
+
+  .code { background: #f2f3f5; padding: 2px 6px; border-radius: 3px; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; color: #0fc6c2; }
+
+  /* 原因列表 */
+  .cause-list { list-style: none; }
+  .cause-list li { padding: 12px 16px; border-left: 3px solid #ff4d4f; background: #fff7f0; margin-bottom: 8px; border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.8; }
+  .cause-list li strong { color: #c9302c; }
+  .cause-list.fix li { border-left-color: #00b42a; background: #e8ffea; }
+  .cause-list.fix li strong { color: #00884a; }
+
+  /* 流程说明 */
+  .flow-steps { display: flex; flex-direction: column; gap: 8px; }
+  .flow-step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; border-radius: 6px; background: #fafbfc; }
+  .flow-step .no { width: 24px; height: 24px; border-radius: 50%; background: #165dff; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .flow-step .no.warn { background: #ff7d00; }
+  .flow-step .no.ok { background: #00b42a; }
+  .flow-step .txt { font-size: 13px; line-height: 1.8; }
+  .flow-step .txt strong { color: #1d2129; }
+  .flow-step .txt .hl { color: #165dff; font-weight: 500; }
+  .flow-step .txt .warn { color: #ff7d00; font-weight: 500; }
+  .flow-step .txt .err { color: #ff4d4f; font-weight: 500; }
+
+  /* ========== 草图框架 ========== */
+  .wireframe { border: 2px solid #e5e6eb; border-radius: 8px; overflow: hidden; margin: 16px 0; background: #fff; }
+
+  /* 三栏 */
+  .wf-layout { display: grid; grid-template-columns: 200px 1fr 280px; min-height: 520px; }
+
+  /* 左侧 */
+  .wf-left { background: #fafbfc; border-right: 1px solid #e5e6eb; display: flex; flex-direction: column; }
+  .wf-left .head { padding: 10px 12px; border-bottom: 1px solid #e5e6eb; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; }
+  .wf-left .search { margin: 6px 8px; padding: 5px 8px; border: 1px solid #e5e6eb; border-radius: 4px; font-size: 12px; }
+  .wf-left .new-btn { margin: 4px 8px 8px; padding: 6px; border: 1px dashed #165dff; color: #165dff; border-radius: 4px; text-align: center; font-size: 12px; cursor: pointer; background: #e8f3ff; }
+  .wf-left .group-label { padding: 4px 10px; font-size: 10px; color: #86909c; background: #f2f3f5; font-weight: 600; }
+  .wf-left .item { padding: 7px 10px; cursor: pointer; border-left: 3px solid transparent; font-size: 12px; }
+  .wf-left .item:hover { background: #f2f3f5; }
+  .wf-left .item.active { background: #e8f3ff; border-left-color: #165dff; }
+  .wf-left .item .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wf-left .item .meta { display: flex; justify-content: space-between; margin-top: 2px; }
+  .wf-left .item .meta small { font-size: 10px; color: #86909c; }
+  .wf-left .item .status { font-size: 10px; padding: 1px 5px; border-radius: 3px; }
+  .status.draft { background: #f2f3f5; color: #86909c; }
+  .status.matching { background: #fff7e8; color: #ff7d00; }
+  .status.calc { background: #e8f3ff; color: #165dff; }
+  .status.done { background: #e8ffea; color: #00b42a; }
+  .status.approved { background: #e8ffea; color: #00b42a; }
+  .wf-left .empty-hint { padding: 20px 12px; text-align: center; font-size: 12px; color: #c9cdd4; }
+
+  /* 中间 */
+  .wf-center { display: flex; flex-direction: column; overflow: hidden; }
+  .wf-center .head { padding: 12px 16px; border-bottom: 1px solid #e5e6eb; display: flex; justify-content: space-between; align-items: flex-start; }
+  .wf-center .head .eyebrow { font-size: 11px; color: #86909c; }
+  .wf-center .head h2 { font-size: 15px; margin: 2px 0; }
+  .wf-center .head .desc { font-size: 12px; color: #86909c; }
+  .wf-center .head .actions { display: flex; gap: 6px; }
+  .wf-center .head .btn { padding: 4px 12px; border-radius: 4px; font-size: 12px; border: 1px solid #e5e6eb; background: #fff; cursor: pointer; }
+  .wf-center .head .btn.primary { background: #165dff; color: #fff; border-color: #165dff; }
+
+  /* 步骤条 */
+  .step-bar { display: flex; padding: 8px 16px; gap: 2px; border-bottom: 1px solid #e5e6eb; background: #fafbfc; }
+  .step-bar .step { flex: 1; padding: 6px 8px; border-radius: 4px; display: flex; align-items: center; gap: 6px; font-size: 11px; border: 1px solid transparent; }
+  .step-bar .step .num { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; background: #f2f3f5; color: #86909c; }
+  .step-bar .step.done { background: #e8ffea; }
+  .step-bar .step.done .num { background: #00b42a; color: #fff; }
+  .step-bar .step.active { background: #e8f3ff; border-color: #165dff; }
+  .step-bar .step.active .num { background: #165dff; color: #fff; }
+  .step-bar .step.warn { background: #fff7e8; }
+  .step-bar .step.warn .num { background: #ff7d00; color: #fff; }
+  .step-bar .step .label { font-weight: 500; }
+  .step-bar .step .sub { font-size: 10px; color: #86909c; }
+
+  /* 内容区 */
+  .wf-body { flex: 1; padding: 12px 16px; overflow-y: auto; }
+
+  /* 指标 */
+  .metrics { display: flex; gap: 10px; margin-bottom: 12px; }
+  .metrics .card { flex: 1; padding: 10px 12px; border: 1px solid #e5e6eb; border-radius: 6px; }
+  .metrics .card .l { font-size: 11px; color: #86909c; }
+  .metrics .card .v { font-size: 18px; font-weight: 600; margin: 2px 0; }
+  .metrics .card .h { font-size: 10px; color: #c9cdd4; }
+
+  /* 表格 */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px; }
+  .tbl th { background: #fafbfc; padding: 6px 10px; text-align: left; border: 1px solid #e5e6eb; font-weight: 500; color: #86909c; font-size: 11px; }
+  .tbl td { padding: 6px 10px; border: 1px solid #e5e6eb; }
+  .tbl tr:hover td { background: #f7f8fa; }
+  .tbl .ok { color: #00b42a; }
+  .tbl .err { color: #ff4d4f; font-weight: 500; }
+  .tbl .warn { color: #ff7d00; }
+
+  /* 提示条 */
+  .alert { padding: 8px 12px; border-radius: 4px; margin-bottom: 8px; font-size: 12px; display: flex; gap: 6px; align-items: flex-start; }
+  .alert.danger { background: #fff2f0; border: 1px solid #fdcdc5; }
+  .alert.warning { background: #fff7e8; border: 1px solid #ffe4ba; }
+  .alert.info { background: #e8f3ff; border: 1px solid #bedaff; }
+  .alert.success { background: #e8ffea; border: 1px solid #bedcbb; }
+
+  /* 策略栏 */
+  .strategy-bar { display: flex; gap: 12px; padding: 8px 12px; background: #fafbfc; border-radius: 4px; margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap; }
+  .strategy-bar .ctrl { display: flex; flex-direction: column; gap: 2px; }
+  .strategy-bar .ctrl label { font-size: 10px; color: #86909c; }
+  .strategy-bar .ctrl select, .strategy-bar .ctrl input { padding: 3px 6px; border: 1px solid #e5e6eb; border-radius: 3px; font-size: 12px; }
+
+  /* 价格带 */
+  .price-band { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; border-bottom: 1px solid #f2f3f5; }
+  .price-band .bar { flex: 1; height: 8px; background: #f2f3f5; border-radius: 4px; overflow: hidden; }
+  .price-band .bar span { display: block; height: 100%; border-radius: 4px; }
+  .price-band .bar span.high { background: #165dff; }
+  .price-band .bar span.mid { background: #ff7d00; }
+  .price-band .bar span.low { background: #c9cdd4; }
+
+  /* 预览 */
+  .preview-box { border: 1px solid #e5e6eb; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+  .preview-box .pv-head { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
+  .preview-box .pv-total { text-align: right; padding: 8px 0; border-top: 1px solid #e5e6eb; font-size: 14px; font-weight: 600; }
+
+  /* 底部 */
+  .wf-footer { padding: 8px 16px; border-top: 1px solid #e5e6eb; display: flex; justify-content: space-between; background: #fafbfc; }
+  .wf-footer .btn { padding: 4px 14px; border-radius: 4px; font-size: 12px; border: 1px solid #e5e6eb; background: #fff; cursor: pointer; }
+  .wf-footer .btn.primary { background: #165dff; color: #fff; border-color: #165dff; }
+  .wf-footer .btn:disabled { opacity: 0.4; }
+
+  /* 右侧 AI */
+  .wf-right { background: #fff; border-left: 1px solid #e5e6eb; display: flex; flex-direction: column; }
+  .wf-right .head { padding: 10px 12px; border-bottom: 1px solid #e5e6eb; font-size: 13px; font-weight: 600; }
+  .wf-right .msgs { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+  .wf-right .msg { display: flex; gap: 6px; }
+  .wf-right .msg .av { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; flex-shrink: 0; }
+  .wf-right .msg.ai .av { background: #e8f3ff; color: #165dff; }
+  .wf-right .msg.user .av { background: #f2f3f5; color: #86909c; }
+  .wf-right .msg .bub { font-size: 12px; line-height: 1.6; }
+  .wf-right .msg .bub strong { display: block; font-size: 11px; color: #86909c; margin-bottom: 2px; }
+  .wf-right .qcmds { padding: 6px 10px; border-top: 1px solid #e5e6eb; }
+  .wf-right .qcmds .label { font-size: 10px; color: #86909c; margin-bottom: 4px; }
+  .wf-right .qcmds .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .wf-right .qcmds .tags span { padding: 2px 8px; border: 1px solid #e5e6eb; border-radius: 3px; font-size: 11px; cursor: pointer; }
+  .wf-right .composer { padding: 8px 10px; border-top: 1px solid #e5e6eb; display: flex; gap: 6px; }
+  .wf-right .composer input { flex: 1; padding: 6px 10px; border: 1px solid #e5e6eb; border-radius: 4px; font-size: 12px; }
+  .wf-right .composer button { padding: 6px 12px; background: #165dff; color: #fff; border: none; border-radius: 4px; font-size: 12px; cursor: pointer; }
+
+  /* 空状态 */
+  .empty-state { text-align: center; padding: 40px 20px; }
+  .empty-state .icon { font-size: 36px; margin-bottom: 12px; }
+  .empty-state .title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .empty-state .desc { font-size: 13px; color: #86909c; margin-bottom: 16px; }
+  .empty-state .btns { display: flex; gap: 8px; justify-content: center; }
+  .empty-state .btns .btn { padding: 6px 16px; border-radius: 4px; font-size: 13px; border: 1px solid #e5e6eb; background: #fff; cursor: pointer; }
+  .empty-state .btns .btn.primary { background: #165dff; color: #fff; border-color: #165dff; }
+
+  /* 上传区 */
+  .upload-zone { border: 2px dashed #c9cdd4; border-radius: 8px; padding: 24px; text-align: center; margin-bottom: 12px; cursor: pointer; }
+  .upload-zone:hover { border-color: #165dff; background: #f7f9ff; }
+  .upload-zone .icon { font-size: 28px; margin-bottom: 8px; }
+  .upload-zone .t { font-size: 13px; font-weight: 500; }
+  .upload-zone .d { font-size: 12px; color: #86909c; }
+
+  /* 文件列表 */
+  .file-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .file-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #e5e6eb; border-radius: 4px; font-size: 12px; }
+  .file-item .ficon { width: 28px; height: 28px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; }
+  .file-item .ficon.xlsx { background: #e8ffea; color: #00b42a; }
+  .file-item .ficon.pdf { background: #fff2f0; color: #ff4d4f; }
+  .file-item .ficon.mail { background: #e8f3ff; color: #165dff; }
+  .file-item .finfo { flex: 1; }
+  .file-item .finfo .fname { font-weight: 500; }
+  .file-item .finfo .fdesc { font-size: 11px; color: #86909c; }
+  .file-item .fstatus { font-size: 11px; padding: 2px 6px; border-radius: 3px; }
+
+  /* 步骤标签页 */
+  .step-tabs { display: flex; margin-bottom: 16px; }
+  .step-tabs .tab { padding: 6px 16px; font-size: 13px; cursor: pointer; border: 1px solid #e5e6eb; background: #fff; }
+  .step-tabs .tab:first-child { border-radius: 4px 0 0 4px; }
+  .step-tabs .tab:last-child { border-radius: 0 4px 4px 0; }
+  .step-tabs .tab.active { background: #165dff; color: #fff; border-color: #165dff; }
+</style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<div class="top-nav">
+  <h1>AI 报价助手 — 工作台交互草图（完整版）</h1>
+  <div class="nav-links">
+    <a href="#problem">问题分析</a>
+    <a href="#step1">步骤1 上传询价</a>
+    <a href="#step2">步骤2 需求识别</a>
+    <a href="#step3">步骤3 商品匹配</a>
+    <a href="#step4">步骤4 报价计算</a>
+    <a href="#step5">步骤5 报价输出</a>
+  </div>
+</div>
+
+<!-- ==================== 问题分析 ==================== -->
+<div class="section" id="problem">
+  <h2><span style="background:#ff4d4f;color:#fff;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;">!</span> 为什么还没报价，会话列表就这么多？</h2>
+
+  <h3>根本原因：每次点"开发演示"都会往数据库插入真实报价</h3>
+  <ul class="cause-list">
+    <li>
+      <strong>"开发演示"按钮每次点击都创建 1 个客户 + 1 个报价单 + 3 条明细</strong><br>
+      代码位置：<span class="code">ErpAiAssistant.vue:2134-2177</span><br>
+      <span class="code">createDemoQuote()</span> 调用 <span class="code">createQuoteCustomer()</span> + <span class="code">createQuote()</span> + 3 次 <span class="code">addQuoteLine()</span>，全部写入数据库。<br>
+      每次点击 = 数据库多 1 个客户 + 1 个报价 + 3 条明细。点 10 次就有 10 条报价。
+    </li>
+    <li>
+      <strong>切换到报价 tab 时自动加载全部报价</strong><br>
+      代码位置：<span class="code">ErpAiAssistant.vue:1357-1363</span><br>
+      <span class="code">watch(activeKey)</span> 监听到切换到 quote 时，立即调用 <span class="code">loadQuoteWorkspace()</span>，<br>
+      该函数调用 <span class="code">getQuotes()</span> 一次拉取数据库中所有报价（无分页），全部映射为会话列表。
+    </li>
+    <li>
+      <strong>会话列表 = 报价列表的全量映射</strong><br>
+      代码位置：<span class="code">ErpAiAssistant.vue:1251-1257</span><br>
+      <span class="code">quoteSessions = quoteList.value.map(quote => ...)</span>，每条报价变成一条会话。<br>
+      数据库里有多少报价，左侧就显示多少会话。
+    </li>
+    <li>
+      <strong>静态 mock 数据也混在一起</strong><br>
+      代码位置：<span class="code">ErpAiAssistant.vue:1020-1024</span><br>
+      报价助手配置中硬编码了 3 条 mock 会话（华南客户 A RFQ、出口报价 V2、未匹配商品处理），<br>
+      但实际运行时被 <span class="code">quoteSessions</span> 覆盖，所以看到的全是数据库里的真实报价。
+    </li>
+  </ul>
+
+  <h3 style="color:#00884a;">✅ 解决方案</h3>
+  <ul class="cause-list fix">
+    <li>
+      <strong>移除或隐藏"开发演示"按钮</strong> — 这个按钮是开发调试用的，不应暴露给用户。<br>
+      建议：加 <span class="code">v-if="isDev"</span> 或直接删除。
+    </li>
+    <li>
+      <strong>后端分页</strong> — <span class="code">GET /erp-ai/quote/quotes</span> 增加 page/size/status 参数，默认每页 20 条。
+    </li>
+    <li>
+      <strong>清理数据库中的测试数据</strong> — 删除 demo 客户和 demo 报价单。
+    </li>
+    <li>
+      <strong>空状态引导</strong> — 没有报价时，会话列表应显示空状态引导（"请新建报价会话开始"），而不是一堆测试数据。
+    </li>
+  </ul>
+</div>
+
+<!-- ==================== 步骤 1：上传询价 ==================== -->
+<div class="section" id="step1">
+  <h2><span class="tag blue">步骤 1</span> 上传询价 — 草图与交互逻辑</h2>
+
+  <h3>交互逻辑</h3>
+  <div class="flow-steps">
+    <div class="flow-step"><span class="no">1</span><div class="txt"><strong>用户进入报价助手</strong> — 左侧会话列表为空或显示历史报价。<br>中间工作台显示 <span class="hl">空状态引导</span>："请新建报价会话或上传客户询价资料"。</div></div>
+    <div class="flow-step"><span class="no">2</span><div class="txt"><strong>用户新建报价</strong> — 点击「新建报价」按钮 → 弹出抽屉填写：<br>· 客户（选择已有 / 输入新客户名）<br>· 报价标题、币种、目标毛利、有效天数、付款条款、交货条款<br>点击「创建报价」→ 调用 <span class="code">POST /quotes</span> → 左侧会话列表新增一条。</div></div>
+    <div class="flow-step"><span class="no">3</span><div class="txt"><strong>上传 RFQ 文件</strong> — 用户在右侧 AI 对话框上传 Excel / PDF / PPT / 图片，或点击顶部「上传询价资料」按钮。<br>调用 <span class="code">POST /quotes/{quoteId}/files</span> 解析文件。</div></div>
+    <div class="flow-step"><span class="no">4</span><div class="txt"><strong>工作台展示已上传文件</strong> — 文件列表显示文件名、类型、解析状态（已接收 / 解析中 / 已解析 / 解析失败）。<br>指标卡片显示：RFQ 文件数、已匹配客户、报价目标（币种/税率）。</div></div>
+    <div class="flow-step"><span class="no ok">✓</span><div class="txt"><strong>自动推进到步骤 2</strong> — 文件解析完成后，步骤条自动推进到「需求识别」。<br>用户也可以手动点击步骤条切换。</div></div>
+  </div>
+
+  <h3>页面草图</h3>
+  <div class="wireframe">
+    <div class="wf-layout">
+      <!-- 左侧 -->
+      <div class="wf-left">
+        <div class="head"><span>会话列表</span><span style="font-size:11px;color:#86909c;">报价历史</span></div>
+        <input class="search" placeholder="搜索报价 / 客户 / 单号" />
+        <div class="new-btn">＋ 新建报价会话</div>
+        <div class="group-label">📌 进行中</div>
+        <div class="item active">
+          <div class="title">华南客户 A RFQ</div>
+          <div class="meta"><span class="status matching">上传询价</span><small>刚刚</small></div>
+        </div>
+        <div class="group-label">📝 草稿</div>
+        <div class="item">
+          <div class="title">华东客户 B 询价</div>
+          <div class="meta"><span class="status draft">草稿</span><small>昨天</small></div>
+        </div>
+        <div class="group-label">✅ 已完成 (3) ▸</div>
+      </div>
+
+      <!-- 中间 -->
+      <div class="wf-center">
+        <div class="head">
+          <div>
+            <div class="eyebrow">ERP / 客户报价</div>
+            <h2>华南客户 A RFQ</h2>
+            <div class="desc">QT-20260503-001 · CNY · 目标毛利 18%</div>
+          </div>
+          <div class="actions">
+            <div class="btn">上传询价资料</div>
+            <div class="btn primary">新建报价</div>
+          </div>
+        </div>
+
+        <div class="step-bar">
+          <div class="step active"><span class="num">1</span><div><div class="label">上传询价</div><div class="sub">RFQ / 邮件</div></div></div>
+          <div class="step"><span class="num">2</span><div><div class="label">需求识别</div><div class="sub">客户需求</div></div></div>
+          <div class="step"><span class="num">3</span><div><div class="label">商品匹配</div><div class="sub">ERP 商品</div></div></div>
+          <div class="step"><span class="num">4</span><div><div class="label">报价计算</div><div class="sub">成本 / 毛利</div></div></div>
+          <div class="step"><span class="num">5</span><div><div class="label">报价输出</div><div class="sub">导出 / 审批</div></div></div>
+        </div>
+
+        <div class="wf-body">
+          <!-- 指标 -->
+          <div class="metrics">
+            <div class="card"><div class="l">RFQ 文件</div><div class="v" style="color:#165dff;">2</div><div class="h">Excel / PDF</div></div>
+            <div class="card"><div class="l">客户</div><div class="v" style="color:#00b42a;">1</div><div class="h">已匹配客户主数据</div></div>
+            <div class="card"><div class="l">报价目标</div><div class="v">国内含税</div><div class="h">CNY / 13% 税率</div></div>
+          </div>
+
+          <!-- 上传区 -->
+          <div class="upload-zone">
+            <div class="icon">📎</div>
+            <div class="t">拖拽或点击上传客户询价资料</div>
+            <div class="d">支持 Excel (.xlsx/.xls/.csv)、PDF、PPT、图片</div>
+          </div>
+
+          <!-- 已上传文件 -->
+          <div class="file-list">
+            <div class="file-item">
+              <div class="ficon xlsx">XLS</div>
+              <div class="finfo"><div class="fname">rfq_hn_customer.xlsx</div><div class="fdesc">12 行询价 · 3 列</div></div>
+              <span class="fstatus status done">已解析</span>
+            </div>
+            <div class="file-item">
+              <div class="ficon pdf">PDF</div>
+              <div class="finfo"><div class="fname">产品规格书.pdf</div><div class="fdesc">5 页 · OCR 识别中</div></div>
+              <span class="fstatus status matching">解析中</span>
+            </div>
+          </div>
+
+          <!-- 报价条件 -->
+          <table class="tbl">
+            <thead><tr><th>条件</th><th>值</th><th>来源</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr><td>币种 / 税率</td><td>CNY / 13%</td><td>默认含税报价</td><td class="ok">已确认</td></tr>
+              <tr><td>付款条件</td><td>月结 30 天</td><td>客户档案</td><td class="ok">已确认</td></tr>
+              <tr><td>交付方式</td><td>华南仓发货</td><td>需确认</td><td class="warn">待确认</td></tr>
+            </tbody>
+          </table>
+
+          <div class="alert info">
+            <strong>💡</strong>
+            <span>文件解析完成后将自动进入「需求识别」步骤。您也可以在右侧 AI 对话框中粘贴邮件正文或补充报价条件。</span>
+          </div>
+        </div>
+
+        <div class="wf-footer">
+          <div style="display:flex;gap:6px;">
+            <button class="btn" disabled>上一步</button>
+            <button class="btn">保存草稿</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn primary">下一步 → 需求识别</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧 AI -->
+      <div class="wf-right">
+        <div class="head">AI 报价助手 <span style="font-size:11px;color:#00b42a;">● 在线</span></div>
+        <div class="msgs">
+          <div class="msg ai">
+            <div class="av">AI</div>
+            <div class="bub"><strong>AI 报价助手</strong>您好！请上传客户询价资料（Excel RFQ、PDF、邮件附件），我将帮您识别客户需求并生成报价单。<br><br>您也可以直接粘贴邮件正文或描述报价需求。</div>
+          </div>
+          <div class="msg user">
+            <div class="av">我</div>
+            <div class="bub"><strong>用户</strong>[上传文件] rfq_hn_customer.xlsx</div>
+          </div>
+          <div class="msg ai">
+            <div class="av">AI</div>
+            <div class="bub"><strong>AI 报价助手</strong>已收到 RFQ 文件，正在解析中...<br><br>初步识别到 12 行询价，客户为「华南客户 A」。请确认币种和税率设置。</div>
+          </div>
+        </div>
+        <div class="qcmds">
+          <div class="label">💡 常用指令</div>
+          <div class="tags"><span>粘贴邮件正文</span><span>确认客户档案</span><span>补充交货方式</span></div>
+        </div>
+        <div class="composer">
+          <input placeholder="输入消息或上传文件..." />
+          <button>发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 步骤 2：需求识别 ==================== -->
+<div class="section" id="step2">
+  <h2><span class="tag blue">步骤 2</span> 需求识别 — 草图与交互逻辑</h2>
+
+  <h3>交互逻辑</h3>
+  <div class="flow-steps">
+    <div class="flow-step"><span class="no">1</span><div class="txt"><strong>AI 自动抽取需求行</strong> — 系统从 RFQ 文件中识别：商品描述、数量、单位、客户料号、交期、特殊要求。<br>每行标注识别置信度（高 ≥ 85% / 中 60-85% / 低 < 60%）。</div></div>
+    <div class="flow-step"><span class="no">2</span><div class="txt"><strong>工作台展示需求表</strong> — 表格列出所有识别到的需求行，每行显示：商品描述、数量/单位、客户料号、置信度、状态。<br>指标卡片显示：需求行总数、数量阶梯档位、待追问项数。</div></div>
+    <div class="flow-step"><span class="no warn">!</span><div class="txt"><strong>低置信度字段 → AI 追问</strong> — 识别不确定的字段（如包装要求、交付地点、单位歧义）在右侧 AI 对话框追问用户。<br>例如："控制面板 B 的单位是 PCS 还是 SET？图纸中未明确标注。"</div></div>
+    <div class="flow-step"><span class="no">3</span><div class="txt"><strong>用户编辑和确认</strong> — 用户可点击表格行的「编辑」修改识别结果，或在 AI 对话中回复补充信息。<br>修改后置信度更新为"人工确认"。</div></div>
+    <div class="flow-step"><span class="no ok">✓</span><div class="txt"><strong>确认后进入步骤 3</strong> — 所有需求行确认后，点击「下一步」进入商品匹配。<br>仍有未确认行时可以继续，但会在步骤 3 标记为"待匹配"。</div></div>
+  </div>
+
+  <h3>页面草图</h3>
+  <div class="wireframe">
+    <div class="wf-layout">
+      <div class="wf-left">
+        <div class="head"><span>会话列表</span></div>
+        <input class="search" placeholder="搜索..." />
+        <div class="new-btn">＋ 新建报价会话</div>
+        <div class="group-label">📌 进行中</div>
+        <div class="item active"><div class="title">华南客户 A RFQ</div><div class="meta"><span class="status matching">需求识别</span><small>09:52</small></div></div>
+      </div>
+
+      <div class="wf-center">
+        <div class="head">
+          <div><div class="eyebrow">步骤 2 / 5</div><h2>需求识别</h2><div class="desc">识别商品描述、数量、交期、付款条件和特殊要求</div></div>
+        </div>
+        <div class="step-bar">
+          <div class="step done"><span class="num">✓</span><div><div class="label">上传询价</div></div></div>
+          <div class="step active"><span class="num">2</span><div><div class="label">需求识别</div><div class="sub">客户需求</div></div></div>
+          <div class="step"><span class="num">3</span><div><div class="label">商品匹配</div></div></div>
+          <div class="step"><span class="num">4</span><div><div class="label">报价计算</div></div></div>
+          <div class="step"><span class="num">5</span><div><div class="label">报价输出</div></div></div>
+        </div>
+        <div class="wf-body">
+          <div class="metrics">
+            <div class="card"><div class="l">需求行</div><div class="v">12</div><div class="h">已识别 10 行</div></div>
+            <div class="card"><div class="l">数量阶梯</div><div class="v">3 档</div><div class="h">1k / 5k / 10k</div></div>
+            <div class="card"><div class="l">待追问</div><div class="v" style="color:#ff7d00;">2</div><div class="h">包装要求 / 交付地点</div></div>
+            <div class="card"><div class="l">识别置信度</div><div class="v" style="color:#00b42a;">91%</div><div class="h">平均字段置信度</div></div>
+          </div>
+
+          <table class="tbl">
+            <thead><tr><th>#</th><th>商品描述</th><th>数量 / 单位</th><th>客户料号</th><th>交期</th><th>置信度</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>塑胶外壳 A</td><td>5,000 PCS</td><td>HN-2201</td><td>10 天</td><td class="ok">96%</td><td class="ok">高置信</td><td><a href="#" style="color:#165dff;font-size:11px;">编辑</a></td></tr>
+              <tr><td>2</td><td>控制面板 B</td><td>1,000 PCS</td><td>HN-2202</td><td>—</td><td class="warn">62%</td><td class="warn">需确认图纸</td><td><a href="#" style="color:#165dff;font-size:11px;">编辑</a></td></tr>
+              <tr><td>3</td><td>包装彩盒</td><td>5,000 PCS</td><td>PKG-BOX</td><td>7 天</td><td class="ok">88%</td><td class="ok">高置信</td><td><a href="#" style="color:#165dff;font-size:11px;">编辑</a></td></tr>
+              <tr><td>4</td><td>螺丝组件 M3x12</td><td>10,000 PCS</td><td>FW-M3X12</td><td>5 天</td><td class="ok">94%</td><td class="ok">高置信</td><td><a href="#" style="color:#165dff;font-size:11px;">编辑</a></td></tr>
+              <tr><td>5</td><td>密封圈 D20</td><td>5,000 PCS</td><td>—</td><td>—</td><td class="err">45%</td><td class="err">待追问</td><td><a href="#" style="color:#ff7d00;font-size:11px;">补充</a></td></tr>
+            </tbody>
+          </table>
+
+          <div class="alert warning">
+            <strong>⚠ 追问</strong>
+            <span>2 项需要确认：控制面板 B 的图纸版本、密封圈 D20 的规格参数。已在右侧 AI 对话中追问。</span>
+          </div>
+          <div class="alert info">
+            <strong>💡 特殊要求</strong>
+            <span>客户要求：丝印 LOGO（控制面板 B）、定制包装彩盒 120x80x40mm。</span>
+          </div>
+        </div>
+        <div class="wf-footer">
+          <div style="display:flex;gap:6px;"><button class="btn">上一步</button><button class="btn">保存草稿</button></div>
+          <div style="display:flex;gap:6px;"><button class="btn primary">下一步 → 商品匹配</button></div>
+        </div>
+      </div>
+
+      <div class="wf-right">
+        <div class="head">AI 报价助手</div>
+        <div class="msgs">
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>已从 RFQ 中识别 12 行需求，平均置信度 91%。<br><br>⚠ 有 2 项需要您确认：<br>1. <strong>控制面板 B</strong> — 图纸中未标注单位，是 PCS 还是 SET？<br>2. <strong>密封圈 D20</strong> — 未找到料号，请确认规格（内径/外径/材质）。</div></div>
+          <div class="msg user"><div class="av">我</div><div class="bub"><strong>用户</strong>控制面板 B 是 PCS，1000 个。密封圈 D20 内径 20mm 外径 28mm 材质 NBR。</div></div>
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>已更新。12 行需求全部确认，可以进入商品匹配步骤。</div></div>
+        </div>
+        <div class="qcmds"><div class="label">💡 常用指令</div><div class="tags"><span>确认数量单位</span><span>补充交期</span><span>生成追问话术</span></div></div>
+        <div class="composer"><input placeholder="输入消息..." /><button>发送</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 步骤 3：商品匹配 ==================== -->
+<div class="section" id="step3">
+  <h2><span class="tag blue">步骤 3</span> 商品匹配 — 草图与交互逻辑</h2>
+
+  <h3>交互逻辑</h3>
+  <div class="flow-steps">
+    <div class="flow-step"><span class="no">1</span><div class="txt"><strong>自动匹配 ERP 商品</strong> — 系统调用 <span class="code">POST /quotes/{quoteId}/match-products</span>，按商品名称、客户料号、规格描述匹配 ERP 商品库。<br>匹配结果分 3 类：<span class="hl">已匹配（≥90%）</span>、<span class="warn">候选匹配（80-90%）</span>、<span class="err">未匹配（<80%）</span>。</div></div>
+    <div class="flow-step"><span class="no">2</span><div class="txt"><strong>工作台展示匹配结果</strong> — 表格每行显示：客户需求、ERP 商品编码/匹配度、成本、匹配状态。<br>指标卡片显示：已匹配数、未匹配数、替代品数、匹配率。</div></div>
+    <div class="flow-step"><span class="no warn">!</span><div class="txt"><strong>未匹配行处理（阻断项）</strong> — 未匹配行 <span class="err">不能进入正式报价</span>。用户必须选择：<br>· <span class="hl">关联已有商品</span> — 手动从 ERP 商品库选择<br>· <span class="warn">创建临时商品</span> — 标记为临时报价行（不能转正式订单）<br>· <span class="err">跳过该行</span> — 不参与本次报价</div></div>
+    <div class="flow-step"><span class="no">3</span><div class="txt"><strong>候选匹配确认</strong> — 匹配度 80-90% 的行列出多个候选商品，用户选择最合适的一个确认。<br>确认后匹配度更新为"人工确认"。</div></div>
+    <div class="flow-step"><span class="no ok">✓</span><div class="txt"><strong>匹配率达标后进入步骤 4</strong> — 所有未匹配行处理完毕后，点击「下一步」进入报价计算。<br>仍有未匹配行时可以继续，但这些行不会参与报价计算。</div></div>
+  </div>
+
+  <h3>页面草图</h3>
+  <div class="wireframe">
+    <div class="wf-layout">
+      <div class="wf-left">
+        <div class="head"><span>会话列表</span></div>
+        <input class="search" placeholder="搜索..." />
+        <div class="new-btn">＋ 新建报价会话</div>
+        <div class="group-label">📌 进行中</div>
+        <div class="item active"><div class="title">华南客户 A RFQ</div><div class="meta"><span class="status matching">商品匹配</span><small>09:55</small></div></div>
+      </div>
+
+      <div class="wf-center">
+        <div class="head">
+          <div><div class="eyebrow">步骤 3 / 5</div><h2>商品匹配</h2><div class="desc">将客户描述匹配 ERP 商品，未匹配项需要补充商品资料</div></div>
+          <div class="actions"><div class="btn">🔄 重新匹配</div></div>
+        </div>
+        <div class="step-bar">
+          <div class="step done"><span class="num">✓</span><div><div class="label">上传询价</div></div></div>
+          <div class="step done"><span class="num">✓</span><div><div class="label">需求识别</div></div></div>
+          <div class="step warn"><span class="num">3</span><div><div class="label">商品匹配</div><div class="sub">ERP 商品</div></div></div>
+          <div class="step"><span class="num">4</span><div><div class="label">报价计算</div></div></div>
+          <div class="step"><span class="num">5</span><div><div class="label">报价输出</div></div></div>
+        </div>
+        <div class="wf-body">
+          <div class="metrics">
+            <div class="card"><div class="l">已匹配</div><div class="v" style="color:#00b42a;">9</div><div class="h">可带出成本与库存</div></div>
+            <div class="card"><div class="l">未匹配</div><div class="v" style="color:#ff4d4f;">3</div><div class="h">不能生成正式报价</div></div>
+            <div class="card"><div class="l">替代品</div><div class="v" style="color:#ff7d00;">4</div><div class="h">AI 推荐候选</div></div>
+            <div class="card"><div class="l">匹配率</div><div class="v">75%</div><div class="h">9 / 12 行</div></div>
+          </div>
+
+          <table class="tbl">
+            <thead><tr><th>#</th><th>客户需求</th><th>客户料号</th><th>ERP 商品</th><th>匹配度</th><th>成本</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>塑胶外壳 A</td><td>HN-2201</td><td class="ok">PL-HSG-22</td><td class="ok">96%</td><td>￥8.40</td><td class="ok">已匹配</td><td><a href="#" style="color:#86909c;font-size:11px;">编辑</a></td></tr>
+              <tr><td>2</td><td>控制面板 B</td><td>HN-2202</td><td class="err">未找到</td><td class="err">—</td><td class="err">缺失</td><td class="err">未匹配</td><td>
+                <a href="#" style="color:#165dff;font-size:11px;">关联商品</a>
+                <a href="#" style="color:#ff7d00;font-size:11px;margin-left:4px;">创建临时</a>
+                <a href="#" style="color:#86909c;font-size:11px;margin-left:4px;">跳过</a>
+              </td></tr>
+              <tr><td>3</td><td>包装彩盒</td><td>PKG-BOX</td><td class="warn">PK-BOX-008</td><td class="warn">88%</td><td>￥1.10</td><td class="warn">候选匹配</td><td>
+                <select style="font-size:11px;padding:2px 4px;border:1px solid #e5e6eb;border-radius:3px;">
+                  <option>PK-BOX-008 (88%)</option>
+                  <option>PK-BOX-012 (72%)</option>
+                </select>
+                <a href="#" style="color:#165dff;font-size:11px;margin-left:4px;">确认</a>
+              </td></tr>
+              <tr><td>4</td><td>螺丝组件 M3x12</td><td>FW-M3X12</td><td class="ok">FW-SCM3X12</td><td class="ok">94%</td><td>￥0.08</td><td class="ok">已匹配</td><td><a href="#" style="color:#86909c;font-size:11px;">编辑</a></td></tr>
+            </tbody>
+          </table>
+
+          <div class="alert danger"><strong>⚠ 阻断</strong><span>3 行未匹配商品不能进入正式报价。控制面板 B 可从商品助手创建临时商品。</span></div>
+          <div class="alert info"><strong>💡 建议</strong><span>包装彩盒匹配度 88%，建议确认候选匹配后继续。</span></div>
+        </div>
+        <div class="wf-footer">
+          <div style="display:flex;gap:6px;"><button class="btn">上一步</button><button class="btn">保存草稿</button></div>
+          <div style="display:flex;gap:6px;"><button class="btn">商品匹配</button><button class="btn primary">下一步 → 报价计算</button></div>
+        </div>
+      </div>
+
+      <div class="wf-right">
+        <div class="head">AI 报价助手</div>
+        <div class="msgs">
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>商品匹配完成：<br><br>✅ 9 行已自动匹配<br>⚠️ 3 行未找到匹配<br>🔄 4 行有候选替代品<br><br>⚠ <strong>控制面板 B</strong> 未找到匹配商品，建议创建临时商品或关联已有商品。</div></div>
+          <div class="msg user"><div class="av">我</div><div class="bub"><strong>用户</strong>控制面板 B 创建临时商品，包装彩盒确认 PK-BOX-008。</div></div>
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>已处理。匹配率提升到 92%（11/12），剩余 1 行跳过。可以进入报价计算。</div></div>
+        </div>
+        <div class="qcmds"><div class="label">💡 常用指令</div><div class="tags"><span>关联已有商品</span><span>创建临时商品</span><span>跳过未匹配行</span></div></div>
+        <div class="composer"><input placeholder="输入消息..." /><button>发送</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 步骤 4：报价计算 ==================== -->
+<div class="section" id="step4">
+  <h2><span class="tag blue">步骤 4</span> 报价计算 — 草图与交互逻辑</h2>
+
+  <h3>交互逻辑</h3>
+  <div class="flow-steps">
+    <div class="flow-step"><span class="no">1</span><div class="txt"><strong>选择报价策略</strong> — 工具栏提供 4 种策略：成本加成、客户等级价、阶梯价、历史报价参考。<br>用户选择策略并设置目标毛利率（默认 18%）、币种、是否含税。</div></div>
+    <div class="flow-step"><span class="no">2</span><div class="txt"><strong>AI 计算报价</strong> — 点击「重新计算」或切换策略时，调用 <span class="code">POST /quotes/{quoteId}/calculate</span>。<br>系统按策略计算每行单价、毛利、金额，并记录计算日志。</div></div>
+    <div class="flow-step"><span class="no">3</span><div class="txt"><strong>工作台展示报价明细</strong> — 表格显示：商品、数量、成本、单价、毛利%、金额、状态。<br>低毛利行（低于目标毛利 5%）标红，需主管审批。</div></div>
+    <div class="flow-step"><span class="no">4</span><div class="txt"><strong>价格依据展示</strong> — 右侧面板展示 3 种价格带对比：<br>· 成本加成建议（标准成本 + 目标毛利）<br>· 历史报价参考（同客户/同商品近 90 天）<br>· 阶梯价（按数量档位）<br>用户可在 AI 对话中追问"解释价格来源"。</div></div>
+    <div class="flow-step"><span class="no">5</span><div class="txt"><strong>用户调整</strong> — 用户可手动修改单价（点击表格行的「编辑」），修改后毛利自动重算。<br>手动修改会记录在审计日志中。</div></div>
+    <div class="flow-step"><span class="no ok">✓</span><div class="txt"><strong>确认后进入步骤 5</strong> — 所有行价格确认后，点击「下一步」进入报价输出。<br>低毛利行会触发审批提醒。</div></div>
+  </div>
+
+  <h3>页面草图</h3>
+  <div class="wireframe">
+    <div class="wf-layout">
+      <div class="wf-left">
+        <div class="head"><span>会话列表</span></div>
+        <input class="search" placeholder="搜索..." />
+        <div class="new-btn">＋ 新建报价会话</div>
+        <div class="group-label">📌 进行中</div>
+        <div class="item active"><div class="title">华南客户 A RFQ</div><div class="meta"><span class="status calc">报价计算</span><small>10:03</small></div></div>
+      </div>
+
+      <div class="wf-center">
+        <div class="head">
+          <div><div class="eyebrow">步骤 4 / 5</div><h2>报价计算</h2><div class="desc">按报价策略计算单价、毛利、阶梯价和交期风险</div></div>
+        </div>
+        <div class="step-bar">
+          <div class="step done"><span class="num">✓</span><div><div class="label">上传询价</div></div></div>
+          <div class="step done"><span class="num">✓</span><div><div class="label">需求识别</div></div></div>
+          <div class="step done"><span class="num">✓</span><div><div class="label">商品匹配</div></div></div>
+          <div class="step active"><span class="num">4</span><div><div class="label">报价计算</div><div class="sub">成本 / 毛利</div></div></div>
+          <div class="step"><span class="num">5</span><div><div class="label">报价输出</div></div></div>
+        </div>
+        <div class="wf-body">
+          <!-- 策略栏 -->
+          <div class="strategy-bar">
+            <div class="ctrl"><label>报价策略</label><select><option>成本加成报价</option><option>客户等级价</option><option>阶梯价</option><option>历史报价参考</option></select></div>
+            <div class="ctrl"><label>币种</label><select><option>CNY</option><option>USD</option><option>HKD</option></select></div>
+            <div class="ctrl"><label>目标毛利(%)</label><input type="number" value="18" style="width:60px;" /></div>
+            <div class="ctrl"><label>税费</label><select><option>含税</option><option>未税</option></select></div>
+          </div>
+
+          <div class="metrics">
+            <div class="card"><div class="l">目标毛利</div><div class="v">18%</div><div class="h">成本加成策略</div></div>
+            <div class="card"><div class="l">低毛利行</div><div class="v" style="color:#ff4d4f;">1</div><div class="h">需主管审批</div></div>
+            <div class="card"><div class="l">报价合计</div><div class="v" style="color:#165dff;">￥68,420</div><div class="h">含税预估</div></div>
+          </div>
+
+          <table class="tbl">
+            <thead><tr><th>#</th><th>商品</th><th>数量</th><th>成本</th><th>单价</th><th>毛利%</th><th>金额</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>塑胶外壳 A</td><td>5,000</td><td>￥8.40</td><td>￥10.20</td><td class="ok">17.6%</td><td>￥51,000</td><td class="ok">可报价</td><td><a href="#" style="color:#165dff;font-size:11px;">编辑</a></td></tr>
+              <tr><td>2</td><td>控制面板 B</td><td>1,000</td><td>￥18.60</td><td>￥22.80</td><td class="ok">18.4%</td><td>￥22,800</td><td>草稿</td><td><a href="#" style="color:#165dff;font-size:11px;">编辑</a></td></tr>
+              <tr><td>3</td><td>包装彩盒</td><td>5,000</td><td>￥1.10</td><td>￥1.26</td><td class="err">12.7%</td><td>￥6,300</td><td class="err">需审批</td><td><a href="#" style="color:#ff4d4f;font-size:11px;">调价</a></td></tr>
+            </tbody>
+          </table>
+
+          <!-- 价格带 -->
+          <div style="margin-bottom:12px;">
+            <div style="font-size:13px;font-weight:600;margin-bottom:8px;">价格依据对比</div>
+            <div class="price-band"><strong style="width:100px;">成本加成</strong><div class="bar"><span class="high" style="width:78%;"></span></div><em style="width:120px;">￥68,420</em><small style="color:#86909c;">标准成本 + 18%</small></div>
+            <div class="price-band"><strong style="width:100px;">历史参考</strong><div class="bar"><span class="mid" style="width:66%;"></span></div><em style="width:120px;">￥66,280 - 70,100</em><small style="color:#86909c;">同客户 90 天</small></div>
+            <div class="price-band"><strong style="width:100px;">阶梯价</strong><div class="bar"><span class="high" style="width:72%;"></span></div><em style="width:120px;">￥67,910</em><small style="color:#86909c;">5k 数量档</small></div>
+          </div>
+
+          <div class="alert warning"><strong>⚠ 主管审批</strong><span>包装彩盒毛利 12.7%，低于目标 5.3%，导出前需审批。</span></div>
+          <div class="alert info"><strong>💡 价格依据</strong><span>报价引用标准成本、历史成交价和当前库存覆盖率。</span></div>
+        </div>
+        <div class="wf-footer">
+          <div style="display:flex;gap:6px;"><button class="btn">上一步</button><button class="btn">保存草稿</button></div>
+          <div style="display:flex;gap:6px;"><button class="btn">重新计算</button><button class="btn primary">下一步 → 报价输出</button></div>
+        </div>
+      </div>
+
+      <div class="wf-right">
+        <div class="head">AI 报价助手</div>
+        <div class="msgs">
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>按成本加成 18% 计算完成：<br><br>📊 报价合计：￥68,420（含税）<br>📈 平均毛利：17.9%<br>📉 历史价偏差：+3.2%<br><br>⚠ 包装彩盒毛利仅 12.7%，低于目标。建议调整单价至 ￥1.34 或提交主管审批。</div></div>
+          <div class="msg user"><div class="av">我</div><div class="bub"><strong>用户</strong>解释一下塑胶外壳 A 的价格来源。</div></div>
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>塑胶外壳 A 定价依据：<br>· 标准成本：￥8.40（最新采购价）<br>· 加成 18%：￥9.91<br>· 历史成交价：￥10.05（90 天内 3 次）<br>· 建议价：￥10.20（取历史价与加成价较高者）</div></div>
+        </div>
+        <div class="qcmds"><div class="label">💡 常用指令</div><div class="tags"><span>查历史报价</span><span>调整毛利率</span><span>解释价格来源</span><span>生成客户话术</span></div></div>
+        <div class="composer"><input placeholder="输入消息..." /><button>发送</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 步骤 5：报价输出 ==================== -->
+<div class="section" id="step5">
+  <h2><span class="tag blue">步骤 5</span> 报价输出 — 草图与交互逻辑</h2>
+
+  <h3>交互逻辑</h3>
+  <div class="flow-steps">
+    <div class="flow-step"><span class="no">1</span><div class="txt"><strong>报价单预览</strong> — 工作台展示完整报价单：报价单号、客户信息、明细行、条款、合计金额。<br>用户检查报价内容，可返回上一步修改。</div></div>
+    <div class="flow-step"><span class="no">2</span><div class="txt"><strong>风险校验</strong> — 系统调用 <span class="code">POST /quotes/{quoteId}/validate</span>，检查：<br>· 低毛利行（需审批）<br>· 未匹配商品（阻断正式导出）<br>· 过期历史价格（标注警告）<br>· 币种/税率缺失（阻断导出）</div></div>
+    <div class="flow-step"><span class="no warn">!</span><div class="txt"><strong>审批流程</strong> — 如有低毛利行，需提交审批：<br>· 点击「提交审批」→ 调用 <span class="code">POST /quotes/{quoteId}/submit-approval</span><br>· 审批通过后才能导出正式报价文件<br>· 审批记录保留在审计日志中</div></div>
+    <div class="flow-step"><span class="no">3</span><div class="txt"><strong>导出报价文件</strong> — 审批通过后（或无阻断项），可导出：<br>· <span class="hl">PDF</span> — 客户版报价单（隐藏成本和毛利）<br>· <span class="hl">PPTX</span> — 销售展示版（含图片与条款）<br>· <span class="hl">XLSX</span> — 内部成本明细（保留计算依据）<br>调用 <span class="code">POST /quotes/{quoteId}/export</span></div></div>
+    <div class="flow-step"><span class="no">4</span><div class="txt"><strong>客户确认</strong> — 可生成客户确认链接，客户在线接受/拒绝报价。<br>客户接受后，报价状态变为「已接受」。</div></div>
+    <div class="flow-step"><span class="no ok">✓</span><div class="txt"><strong>转销售订单</strong> — 客户接受后，可生成 PI（形式发票）草稿和销售订单草稿。<br>调用 <span class="code">POST /quotes/{quoteId}/pi-draft</span> 生成 PI。<br>整个报价流程完成，会话状态变为「已完成」。</div></div>
+  </div>
+
+  <h3>页面草图</h3>
+  <div class="wireframe">
+    <div class="wf-layout">
+      <div class="wf-left">
+        <div class="head"><span>会话列表</span></div>
+        <input class="search" placeholder="搜索..." />
+        <div class="new-btn">＋ 新建报价会话</div>
+        <div class="group-label">📌 进行中</div>
+        <div class="item active"><div class="title">华南客户 A RFQ</div><div class="meta"><span class="status calc">报价输出</span><small>10:15</small></div></div>
+      </div>
+
+      <div class="wf-center">
+        <div class="head">
+          <div><div class="eyebrow">步骤 5 / 5</div><h2>报价输出</h2><div class="desc">生成报价单预览，提交审批或导出给客户</div></div>
+        </div>
+        <div class="step-bar">
+          <div class="step done"><span class="num">✓</span><div><div class="label">上传询价</div></div></div>
+          <div class="step done"><span class="num">✓</span><div><div class="label">需求识别</div></div></div>
+          <div class="step done"><span class="num">✓</span><div><div class="label">商品匹配</div></div></div>
+          <div class="step done"><span class="num">✓</span><div><div class="label">报价计算</div></div></div>
+          <div class="step active"><span class="num">5</span><div><div class="label">报价输出</div><div class="sub">导出 / 审批</div></div></div>
+        </div>
+        <div class="wf-body">
+          <div class="metrics">
+            <div class="card"><div class="l">输出格式</div><div class="v">3</div><div class="h">PDF / PPT / Excel</div></div>
+            <div class="card"><div class="l">审批状态</div><div class="v" style="color:#ff7d00;">待提交</div><div class="h">1 个毛利审批项</div></div>
+            <div class="card"><div class="l">版本</div><div class="v">V1</div><div class="h">可转销售订单草稿</div></div>
+          </div>
+
+          <!-- 报价单预览 -->
+          <div class="preview-box">
+            <div style="font-size:13px;font-weight:600;margin-bottom:8px;">报价单预览</div>
+            <div class="pv-head">
+              <div><span style="color:#86909c;">报价单号</span><br><strong>QT-20260503-001</strong></div>
+              <div><span style="color:#86909c;">有效期</span><br><strong>2026-05-17</strong></div>
+              <div><span style="color:#86909c;">客户</span><br><strong>华南客户 A</strong></div>
+              <div><span style="color:#86909c;">状态</span><br><strong style="color:#ff7d00;">待审批</strong></div>
+            </div>
+            <table class="tbl">
+              <thead><tr><th>#</th><th>商品</th><th>数量</th><th>单价</th><th>金额</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>塑胶外壳 A</td><td>5,000</td><td>￥10.20</td><td>￥51,000</td></tr>
+                <tr><td>2</td><td>控制面板 B</td><td>1,000</td><td>￥22.80</td><td>￥22,800</td></tr>
+                <tr><td>3</td><td>包装彩盒</td><td>5,000</td><td>￥1.26</td><td>￥6,300</td></tr>
+              </tbody>
+            </table>
+            <div class="pv-total">预计含税合计：￥68,420 <small style="font-weight:normal;color:#86909c;">含 13% 税，月结 30 天，华南仓发货</small></div>
+          </div>
+
+          <!-- 输出文件 -->
+          <table class="tbl">
+            <thead><tr><th>文件</th><th>用途</th><th>审批</th><th>金额</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr><td>客户报价单.pdf</td><td>正式报价模板</td><td>待审批</td><td>￥68,420</td><td class="ok">可生成</td></tr>
+              <tr><td>报价明细.xlsx</td><td>内部成本明细</td><td>含计算依据</td><td>￥68,420</td><td class="ok">可导出</td></tr>
+              <tr><td>方案报价.pptx</td><td>销售展示版</td><td>含图片与条款</td><td>￥68,420</td><td class="ok">可生成</td></tr>
+            </tbody>
+          </table>
+
+          <div class="alert warning"><strong>⚠ 发送前确认</strong><span>导出正式 PDF 前需要销售主管审批低毛利行（包装彩盒 12.7%）。</span></div>
+          <div class="alert info"><strong>📋 审计记录</strong><span>系统会记录来源文件、策略、人工调整和导出版本。</span></div>
+        </div>
+        <div class="wf-footer">
+          <div style="display:flex;gap:6px;"><button class="btn">上一步</button><button class="btn">保存草稿</button></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" style="color:#ff7d00;border-color:#ff7d00;">提交审批</button>
+            <button class="btn">导出 PDF</button>
+            <button class="btn">导出 PPT</button>
+            <button class="btn">导出 Excel</button>
+            <button class="btn primary">客户接受 → 转 PI</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="wf-right">
+        <div class="head">AI 报价助手</div>
+        <div class="msgs">
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>报价单已生成预览：<br><br>📄 报价单号：QT-20260503-001<br>💰 合计：￥68,420（含税）<br>📊 平均毛利：17.9%<br><br>⚠ 有 1 项需要审批（包装彩盒毛利 12.7%）。审批通过后可导出正式报价文件。</div></div>
+          <div class="msg user"><div class="av">我</div><div class="bub"><strong>用户</strong>先导出内部 Excel 版本，PDF 等审批后再导出。</div></div>
+          <div class="msg ai"><div class="av">AI</div><div class="bub"><strong>AI 报价助手</strong>已导出报价明细.xlsx（内部版，保留成本和毛利列）。<br><br>正式客户版 PDF 需等待审批通过。是否现在提交审批？</div></div>
+        </div>
+        <div class="qcmds"><div class="label">💡 常用指令</div><div class="tags"><span>提交审批</span><span>导出客户版 PDF</span><span>转销售订单草稿</span><span>生成 PI 草稿</span></div></div>
+        <div class="composer"><input placeholder="输入消息..." /><button>发送</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 三栏联动机制 ==================== -->
+<div class="section">
+  <h2>🔄 三栏联动机制总结</h2>
+  <div class="flow-steps">
+    <div class="flow-step"><span class="no" style="background:#86909c;">←</span><div class="txt"><strong>左侧：会话列表</strong><br>· 每条会话 = 一条报价单（从 <span class="code">quoteList</span> 映射）<br>· 点击切换报价单 → 中间工作台和右侧 AI 对话同步刷新<br>· 支持搜索（报价单号、客户名、标题）<br>· 按状态分组：进行中 / 草稿 / 已完成<br>· 底部分页：每页 20 条</div></div>
+    <div class="flow-step"><span class="no" style="background:#165dff;">▣</span><div class="txt"><strong>中间：工作台</strong><br>· 顶部：报价单标题、状态标签、操作按钮（上传/新建）<br>· 步骤条：5 步引导流程，可点击切换，自动推进<br>· 内容区：指标卡片 + 数据表格 + 提示信息 + 操作按钮<br>· 底部：上一步 / 保存草稿 / 下一步<br>· 所有数据操作（上传、匹配、计算、导出）都在这里触发</div></div>
+    <div class="flow-step"><span class="no" style="background:#00b42a;">→</span><div class="txt"><strong>右侧：AI 对话框</strong><br>· 辅助交互区域：上传文件、追问确认、快捷指令、价格解释<br>· AI 消息与工作台步骤联动：当前步骤的风险和建议同步推送<br>· 常用指令标签：根据当前步骤动态切换<br>· 底部：文本输入 + 发送按钮（支持文件上传）</div></div>
+  </div>
+</div>
+
+</body>
+</html>

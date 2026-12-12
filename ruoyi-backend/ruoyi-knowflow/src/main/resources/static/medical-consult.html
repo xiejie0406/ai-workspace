@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医疗咨询助手</title>
+    <!-- Element Plus CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus@latest/dist/index.css">
+    <!-- Markdown CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.5.0/github-markdown.min.css">
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: #f5f7fa;
+        }
+        #app {
+            height: 100vh;
+        }
+        .medical-consult-container {
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            height: calc(100vh - 40px);
+        }
+        .consult-panel {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .history-panel {
+            width: 350px;
+            overflow-y: auto;
+        }
+        .answer-section {
+            margin-top: 20px;
+        }
+        .answer-content {
+            background: #f5f7fa;
+            padding: 20px;
+            border-radius: 8px;
+            line-height: 1.8;
+        }
+        .markdown-body {
+            box-sizing: border-box;
+            min-width: 200px;
+            max-width: 100%;
+            padding: 20px;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .disclaimer {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="medical-consult-container">
+            <!-- 左侧：咨询界面 -->
+            <div class="consult-panel">
+                <el-card>
+                    <template #header>
+                        <div class="card-header">
+                            <span>🏥 医疗咨询助手</span>
+                            <el-tag type="warning" size="small">辅助决策工具</el-tag>
+                        </div>
+                    </template>
+                    
+                    <!-- 输入表单 -->
+                    <el-form label-width="100px">
+                        <el-form-item label="专科">
+                            <el-select v-model="consultForm.specialty" placeholder="选择专科" style="width: 100%">
+                                <el-option label="内分泌科" value="内分泌科" />
+                                <el-option label="心内科" value="心内科" />
+                                <el-option label="神经内科" value="神经内科" />
+                                <el-option label="消化内科" value="消化内科" />
+                            </el-select>
+                        </el-form-item>
+                        
+                        <el-form-item label="患者信息">
+                            <el-input
+                                v-model="consultForm.patientInfo"
+                                type="textarea"
+                                :rows="3"
+                                placeholder="年龄、性别、病史、症状等（可选）"
+                            />
+                        </el-form-item>
+                        
+                        <el-form-item label="咨询问题">
+                            <el-input
+                                v-model="consultForm.question"
+                                type="textarea"
+                                :rows="4"
+                                placeholder="例如：2型糖尿病患者的用药方案推荐"
+                            />
+                        </el-form-item>
+                        
+                        <el-form-item>
+                            <el-button 
+                                type="primary" 
+                                @click="startConsult"
+                                :loading="isConsulting"
+                                :disabled="!consultForm.question"
+                            >
+                                {{ isConsulting ? '咨询中...' : '开始咨询' }}
+                            </el-button>
+                            <el-button 
+                                v-if="isConsulting" 
+                                @click="stopConsult"
+                            >
+                                停止
+                            </el-button>
+                        </el-form-item>
+                    </el-form>
+                    
+                    <!-- AI回答区域 -->
+                    <div class="answer-section" v-if="currentAnswer">
+                        <el-divider content-position="left">
+                            <span style="font-size: 16px; font-weight: bold;">💡 AI建议</span>
+                        </el-divider>
+                        
+                        <div class="answer-content markdown-body" v-html="renderedAnswer"></div>
+                        
+                        <!-- 免责声明 -->
+                        <div class="disclaimer">
+                            <strong>⚠️ 重要提示</strong>
+                            <p style="margin: 10px 0 0 0;">本建议仅供医生参考，最终诊疗方案请结合患者实际情况判断。</p>
+                        </div>
+                        
+                        <!-- 评价反馈 -->
+                        <div style="margin-top: 20px;">
+                            <el-divider />
+                            <div style="text-align: center;">
+                                <p style="margin-bottom: 10px;">对本次咨询的评价：</p>
+                                <el-rate v-model="rating" @change="submitRating" />
+                            </div>
+                        </div>
+                    </div>
+                </el-card>
+            </div>
+            
+            <!-- 右侧：历史记录（简化版） -->
+            <div class="history-panel">
+                <el-card>
+                    <template #header>
+                        <span>📋 使用说明</span>
+                    </template>
+                    <el-timeline>
+                        <el-timeline-item title="步骤1" timestamp="准备工作">
+                            确保后端服务已启动（端口 8123）
+                        </el-timeline-item>
+                        <el-timeline-item title="步骤2" timestamp="加载知识库">
+                            访问 /api/medical/knowledge/load 加载示例文档
+                        </el-timeline-item>
+                        <el-timeline-item title="步骤3" timestamp="开始咨询">
+                            选择专科，输入问题，点击"开始咨询"
+                        </el-timeline-item>
+                        <el-timeline-item title="步骤4" timestamp="查看结果">
+                            实时查看AI建议和参考文献
+                        </el-timeline-item>
+                    </el-timeline>
+                </el-card>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vue 3 + Element Plus -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/marked/marked.min.js"></script>
+    
+    <script>
+        const { createApp, ref, computed } = Vue;
+        
+        createApp({
+            setup() {
+                // 表单数据
+                const consultForm = ref({
+                    specialty: '',
+                    patientInfo: '',
+                    question: ''
+                });
+                
+                // 咨询状态
+                const isConsulting = ref(false);
+                const currentAnswer = ref('');
+                const rating = ref(0);
+                
+                let eventSource = null;
+                
+                // 渲染 Markdown
+                const renderedAnswer = computed(() => {
+                    if (!currentAnswer.value) return '';
+                    return marked.parse(currentAnswer.value);
+                });
+                
+                /**
+                 * 开始咨询
+                 */
+                const startConsult = () => {
+                    if (!consultForm.value.question) {
+                        ElementPlus.ElMessage.warning('请输入咨询问题');
+                        return;
+                    }
+                    
+                    isConsulting.value = true;
+                    currentAnswer.value = '';
+                    rating.value = 0;
+                    
+                    // 构建请求参数
+                    const params = new URLSearchParams({
+                        question: consultForm.value.question,
+                        doctorId: '1'
+                    });
+                    
+                    if (consultForm.value.specialty) {
+                        params.append('specialty', consultForm.value.specialty);
+                    }
+                    if (consultForm.value.patientInfo) {
+                        params.append('patientInfo', consultForm.value.patientInfo);
+                    }
+                    
+                    // 创建 SSE 连接
+                    const url = `http://localhost:8123/api/medical/consult/stream?${params.toString()}`;
+                    eventSource = new EventSource(url);
+                    
+                    eventSource.onmessage = (event) => {
+                        currentAnswer.value += event.data;
+                    };
+                    
+                    eventSource.onerror = (error) => {
+                        console.error('SSE 错误:', error);
+                        isConsulting.value = false;
+                        eventSource?.close();
+                        
+                        if (currentAnswer.value.length === 0) {
+                            ElementPlus.ElMessage.error('咨询连接失败，请检查后端服务是否启动');
+                        } else {
+                            ElementPlus.ElMessage.info('咨询完成');
+                        }
+                    };
+                };
+                
+                /**
+                 * 停止咨询
+                 */
+                const stopConsult = () => {
+                    eventSource?.close();
+                    isConsulting.value = false;
+                    ElementPlus.ElMessage.info('已停止咨询');
+                };
+                
+                /**
+                 * 提交评分
+                 */
+                const submitRating = () => {
+                    if (rating.value > 0) {
+                        ElementPlus.ElMessage.success(`感谢您的评分：${rating.value} 星`);
+                    }
+                };
+                
+                return {
+                    consultForm,
+                    isConsulting,
+                    currentAnswer,
+                    rating,
+                    renderedAnswer,
+                    startConsult,
+                    stopConsult,
+                    submitRating
+                };
+            }
+        }).use(ElementPlus).mount('#app');
+    </script>
+</body>
+</html>
