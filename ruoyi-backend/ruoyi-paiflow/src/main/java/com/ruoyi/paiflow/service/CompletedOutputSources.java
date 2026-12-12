@@ -162,7 +162,7 @@ public class CompletedOutputSources {
                 else expected=CompletedPureOutputs.project(node,values);
                 if(!ToolSchema.same(eventOutput(event),expected))throw error("上游完成输出偏离真实中心来源或原节点算法",409);
                 var pool=ModelMessageSources.sourceObject(expected.toJSONString(JSONWriter.Feature.WriteMapNullValue));JSONObject errors=JSONObject.of("errorCode",0,"errorMessage","");
-                if("python".equals(run.getEngineProfile())){if(ModelNodeSemantics.isModelNode(node)&&!"question-answer".equals(type))errors=finalModel(run,node,iteration).errors();else if("plugin".equals(type))errors=ToolCompletedSources.nodeErrors(run,node,tools,iteration);else if("agent".equals(type))errors=agentSources.getIfAvailable().nodeErrors(run,node,iteration);else if("knowledge-pro-base".equals(type))errors=professionalSources.getIfAvailable().nodeErrors(run,node,iteration);}
+                if("python".equals(run.getEngineProfile())){if(ModelNodeSemantics.isModelNode(node)&&!"question-answer".equals(type))errors=finalModel(run,node,iteration).errors();else if("plugin".equals(type))errors=ToolCompletedSources.nodeErrors(run,node,tools,iteration,failureCompiler==null?null:failureCompiler.getIfAvailable());else if("agent".equals(type))errors=agentSources.getIfAvailable().nodeErrors(run,node,iteration);else if("knowledge-pro-base".equals(type))errors=professionalSources.getIfAvailable().nodeErrors(run,node,iteration);}
                 pool.putAll(errors);outputs.put(source,pool);completionSeq.put(source,seq);return pool;
             } finally {resolving.remove(source);}
         }

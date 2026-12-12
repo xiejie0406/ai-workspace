@@ -52,6 +52,9 @@ public final class PythonNodeFailureOutputs {
     }
     public static JSONObject agent(List<JSONObject> frames){for(var frame:frames)if(AgentFramePolicy.failed(frame)){Object raw=frame.getOrDefault("message","");String detail=raw instanceof String s?s:ModelMessageSources.pythonString(raw,false);return inner("AGENT_NODE_EXECUTION_ERROR",detail,ModelMessageSources.pythonJson(frame));}throw error("Agent没有可重建的原错误帧",403);}
     public static JSONObject tool(){return inner("PLUGIN_NODE_EXECUTION_ERROR",null,null);}
+    public static JSONObject code(String name,String detail,String cause){
+        if(!java.util.Set.of("CODE_EXECUTION_ERROR","CODE_BUILD_ERROR","CODE_NODE_RESULT_TYPE_ERROR","CODE_EXECUTION_TIMEOUT_ERROR").contains(name))throw error("代码执行错误不属于原固定映射",403);return inner(name,detail,cause);
+    }
     public static JSONObject flow(JSONObject frame){return inner("WORKFLOW_EXECUTION_ERROR",frame.getString("message",""),ModelMessageSources.pythonJson(frame));}
     public static JSONObject flowTimeout(double seconds){String detail="Flow node response timeout ("+ModelMessageSources.pythonJson(seconds)+"s)";return inner("WORKFLOW_EXECUTION_ERROR",detail,detail);}
     public static JSONObject variablePool(JSONObject node,JSONObject outputs,AgentStepReplayProcess compiler,java.time.Instant deadline){
