@@ -1,0 +1,25 @@
+package com.ruoyi.mixun.common.utils;
+
+import ch.qos.logback.core.PropertyDefinerBase;
+
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+
+/**
+ * 处理并记录日志文件
+ *
+ * @author ruoyi
+ */
+public class LogUtil extends PropertyDefinerBase {
+
+    @Override
+    public String getPropertyValue() {
+        String ip = null;
+        try {
+            ip= InetAddress.getLocalHost().getHostAddress();
+        } catch (UnknownHostException e) {
+//            log.error("获取ip异常", e.toString());
+        }
+        return ip;
+    }
+}

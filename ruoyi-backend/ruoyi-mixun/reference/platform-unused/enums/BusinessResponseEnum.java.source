@@ -1,0 +1,92 @@
+package com.ruoyi.mixun.common.enums;
+
+import com.ruoyi.mixun.common.constant.BusinessExceptionAssert;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+/**
+ * <p>参数校验异常返回结果</p>
+ * <p>
+ * 注意：4000 <= code < 5000，前端会跳转到登录页
+ *
+ * @author zhangruiqun @yuliao520.cn
+ * @since 2021 -11-18
+ */
+@Getter
+@AllArgsConstructor
+public enum BusinessResponseEnum implements BusinessExceptionAssert {
+    /**
+     * 绑定参数校验异常
+     */
+    OP_DATA_NOT_EXIST(8000, "操作数据不存在"),
+    /**
+     * Failed business response enum.
+     */
+    FAILED(8004, "错误返回"),
+    /**
+     * 绑定参数校验异常
+     */
+    UNIQUE_KEY_ARGUMENT_INVALID(8001, "唯一键参数无效"),
+
+    /**
+     * Episode no suit business response enum.
+     */
+    EPISODE_NO_SUIT(8010, "剧集号不连续!"),
+
+    /**
+     * Episode name exist business response enum.
+     */
+    EPISODE_NAME_EXIST(8011, "剧集名字重复!"),
+    /**
+     * File size limit business response enum.
+     */
+    FILE_SIZE_LIMIT(8012, "文件大小上传限制"),
+    /**
+     * File name length limit business response enum.
+     */
+    FILE_NAME_LENGTH_LIMIT(8013, "上传文件名最大长度限制"),
+
+    /**
+     * Wx mp error business response enum.
+     */
+    WX_MP_ERROR(8014, "微信公众号调用错误!"),
+
+    /**
+     * Offiaccount already bind miniapp error business response enum.
+     */
+    OFFIACCOUNT_ALREADY_BIND_MINIAPP_ERROR(8015, "公众号“{0}”已绑定“{1}”小程序，不能重复绑定"),
+
+    /**
+     * Unique app id data business response enum.
+     */
+    UNIQUE_APP_ID_DATA(8016, "对应appId已经存在"),
+    /**
+     * Service error business response enum.
+     */
+    SERVICE_ERROR(8017, "操作失败，请重试!"),
+
+    /**
+     * Check sql error business response enum.
+     */
+    CHECK_SQL_ERROR(8018, "sql异常！"),
+
+    /**
+     * Auth error business response enum.
+     */
+    AUTH_ERROR(8019, "没有操作权限！"),
+    AGENT_ALREADY_BIND_QYWX_ERROR(8020, "已绑定其他企业，不能重复绑定"),
+    QYWX_ALREADY_BIND_AGENT_ERROR(8021, "企业“{0}”已授权绑定，不能重复绑定"),
+
+    LOCK_FAILURE(8022, "分布式锁获取失败"),
+    USER_ACTION_SET_NOT_EXIST(8023, "数据源ID不存在");
+
+    /**
+     * 返回码
+     */
+    private final int code;
+    /**
+     * 返回消息
+     */
+    private final String message;
+
+}

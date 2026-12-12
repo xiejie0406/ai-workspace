@@ -1,0 +1,23 @@
+package com.ruoyi.mixun.common.constant;
+
+import com.ruoyi.mixun.common.exception.BaseExceptionAssert;
+import com.ruoyi.mixun.common.exception.BusinessException;
+
+/**
+ * <p>业务异常断言</p>
+ *
+ * @author jyw
+ * @date 2019 /5/2
+ */
+public interface BusinessExceptionAssert extends BaseExceptionAssert<BusinessException> {
+
+    @Override
+    default BusinessException newException(Object... args) {
+        return new BusinessException(this, args, formatMessage(args));
+    }
+
+    @Override
+    default BusinessException newException(Throwable t, Object... args) {
+        return new BusinessException(this, args, t.getMessage(), t);
+    }
+}
